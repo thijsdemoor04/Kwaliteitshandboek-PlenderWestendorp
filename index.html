@@ -613,60 +613,6 @@ nav button.on{
   text-transform:uppercase;
   color:#111;
 }
-.proj-check-row{
-  background:var(--surface-elev);
-  border:1px solid var(--faint);
-  border-radius:9px;
-  padding:12px;
-  display:flex;
-  flex-direction:column;
-  gap:8px;
-}
-.proj-check-top{
-  display:flex;
-  gap:8px;
-  flex-wrap:wrap;
-  align-items:center;
-}
-.proj-check-top input[type="text"]{
-  flex:1;
-  min-width:180px;
-  padding:7px 10px;
-  border:1px solid var(--line);
-  border-radius:7px;
-  background:#DDDDDD !important;
-  color:#111 !important;
-  font-size:14px;
-  font-weight:600;
-  outline:none;
-}
-.proj-check-top input[type="text"]:focus{
-  border-color:#111;
-}
-.proj-check-top select{
-  padding:7px 9px;
-  border:1px solid var(--line);
-  border-radius:7px;
-  background:#DDDDDD !important;
-  color:#111 !important;
-  font-size:13.5px;
-  font-weight:600;
-  cursor:pointer;
-}
-.proj-del-item{
-  background:none;
-  border:1px solid var(--line);
-  border-radius:7px;
-  color:#111;
-  padding:5px 10px;
-  font-size:13px;
-  font-weight:700;
-  cursor:pointer;
-}
-.proj-del-item:hover{
-  border-color:var(--todo);
-  color:var(--todo);
-}
 .proj-pdf-fields-grid{
   display:grid;
   grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
@@ -1809,14 +1755,6 @@ function getActiveProjects() {
   });
 }
 
-function defaultProjectItems() {
-  return [
-    { id: "it-1", title: "Bouwtechnische opname & ondergrond", status: "Nog checken", note: "" },
-    { id: "it-2", title: "Keuze verfsysteem & onderbouwing", status: "Nog checken", note: "" },
-    { id: "it-3", title: "Uitvoering & oplevering URL 4009", status: "Nog checken", note: "" }
-  ];
-}
-
 function getProjectDraft(proj) {
   if (!proj || !proj.id) {
     return null;
@@ -1835,7 +1773,7 @@ function getProjectDraft(proj) {
               note: String(it.note || "")
             };
           })
-        : defaultProjectItems(),
+        : [],
       pdfFields: Object.assign({}, proj.pdfFields || {}),
       dirty: false
     };
@@ -1974,7 +1912,7 @@ function createProjectFolder(rawName) {
     updatedAt: now,
     templateFile: TEMPLATE_DOC_FILE,
     templatePath: TEMPLATE_DOC_PATH,
-    items: defaultProjectItems(),
+    items: [],
     pdfFields: {},
     note: "",
     deleted: false
@@ -2012,14 +1950,7 @@ function saveProjectChanges(projId) {
   item.name = cleanName;
   item.status = draft.status || "todo";
   item.note = String(draft.note || "").trim();
-  item.items = (draft.items || []).map(function (it) {
-    return {
-      id: it.id || ("it-" + Math.random().toString(36).slice(2, 7)),
-      title: String(it.title || "").trim() || "Onderdeel",
-      status: String(it.status || "Nog checken"),
-      note: String(it.note || "").trim()
-    };
-  });
+  item.items = Array.isArray(draft.items) ? draft.items : [];
   item.pdfFields = Object.assign({}, draft.pdfFields || {});
   item.updatedBy = currentUser || "Onbekend";
   item.updatedAt = new Date().toISOString();
@@ -2032,9 +1963,6 @@ function saveProjectChanges(projId) {
   }
   if (prevStatus !== item.status) {
     summaryParts.push("Status: " + statusLabel(prevStatus) + " → " + statusLabel(item.status));
-  }
-  if (item.note) {
-    summaryParts.push(item.note);
   }
   addChangeLog("Project gewijzigd: " + cleanName, summaryParts.join("\n"));
 
@@ -2930,21 +2858,6 @@ function projecten() {
       '</div></div>';
   }
 
-  var itemsHtml = (draft.items || []).map(function (it, idx) {
-    return '<div class="proj-check-row">' +
-      '<div class="proj-check-top">' +
-      '<input type="text" data-item-title="' + idx + '" value="' + esc(it.title) + '" placeholder="Onderdeel / controlepunt…">' +
-      '<select data-item-status="' + idx + '">' +
-      ["Nog checken", "Voldoet", "Aandachtspunt", "N.v.t."].map(function (opt) {
-        return '<option value="' + opt + '"' + (it.status === opt ? ' selected' : '') + '>' + opt + '</option>';
-      }).join("") +
-      '</select>' +
-      '<button type="button" class="proj-del-item" data-remove-proj-item="' + idx + '" title="Verwijder onderdeel">×</button>' +
-      '</div>' +
-      '<textarea class="note-textarea" style="min-height:58px;" data-item-note="' + idx + '" placeholder="Keuze & onderbouwing…">' + esc(it.note) + '</textarea>' +
-      '</div>';
-  }).join("");
-
   return '<div class="main"><div class="proj-shell">' +
     '<div class="proj-top-bar">' +
     '<button type="button" class="btn" id="proj-back-list">← Projectenoverzicht</button>' +
@@ -2983,19 +2896,6 @@ function projecten() {
     '</div>' +
 
     pdfFieldsHtml +
-
-    '<div class="proj-section">' +
-    '<div class="proj-section-head">' +
-    '<span class="proj-section-title">Controle &amp; onderbouwing</span>' +
-    '<button type="button" class="btn" id="add-proj-item-btn">+ Onderdeel toevoegen</button>' +
-    '</div>' +
-    itemsHtml +
-    '</div>' +
-
-    '<div class="proj-section">' +
-    '<div class="proj-section-head"><span class="proj-section-title">Algemene notitie / onderbouwing</span></div>' +
-    '<textarea class="note-textarea" id="proj-edit-note" placeholder="Vul hier keuzes, afspraken of onderbouwing voor dit project in…">' + esc(draft.note) + '</textarea>' +
-    '</div>' +
 
     '<div class="proj-save-bar">' +
     '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">' +
@@ -3354,27 +3254,6 @@ document.addEventListener("input", function (e) {
       draft.dirty = true;
       return;
     }
-    if (e.target.id === "proj-edit-note") {
-      draft.note = e.target.value;
-      draft.dirty = true;
-      return;
-    }
-    if (e.target.dataset.itemTitle !== undefined) {
-      var ti = +e.target.dataset.itemTitle;
-      if (draft.items[ti]) {
-        draft.items[ti].title = e.target.value;
-        draft.dirty = true;
-      }
-      return;
-    }
-    if (e.target.dataset.itemNote !== undefined) {
-      var ni = +e.target.dataset.itemNote;
-      if (draft.items[ni]) {
-        draft.items[ni].note = e.target.value;
-        draft.dirty = true;
-      }
-      return;
-    }
     if (e.target.dataset.pdfField !== undefined && e.target.type !== "checkbox") {
       draft.pdfFields[e.target.dataset.pdfField] = e.target.value;
       draft.dirty = true;
@@ -3433,31 +3312,6 @@ document.addEventListener("click", function (e) {
         loadPdfTemplateFields().then(function () {
           rebuildProjectPdfBlob(sel);
         });
-      }
-      return;
-    }
-    if (t.id == "add-proj-item-btn") {
-      var curProj = getActiveProjects().find(function (x) { return x.id === activeProjId; });
-      if (curProj) {
-        var dr = getProjectDraft(curProj);
-        dr.items.push({
-          id: "it-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
-          title: "",
-          status: "Nog checken",
-          note: ""
-        });
-        dr.dirty = true;
-        render();
-      }
-      return;
-    }
-    if (d.removeProjItem !== undefined) {
-      var curP = getActiveProjects().find(function (x) { return x.id === activeProjId; });
-      if (curP) {
-        var dItem = getProjectDraft(curP);
-        dItem.items.splice(+d.removeProjItem, 1);
-        dItem.dirty = true;
-        render();
       }
       return;
     }
@@ -3569,14 +3423,6 @@ document.addEventListener("change", function (e) {
       draft.dirty = true;
       var borderCol = draft.status === "done" ? "var(--done)" : (draft.status === "busy" ? "var(--busy)" : "#111");
       e.target.style.borderColor = borderCol;
-      return;
-    }
-    if (e.target.dataset.itemStatus !== undefined) {
-      var si = +e.target.dataset.itemStatus;
-      if (draft.items[si]) {
-        draft.items[si].status = e.target.value;
-        draft.dirty = true;
-      }
       return;
     }
     if (e.target.dataset.pdfField !== undefined) {
