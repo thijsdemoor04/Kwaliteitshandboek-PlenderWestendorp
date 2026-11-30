@@ -425,6 +425,66 @@ nav button.on{
   box-shadow:0 0 0 2px rgba(17,17,17,.08);
 }
 
+/* Verkenner map (4. Projecten) */
+.proj-create-box{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  padding:10px;
+  margin-bottom:10px;
+  background:var(--surface-elev);
+  border:1px solid var(--faint);
+  border-radius:10px;
+}
+.proj-create-inp{
+  width:100%;
+  padding:8px 11px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:#DDDDDD !important;
+  color:#111 !important;
+  font-size:14px;
+  outline:none;
+}
+.proj-create-inp:focus{
+  border-color:#111;
+}
+.proj-list-scroll{
+  max-height:420px;
+  overflow-y:auto;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+.proj-folder-card{
+  background:var(--surface-elev);
+  border:1px solid var(--faint);
+  border-radius:12px;
+  padding:16px 18px;
+  margin-bottom:14px;
+}
+.proj-doc-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  flex-wrap:wrap;
+  padding:14px 16px;
+  background:#DDDDDD;
+  border:1px solid var(--line);
+  border-radius:10px;
+  margin-top:12px;
+}
+.proj-doc-name{
+  font-weight:700;
+  font-size:15px;
+  color:#111;
+}
+.proj-doc-meta{
+  font-size:12.5px;
+  color:var(--muted);
+}
+
 /* Afvinklijst-regels */
 .ci{
   display:flex;
@@ -1088,6 +1148,8 @@ var AUTH_API = "https://kwaliteit-auth-code.thijsdemoor.workers.dev";
 var ACCOUNT_DATA_API = HANDBOOK_WORKER_API;
 var ERM_API = "https://erm-updates.thijsdemoor.workers.dev";
 var SHARED_SCOPE = "shared_handbook_v1";
+var TEMPLATE_DOC_FILE = "Checklists URL 4009.pdf";
+var TEMPLATE_DOC_PATH = "./" + encodeURI(TEMPLATE_DOC_FILE);
 
 var D = [
   {
@@ -1230,9 +1292,11 @@ var ERM_SEEN_KEY = "cobalt_erm_seen_v1";
 var USER_KEY = "cobalt_kwaliteit_user_v1";
 var LOG_KEY = "cobalt_kwaliteit_log_v2";
 var READ_MAP_KEY = "cobalt_kwaliteit_read_by_user_v1";
+var PROJECTS_KEY = "cobalt_kwaliteit_projects_v1";
 
 var S = {};
 var L = [];
+var P = [];
 var readByUser = {};
 var currentUser = "";
 var sessionToken = "";
@@ -1242,6 +1306,11 @@ var lastUpdatedAt = "";
 var view = "d";
 var ch = 0;
 var ar = 0;
+var activeProjId = "";
+var projNameDraft = "";
+var projSearch = "";
+var projNoteDrafts = {};
+var projErr = "";
 var ermFilter = "rel";
 var ermQuery = "";
 var rsArmed = false;
@@ -1278,6 +1347,15 @@ try {
   }
 } catch (e) {
   L = [];
+}
+
+try {
+  P = JSON.parse(localStorage.getItem(PROJECTS_KEY)) || [];
+  if (!Array.isArray(P)) {
+    P = [];
+  }
+} catch (e) {
+  P = [];
 }
 
 try {
@@ -1464,6 +1542,76 @@ function addChangeLog(description, noteText) {
   return entry.id;
 }
 
+function createProjectFolder(rawName) {
+  var cleanName = String(rawName || "").trim();
+  if (!cleanName) {
+    projErr = "Vul een projectnaam in om een map aan te maken.";
+    render();
+    return;
+  }
+  projErr = "";
+  var id = "proj-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
+  var folder = {
+    id: id,
+    name: cleanName,
+    createdBy: currentUser || "Onbekend",
+    createdAt: new Date().toISOString(),
+    templateFile: TEMPLATE_DOC_FILE,
+    templatePath: TEMPLATE_DOC_PATH,
+    note: "",
+    updatedAt: new Date().toISOString()
+  };
+  P.unshift(folder);
+  activeProjId = id;
+  projNameDraft = "";
+  addChangeLog("Projectmap aangemaakt: " + cleanName + " (" + TEMPLATE_DOC_FILE + ")", "");
+  save();
+  render();
+}
+
+function saveProjectNote(projId) {
+  var item = P.find(function (x) {
+    return x.id === projId;
+  });
+  if (!item) {
+    return;
+  }
+  var val = projNoteDrafts[projId] !== undefined ? String(projNoteDrafts[projId]).trim() : String(item.note || "").trim();
+  item.note = val;
+  item.updatedBy = currentUser || "Onbekend";
+  item.updatedAt = new Date().toISOString();
+  addChangeLog("Onderbouwing opgeslagen bij project: " + item.name, val);
+  save();
+  render();
+}
+
+function mergeProjects(listA, listB) {
+  var map = {};
+  var merged = [];
+  [].concat(Array.isArray(listA) ? listA : [], Array.isArray(listB) ? listB : []).forEach(function (item) {
+    if (!item || !item.id) {
+      return;
+    }
+    if (!map[item.id]) {
+      map[item.id] = Object.assign({}, item);
+      merged.push(map[item.id]);
+    } else {
+      var prev = map[item.id];
+      var prevUpd = prev.updatedAt ? Date.parse(prev.updatedAt) : (prev.createdAt ? Date.parse(prev.createdAt) : 0);
+      var nextUpd = item.updatedAt ? Date.parse(item.updatedAt) : (item.createdAt ? Date.parse(item.createdAt) : 0);
+      if (nextUpd > prevUpd) {
+        map[item.id] = Object.assign({}, prev, item);
+      } else if (!prev.note && item.note) {
+        map[item.id] = Object.assign({}, prev, { note: item.note });
+      }
+    }
+  });
+  merged.sort(function (a, b) {
+    return (Date.parse(b.createdAt || 0) || 0) - (Date.parse(a.createdAt || 0) || 0);
+  });
+  return merged;
+}
+
 function saveTaskWithNote(taskSid) {
   if (!pendingTaskNote || pendingTaskNote.sid !== taskSid) {
     return;
@@ -1590,6 +1738,7 @@ function saveLocal() {
   try {
     localStorage.setItem(KEY, JSON.stringify(S));
     localStorage.setItem(LOG_KEY, JSON.stringify(L));
+    localStorage.setItem(PROJECTS_KEY, JSON.stringify(P));
     localStorage.setItem(READ_MAP_KEY, JSON.stringify(readByUser));
     if (lastUpdatedAt) {
       localStorage.setItem(META_KEY, lastUpdatedAt);
@@ -1627,6 +1776,7 @@ function save(opts) {
       sessionToken: sessionToken,
       reset: isReset,
       statuses: S,
+      projects: P,
       readByUser: readByUser,
       readIds: getUserReadIds(currentUser),
       logs: L,
@@ -1643,6 +1793,9 @@ function save(opts) {
       if (resp && resp.ok) {
         if (resp.statuses && typeof resp.statuses === "object") {
           S = isReset ? Object.assign({}, resp.statuses) : Object.assign({}, resp.statuses, S);
+        }
+        if (Array.isArray(resp.projects)) {
+          P = mergeProjects(resp.projects, P);
         }
         if (resp.readByUser && typeof resp.readByUser === "object") {
           readByUser = mergeReadByUser(resp.readByUser, readByUser);
@@ -1697,14 +1850,20 @@ function loadAccountData(forceRender) {
       }
       var remoteStatuses = (payload.statuses && typeof payload.statuses === "object") ? payload.statuses : {};
       var remoteLogs = Array.isArray(payload.logs) ? payload.logs : [];
+      var remoteProjects = Array.isArray(payload.projects) ? payload.projects : [];
       var remoteTime = payload.updatedAt || "";
 
       var prevS = JSON.stringify(S);
       var prevL = JSON.stringify(L);
+      var prevP = JSON.stringify(P);
       var prevR = JSON.stringify(readByUser);
 
       if (remoteStatuses && typeof remoteStatuses === "object") {
         S = Object.assign({}, remoteStatuses);
+      }
+
+      if (remoteProjects.length > 0) {
+        P = mergeProjects(remoteProjects, P);
       }
 
       if (remoteLogs.length > 0) {
@@ -1725,7 +1884,7 @@ function loadAccountData(forceRender) {
 
       saveLocal();
 
-      if (forceRender || prevS !== JSON.stringify(S) || prevL !== JSON.stringify(L) || prevR !== JSON.stringify(readByUser)) {
+      if (forceRender || prevS !== JSON.stringify(S) || prevL !== JSON.stringify(L) || prevP !== JSON.stringify(P) || prevR !== JSON.stringify(readByUser)) {
         render();
       }
     })
@@ -1741,6 +1900,7 @@ function refreshDashboardInPlace() {
   clearTimeout(rsTimer);
   pendingTaskNote = null;
   editingLogId = "";
+  projErr = "";
   dashRefreshing = true;
   render();
 
@@ -2087,11 +2247,13 @@ function nav() {
   var nb = unreadKc > 0 ? '<span class="badge">' + unreadKc + '</span>' : "";
   var unread = getUnreadCount();
   var lb = unread > 0 ? '<span class="badge">' + unread + '</span>' : "";
+  var pb = P.length > 0 ? '<span class="badge">' + P.length + '</span>' : "";
   document.getElementById("nav").innerHTML = [
     ["d", "Dashboard"],
     ["a", "1 · Afvinklijst"],
     ["k", "2 · Kenniscentrum" + nb],
-    ["w", "3 · Wijzigingen" + lb]
+    ["w", "3 · Wijzigingen" + lb],
+    ["p", "4 · Projecten" + pb]
   ].map(function (x) {
     return '<button data-v="' + x[0] + '" class="' + (view == x[0] ? "on" : "") + '">' + x[1] + '</button>';
   }).join("");
@@ -2155,6 +2317,78 @@ function chk() {
       '</select><div class="ci-content"><span class="no">Taak ' + String(j + 1).padStart(2, "0") + '</span><span class="tx">' + t + '</span>' + noteHtml + '</div></div>';
   }).join("");
   return '<div class="lay">' + m + '<div class="main"><h2 class="h2">' + d.c + '</h2>' + rowsHtml + '</div></div>';
+}
+
+function projecten() {
+  var q = projSearch.trim().toLowerCase();
+  var filtered = q ? P.filter(function (item) {
+    return String(item.name || "").toLowerCase().indexOf(q) !== -1;
+  }) : P;
+
+  if (!activeProjId && filtered.length > 0) {
+    activeProjId = filtered[0].id;
+  }
+  var selected = P.find(function (item) {
+    return item.id === activeProjId;
+  }) || null;
+
+  var menuHtml = '<div class="menu">' +
+    '<div class="proj-create-box">' +
+    '<input type="text" class="proj-create-inp" id="new-project-name" value="' + esc(projNameDraft) + '" placeholder="Nieuwe projectnaam…">' +
+    '<button type="button" class="btn-dark" id="create-project-btn">+ Map aanmaken</button>' +
+    (projErr ? '<div style="width:100%;color:#b00020;font-size:12.5px;font-weight:700;">' + esc(projErr) + '</div>' : '') +
+    '</div>' +
+    '<div style="padding:0 4px 8px;">' +
+    '<input type="search" class="proj-create-inp" id="project-search" value="' + esc(projSearch) + '" placeholder="Zoek projectmap…">' +
+    '</div>' +
+    '<div class="proj-list-scroll">' +
+    (filtered.length
+      ? filtered.map(function (item) {
+          var isSel = selected && selected.id === item.id;
+          return '<button type="button" data-proj="' + esc(item.id) + '" class="' + (isSel ? 'on' : '') + '">' +
+            '📁 ' + esc(item.name) +
+            '<small>' + esc(item.templateFile || TEMPLATE_DOC_FILE) + '</small>' +
+            '</button>';
+        }).join("")
+      : '<div style="padding:12px;font-size:13px;color:var(--muted);">Geen projectmappen gevonden.</div>') +
+    '</div></div>';
+
+  var mainHtml = '<div class="main">';
+  if (!selected) {
+    mainHtml += '<h2 class="h2">4. Projecten</h2>' +
+      '<div class="proj-folder-card">' +
+      '<div class="proj-doc-name">📁 Verkenner (onbeperkt aantal projectmappen)</div>' +
+      '<div class="proj-doc-row">' +
+      '<div><div class="proj-doc-name">📄 ' + esc(TEMPLATE_DOC_FILE) + '</div>' +
+      '<div class="proj-doc-meta">Standaarddocument dat bij iedere nieuwe projectmap wordt gekoppeld</div></div>' +
+      '<a class="btn" href="' + esc(TEMPLATE_DOC_PATH) + '" target="_blank" rel="noopener">Open PDF →</a>' +
+      '</div></div>';
+  } else {
+    var docName = selected.templateFile || TEMPLATE_DOC_FILE;
+    var docPath = selected.templatePath || TEMPLATE_DOC_PATH;
+    var noteVal = projNoteDrafts[selected.id] !== undefined ? projNoteDrafts[selected.id] : (selected.note || "");
+    mainHtml += '<div class="bar"><h2 class="h2">📁 ' + esc(selected.name) + '</h2>' +
+      '<span class="tag">' + esc(docName) + '</span></div>' +
+      '<div class="proj-folder-card">' +
+      '<div class="proj-doc-meta">Aangemaakt door ' + esc(selected.createdBy || "Onbekend") + ' · ' + esc(fmtTime(selected.createdAt)) + '</div>' +
+      '<div class="proj-doc-row">' +
+      '<div><div class="proj-doc-name">📄 ' + esc(docName) + '</div>' +
+      '<div class="proj-doc-meta">Controle &amp; onderbouwing monumentaal project</div></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+      '<a class="btn-dark" style="text-decoration:none;display:inline-flex;align-items:center;" href="' + esc(docPath) + '" target="_blank" rel="noopener">Open document →</a>' +
+      '<a class="btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="' + esc(docPath) + '" download="' + esc(docName) + '">Download</a>' +
+      '</div></div>' +
+      '<div class="note-box" style="max-width:none;">' +
+      '<div class="note-label">Keuzes &amp; onderbouwing (' + esc(selected.name) + ')</div>' +
+      '<textarea class="note-textarea" data-proj-note="' + esc(selected.id) + '">' + esc(noteVal) + '</textarea>' +
+      '<div class="note-actions">' +
+      '<button type="button" class="btn-dark" data-save-proj-note="' + esc(selected.id) + '">Opslaan</button>' +
+      '</div></div>' +
+      '</div>';
+  }
+  mainHtml += '<button class="back" data-v="d">← Terug naar dashboard</button></div>';
+
+  return '<div class="lay">' + menuHtml + mainHtml + '</div>';
 }
 
 function wijzigingen() {
@@ -2310,6 +2544,8 @@ function render() {
     document.getElementById("v").innerHTML = chk();
   } else if (view == "w") {
     document.getElementById("v").innerHTML = wijzigingen();
+  } else if (view == "p") {
+    document.getElementById("v").innerHTML = projecten();
   } else {
     document.getElementById("v").innerHTML = kc();
   }
@@ -2326,6 +2562,7 @@ function go(v) {
   clearTimeout(rsTimer);
   pendingTaskNote = null;
   editingLogId = "";
+  projErr = "";
   view = v;
   if (v == "k" && ar === 0) {
     markErmSeen();
@@ -2445,6 +2682,7 @@ document.getElementById("change-user").addEventListener("click", function () {
   totpChallenge = null;
   pendingTaskNote = null;
   editingLogId = "";
+  projErr = "";
   clearQrCanvas("totp-qr-canvas");
   syncLoginState();
   document.getElementById("username-input").value = "";
@@ -2470,6 +2708,26 @@ document.addEventListener("input", function (e) {
     }
     return;
   }
+  if (e.target.id === "new-project-name") {
+    projNameDraft = e.target.value || "";
+    return;
+  }
+  if (e.target.id === "project-search") {
+    projSearch = e.target.value || "";
+    var pPos = e.target.selectionStart || projSearch.length;
+    render();
+    var pEl = document.getElementById("project-search");
+    if (pEl) {
+      pEl.focus();
+      pEl.setSelectionRange(pPos, pPos);
+    }
+    return;
+  }
+  var projNoteId = e.target.dataset.projNote;
+  if (projNoteId) {
+    projNoteDrafts[projNoteId] = e.target.value;
+    return;
+  }
   var noteSid = e.target.dataset.noteInput;
   if (noteSid) {
     draftNotes[noteSid] = e.target.value;
@@ -2480,12 +2738,31 @@ document.addEventListener("input", function (e) {
   }
 });
 
+document.addEventListener("keydown", function (e) {
+  if (e.target && e.target.id === "new-project-name" && e.key === "Enter") {
+    e.preventDefault();
+    createProjectFolder(e.target.value);
+  }
+});
+
 document.addEventListener("click", function (e) {
   var t = e.target.closest("button");
   if (t) {
     var d = t.dataset;
     if (t.id == "dash-refresh") {
       return refreshDashboardInPlace();
+    }
+    if (t.id == "create-project-btn") {
+      var inp = document.getElementById("new-project-name");
+      return createProjectFolder(inp ? inp.value : projNameDraft);
+    }
+    if (d.proj) {
+      activeProjId = d.proj;
+      projErr = "";
+      return render();
+    }
+    if (d.saveProjNote) {
+      return saveProjectNote(d.saveProjNote);
     }
     if (d.saveNote) {
       return saveTaskWithNote(d.saveNote);
