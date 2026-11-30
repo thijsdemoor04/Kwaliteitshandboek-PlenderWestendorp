@@ -425,19 +425,32 @@ nav button.on{
   box-shadow:0 0 0 2px rgba(17,17,17,.08);
 }
 
-/* Verkenner map (4. Projecten) */
-.proj-create-box{
+/* 4. Projecten */
+.proj-shell{
   display:flex;
-  gap:8px;
+  flex-direction:column;
+  gap:18px;
+}
+.proj-top-bar{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
   flex-wrap:wrap;
-  padding:10px;
-  margin-bottom:10px;
+  padding-bottom:14px;
+  border-bottom:1px solid var(--faint);
+}
+.proj-create-panel{
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  align-items:center;
   background:var(--surface-elev);
   border:1px solid var(--faint);
-  border-radius:10px;
+  border-radius:12px;
+  padding:14px 16px;
 }
 .proj-create-inp{
-  width:100%;
   padding:8px 11px;
   border:1px solid var(--line);
   border-radius:8px;
@@ -449,6 +462,28 @@ nav button.on{
 .proj-create-inp:focus{
   border-color:#111;
 }
+.proj-create-panel .proj-create-inp{
+  flex:1;
+  min-width:220px;
+  max-width:440px;
+}
+.proj-workspace{
+  display:grid;
+  grid-template-columns:260px minmax(0,1fr);
+  gap:20px;
+  align-items:start;
+}
+@media(max-width:860px){
+  .proj-workspace{
+    grid-template-columns:1fr;
+  }
+}
+.proj-sidebar{
+  background:var(--surface-elev);
+  border:1px solid var(--faint);
+  border-radius:12px;
+  padding:10px;
+}
 .proj-list-scroll{
   max-height:420px;
   overflow-y:auto;
@@ -456,24 +491,42 @@ nav button.on{
   flex-direction:column;
   gap:2px;
 }
-.proj-folder-card{
+.proj-sidebar-item{
+  display:block;
+  width:100%;
+  text-align:left;
+  background:none;
+  border:0;
+  border-bottom:1px solid rgba(17,17,17,.07);
+  border-radius:8px;
+  padding:10px 12px;
+  font-size:14px;
+  font-weight:600;
+  color:#111;
+  cursor:pointer;
+}
+.proj-sidebar-item:last-child{
+  border-bottom:0;
+}
+.proj-sidebar-item:hover{
+  background:var(--hov);
+}
+.proj-sidebar-item.on{
+  background:#111 !important;
+  color:#DDDDDD !important;
+}
+.proj-sidebar-item small{
+  display:block;
+  font-size:12px;
+  font-weight:400;
+  opacity:.75;
+  margin-top:2px;
+}
+.proj-pdf-stage{
   background:var(--surface-elev);
   border:1px solid var(--faint);
   border-radius:12px;
   padding:16px 18px;
-  margin-bottom:14px;
-}
-.proj-doc-row{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:14px;
-  flex-wrap:wrap;
-  padding:14px 16px;
-  background:#DDDDDD;
-  border:1px solid var(--line);
-  border-radius:10px;
-  margin-top:12px;
 }
 .proj-doc-name{
   font-weight:700;
@@ -483,6 +536,14 @@ nav button.on{
 .proj-doc-meta{
   font-size:12.5px;
   color:var(--muted);
+}
+.proj-pdf-frame{
+  width:100%;
+  height:620px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:#FFFFFF;
+  margin-top:12px;
 }
 
 /* Afvinklijst-regels */
@@ -1306,6 +1367,7 @@ var lastUpdatedAt = "";
 var view = "d";
 var ch = 0;
 var ar = 0;
+var projTab = "voorbeeld";
 var activeProjId = "";
 var projNameDraft = "";
 var projSearch = "";
@@ -1545,7 +1607,7 @@ function addChangeLog(description, noteText) {
 function createProjectFolder(rawName) {
   var cleanName = String(rawName || "").trim();
   if (!cleanName) {
-    projErr = "Vul een projectnaam in om een map aan te maken.";
+    projErr = "Vul een projectnaam in om een project aan te maken.";
     render();
     return;
   }
@@ -1563,8 +1625,9 @@ function createProjectFolder(rawName) {
   };
   P.unshift(folder);
   activeProjId = id;
+  projTab = "werk";
   projNameDraft = "";
-  addChangeLog("Projectmap aangemaakt: " + cleanName + " (" + TEMPLATE_DOC_FILE + ")", "");
+  addChangeLog("Project aangemaakt: " + cleanName + " (" + TEMPLATE_DOC_FILE + ")", "");
   save();
   render();
 }
@@ -2325,70 +2388,93 @@ function projecten() {
     return String(item.name || "").toLowerCase().indexOf(q) !== -1;
   }) : P;
 
-  if (!activeProjId && filtered.length > 0) {
-    activeProjId = filtered[0].id;
-  }
   var selected = P.find(function (item) {
     return item.id === activeProjId;
-  }) || null;
+  }) || (filtered.length > 0 ? filtered[0] : null);
 
-  var menuHtml = '<div class="menu">' +
-    '<div class="proj-create-box">' +
-    '<input type="text" class="proj-create-inp" id="new-project-name" value="' + esc(projNameDraft) + '" placeholder="Nieuwe projectnaam…">' +
-    '<button type="button" class="btn-dark" id="create-project-btn">+ Map aanmaken</button>' +
-    (projErr ? '<div style="width:100%;color:#b00020;font-size:12.5px;font-weight:700;">' + esc(projErr) + '</div>' : '') +
-    '</div>' +
-    '<div style="padding:0 4px 8px;">' +
-    '<input type="search" class="proj-create-inp" id="project-search" value="' + esc(projSearch) + '" placeholder="Zoek projectmap…">' +
-    '</div>' +
-    '<div class="proj-list-scroll">' +
-    (filtered.length
-      ? filtered.map(function (item) {
-          var isSel = selected && selected.id === item.id;
-          return '<button type="button" data-proj="' + esc(item.id) + '" class="' + (isSel ? 'on' : '') + '">' +
-            '📁 ' + esc(item.name) +
-            '<small>' + esc(item.templateFile || TEMPLATE_DOC_FILE) + '</small>' +
-            '</button>';
-        }).join("")
-      : '<div style="padding:12px;font-size:13px;color:var(--muted);">Geen projectmappen gevonden.</div>') +
+  var topBarHtml = '<div class="proj-top-bar">' +
+    '<h2 class="h2" style="margin:0;">4. Projecten</h2>' +
+    '<div class="tabs">' +
+    '<button type="button" class="btn' + (projTab === "voorbeeld" ? " on" : "") + '" id="proj-tab-voorbeeld">PDF-voorbeeld</button>' +
+    '<button type="button" class="btn' + (projTab === "werk" ? " on" : "") + '" id="proj-tab-werk">Project aanmaken &amp; werken</button>' +
     '</div></div>';
 
-  var mainHtml = '<div class="main">';
-  if (!selected) {
-    mainHtml += '<h2 class="h2">4. Projecten</h2>' +
-      '<div class="proj-folder-card">' +
-      '<div class="proj-doc-name">📁 Verkenner (onbeperkt aantal projectmappen)</div>' +
-      '<div class="proj-doc-row">' +
-      '<div><div class="proj-doc-name">📄 ' + esc(TEMPLATE_DOC_FILE) + '</div>' +
-      '<div class="proj-doc-meta">Standaarddocument dat bij iedere nieuwe projectmap wordt gekoppeld</div></div>' +
-      '<a class="btn" href="' + esc(TEMPLATE_DOC_PATH) + '" target="_blank" rel="noopener">Open PDF →</a>' +
-      '</div></div>';
-  } else {
-    var docName = selected.templateFile || TEMPLATE_DOC_FILE;
-    var docPath = selected.templatePath || TEMPLATE_DOC_PATH;
-    var noteVal = projNoteDrafts[selected.id] !== undefined ? projNoteDrafts[selected.id] : (selected.note || "");
-    mainHtml += '<div class="bar"><h2 class="h2">📁 ' + esc(selected.name) + '</h2>' +
-      '<span class="tag">' + esc(docName) + '</span></div>' +
-      '<div class="proj-folder-card">' +
-      '<div class="proj-doc-meta">Aangemaakt door ' + esc(selected.createdBy || "Onbekend") + ' · ' + esc(fmtTime(selected.createdAt)) + '</div>' +
-      '<div class="proj-doc-row">' +
-      '<div><div class="proj-doc-name">📄 ' + esc(docName) + '</div>' +
-      '<div class="proj-doc-meta">Controle &amp; onderbouwing monumentaal project</div></div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-      '<a class="btn-dark" style="text-decoration:none;display:inline-flex;align-items:center;" href="' + esc(docPath) + '" target="_blank" rel="noopener">Open document →</a>' +
-      '<a class="btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="' + esc(docPath) + '" download="' + esc(docName) + '">Download</a>' +
-      '</div></div>' +
-      '<div class="note-box" style="max-width:none;">' +
-      '<div class="note-label">Keuzes &amp; onderbouwing (' + esc(selected.name) + ')</div>' +
-      '<textarea class="note-textarea" data-proj-note="' + esc(selected.id) + '">' + esc(noteVal) + '</textarea>' +
-      '<div class="note-actions">' +
-      '<button type="button" class="btn-dark" data-save-proj-note="' + esc(selected.id) + '">Opslaan</button>' +
-      '</div></div>' +
-      '</div>';
-  }
-  mainHtml += '<button class="back" data-v="d">← Terug naar dashboard</button></div>';
+  var createBoxHtml = '<div class="proj-create-panel">' +
+    '<input type="text" class="proj-create-inp" id="new-project-name" value="' + esc(projNameDraft) + '" placeholder="Projectnaam…">' +
+    '<button type="button" class="btn-dark" id="create-project-btn">+ Project aanmaken</button>' +
+    (projErr ? '<span style="color:#b00020;font-size:13px;font-weight:700;">' + esc(projErr) + '</span>' : '') +
+    '</div>';
 
-  return '<div class="lay">' + menuHtml + mainHtml + '</div>';
+  var bodyHtml = "";
+
+  if (projTab === "voorbeeld") {
+    bodyHtml = '<div class="proj-pdf-stage">' +
+      '<div class="bar" style="margin-bottom:8px;">' +
+      '<div>' +
+      '<div class="proj-doc-name">📄 ' + esc(TEMPLATE_DOC_FILE) + '</div>' +
+      '<div class="proj-doc-meta">Voorbeeld van het standaarddocument voor monumentale projecten</div>' +
+      '</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+      '<a class="btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="' + esc(TEMPLATE_DOC_PATH) + '" target="_blank" rel="noopener">Open in nieuw tabblad →</a>' +
+      '<a class="btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="' + esc(TEMPLATE_DOC_PATH) + '" download="' + esc(TEMPLATE_DOC_FILE) + '">Download</a>' +
+      '</div></div>' +
+      '<iframe class="proj-pdf-frame" src="' + esc(TEMPLATE_DOC_PATH) + '#view=FitH" title="PDF-voorbeeld ' + esc(TEMPLATE_DOC_FILE) + '"></iframe>' +
+      '</div>';
+  } else {
+    var listHtml = '<div class="proj-sidebar">' +
+      '<div style="padding:4px 4px 8px;">' +
+      '<input type="search" class="proj-create-inp" style="max-width:none;width:100%;" id="project-search" value="' + esc(projSearch) + '" placeholder="Zoek project…">' +
+      '</div>' +
+      '<div class="proj-list-scroll">' +
+      (filtered.length
+        ? filtered.map(function (item) {
+            var isSel = selected && selected.id === item.id;
+            return '<button type="button" data-proj="' + esc(item.id) + '" class="proj-sidebar-item' + (isSel ? ' on' : '') + '">' +
+              esc(item.name) +
+              '<small>' + esc(item.templateFile || TEMPLATE_DOC_FILE) + '</small>' +
+              '</button>';
+          }).join("")
+        : '<div style="padding:12px;font-size:13px;color:var(--muted);">Nog geen projecten. Maak hierboven een project aan.</div>') +
+      '</div></div>';
+
+    var activeDocName = selected ? (selected.templateFile || TEMPLATE_DOC_FILE) : TEMPLATE_DOC_FILE;
+    var activeDocPath = selected ? (selected.templatePath || TEMPLATE_DOC_PATH) : TEMPLATE_DOC_PATH;
+    var noteVal = selected
+      ? (projNoteDrafts[selected.id] !== undefined ? projNoteDrafts[selected.id] : (selected.note || ""))
+      : "";
+
+    var workStageHtml = '<div class="proj-pdf-stage">' +
+      '<div class="bar" style="margin-bottom:8px;">' +
+      '<div>' +
+      '<div class="proj-doc-name">' + (selected ? esc(selected.name) : 'Nieuw project') + ' · ' + esc(activeDocName) + '</div>' +
+      (selected
+        ? '<div class="proj-doc-meta">Aangemaakt door ' + esc(selected.createdBy || "Onbekend") + ' · ' + esc(fmtTime(selected.createdAt)) + '</div>'
+        : '<div class="proj-doc-meta">Vul hierboven een projectnaam in en klik op + Project aanmaken om een project vast te leggen.</div>') +
+      '</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+      '<a class="btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="' + esc(activeDocPath) + '" target="_blank" rel="noopener">Open PDF →</a>' +
+      '<a class="btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="' + esc(activeDocPath) + '" download="' + esc(activeDocName) + '">Download</a>' +
+      '</div></div>' +
+      '<iframe class="proj-pdf-frame" src="' + esc(activeDocPath) + '#view=FitH" title="Werkdocument ' + esc(activeDocName) + '"></iframe>' +
+      (selected
+        ? '<div class="note-box" style="max-width:none;margin-top:14px;">' +
+          '<div class="note-label">Keuzes &amp; onderbouwing (' + esc(selected.name) + ')</div>' +
+          '<textarea class="note-textarea" data-proj-note="' + esc(selected.id) + '">' + esc(noteVal) + '</textarea>' +
+          '<div class="note-actions">' +
+          '<button type="button" class="btn-dark" data-save-proj-note="' + esc(selected.id) + '">Opslaan</button>' +
+          '</div></div>'
+        : '') +
+      '</div>';
+
+    bodyHtml = '<div class="proj-workspace">' + listHtml + workStageHtml + '</div>';
+  }
+
+  return '<div class="main"><div class="proj-shell">' +
+    topBarHtml +
+    createBoxHtml +
+    bodyHtml +
+    '<div><button class="back" style="margin-top:0;" data-v="d">← Terug naar dashboard</button></div>' +
+    '</div></div>';
 }
 
 function wijzigingen() {
@@ -2752,12 +2838,21 @@ document.addEventListener("click", function (e) {
     if (t.id == "dash-refresh") {
       return refreshDashboardInPlace();
     }
+    if (t.id == "proj-tab-voorbeeld") {
+      projTab = "voorbeeld";
+      return render();
+    }
+    if (t.id == "proj-tab-werk") {
+      projTab = "werk";
+      return render();
+    }
     if (t.id == "create-project-btn") {
       var inp = document.getElementById("new-project-name");
       return createProjectFolder(inp ? inp.value : projNameDraft);
     }
     if (d.proj) {
       activeProjId = d.proj;
+      projTab = "werk";
       projErr = "";
       return render();
     }
