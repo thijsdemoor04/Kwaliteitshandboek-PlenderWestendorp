@@ -430,7 +430,7 @@ nav button.on{
 .proj-shell{
   display:flex;
   flex-direction:column;
-  gap:18px;
+  gap:16px;
 }
 .proj-top-bar{
   display:flex;
@@ -452,7 +452,7 @@ nav button.on{
   padding:14px 16px;
 }
 .proj-create-inp{
-  padding:8px 11px;
+  padding:9px 12px;
   border:1px solid var(--line);
   border-radius:8px;
   background:#DDDDDD !important;
@@ -465,63 +465,68 @@ nav button.on{
 }
 .proj-create-panel .proj-create-inp{
   flex:1;
-  min-width:220px;
-  max-width:440px;
+  min-width:200px;
 }
-.proj-workspace{
-  display:grid;
-  grid-template-columns:260px minmax(0,1fr);
-  gap:20px;
-  align-items:start;
+.proj-list-vertical{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
 }
-@media(max-width:860px){
-  .proj-workspace{
-    grid-template-columns:1fr;
-  }
-}
-.proj-sidebar{
+.proj-row-btn{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  flex-wrap:wrap;
+  width:100%;
+  text-align:left;
   background:var(--surface-elev);
   border:1px solid var(--faint);
   border-radius:12px;
-  padding:10px;
-}
-.proj-list-scroll{
-  max-height:520px;
-  overflow-y:auto;
-  display:flex;
-  flex-direction:column;
-  gap:2px;
-}
-.proj-sidebar-item{
-  display:block;
-  width:100%;
-  text-align:left;
-  background:none;
-  border:0;
-  border-bottom:1px solid rgba(17,17,17,.07);
-  border-radius:8px;
-  padding:10px 12px;
-  font-size:14px;
-  font-weight:600;
+  padding:15px 18px;
   color:#111;
   cursor:pointer;
+  transition:background .15s,border-color .15s,transform .12s;
 }
-.proj-sidebar-item:last-child{
-  border-bottom:0;
+.proj-row-btn:hover{
+  border-color:var(--line);
+  background:#EFEFEF;
+  transform:translateY(-1px);
 }
-.proj-sidebar-item:hover{
-  background:var(--hov);
+.proj-row-main{
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  min-width:200px;
+  flex:1;
 }
-.proj-sidebar-item.on{
-  background:#111 !important;
-  color:#DDDDDD !important;
+.proj-row-title{
+  font-family:var(--serif);
+  font-size:21px;
+  line-height:1.15;
+  color:#111;
 }
-.proj-sidebar-item small{
-  display:block;
-  font-size:12px;
-  font-weight:400;
-  opacity:.75;
-  margin-top:2px;
+.proj-row-meta{
+  font-size:13px;
+  color:var(--muted);
+}
+.proj-row-right{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap;
+}
+.proj-status-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  font-size:13px;
+  font-weight:700;
+  padding:4px 10px;
+  border-radius:999px;
+  background:#DDDDDD;
+  border:1px solid var(--faint);
+  color:#111;
 }
 .proj-pdf-stage{
   background:var(--surface-elev);
@@ -532,13 +537,8 @@ nav button.on{
   flex-direction:column;
   gap:16px;
 }
-.proj-doc-name{
-  font-weight:700;
-  font-size:15px;
-  color:#111;
-}
 .proj-doc-meta{
-  font-size:12.5px;
+  font-size:13px;
   color:var(--muted);
 }
 .proj-pdf-frame{
@@ -1387,7 +1387,6 @@ var ERM_API = "https://erm-updates.thijsdemoor.workers.dev";
 var SHARED_SCOPE = "shared_handbook_v1";
 var TEMPLATE_DOC_FILE = "Checklists URL 4009.pdf";
 var TEMPLATE_DOC_PATH = "./" + encodeURI(TEMPLATE_DOC_FILE);
-var PROJECTS_STATUS_KEY = "__pw_projects_v1__";
 
 var D = [
   {
@@ -1533,6 +1532,7 @@ var READ_MAP_KEY = "cobalt_kwaliteit_read_by_user_v1";
 var PROJECTS_KEY = "cobalt_kwaliteit_projects_v1";
 
 var S = {};
+var pendingStatusPatch = {};
 var L = [];
 var P = [];
 var readByUser = {};
@@ -1544,7 +1544,6 @@ var lastUpdatedAt = "";
 var view = "d";
 var ch = 0;
 var ar = 0;
-var projTab = "voorbeeld";
 var activeProjId = "";
 var projNameDraft = "";
 var projSearch = "";
@@ -1590,9 +1589,6 @@ try {
 
 try {
   S = JSON.parse(localStorage.getItem(KEY)) || {};
-  if (S && typeof S === "object") {
-    delete S[PROJECTS_STATUS_KEY];
-  }
 } catch (e) {}
 
 try {
@@ -1649,6 +1645,16 @@ function statusLabel(st) {
     return "Bezig";
   }
   return "Te doen";
+}
+
+function statusColor(st) {
+  if (st === "done") {
+    return "var(--done)";
+  }
+  if (st === "busy") {
+    return "var(--busy)";
+  }
+  return "var(--todo)";
 }
 
 function isItemRead(id) {
@@ -1879,14 +1885,12 @@ function loadPdfTemplateFields() {
         });
       } catch (e) {}
       pdfFieldDefs = defs;
-      if (defs.length > 0 && view === "p") {
+      if (defs.length > 0 && view === "p" && activeProjId) {
         var sel = getActiveProjects().find(function (x) {
           return x.id === activeProjId;
         });
         if (sel) {
           rebuildProjectPdfBlob(sel);
-        } else {
-          render();
         }
       }
     })
@@ -1977,7 +1981,6 @@ function createProjectFolder(rawName) {
   };
   P.unshift(folder);
   activeProjId = id;
-  projTab = "werk";
   projNameDraft = "";
   projSaveMsg = { id: "", text: "" };
   addChangeLog("Nieuw project aangemaakt: " + cleanName, "Document: " + TEMPLATE_DOC_FILE);
@@ -2058,8 +2061,7 @@ function deleteProject(projId) {
   delete projDrafts[projId];
   projDelArmedId = "";
   clearTimeout(projDelTimer);
-  var remaining = getActiveProjects();
-  activeProjId = remaining.length ? remaining[0].id : "";
+  activeProjId = "";
   addChangeLog("Project verwijderd: " + item.name, "");
   save();
   render();
@@ -2079,9 +2081,7 @@ function mergeProjects(listA, listB) {
       var prev = map[item.id];
       var prevUpd = prev.updatedAt ? Date.parse(prev.updatedAt) : (prev.createdAt ? Date.parse(prev.createdAt) : 0);
       var nextUpd = item.updatedAt ? Date.parse(item.updatedAt) : (item.createdAt ? Date.parse(item.createdAt) : 0);
-      if (nextUpd > prevUpd) {
-        map[item.id] = Object.assign({}, prev, item);
-      } else if (nextUpd === prevUpd && item.deleted && !prev.deleted) {
+      if (nextUpd > prevUpd || (nextUpd === prevUpd && item.deleted && !prev.deleted)) {
         map[item.id] = Object.assign({}, prev, item);
       }
     }
@@ -2090,36 +2090,6 @@ function mergeProjects(listA, listB) {
     return (Date.parse(b.createdAt || 0) || 0) - (Date.parse(a.createdAt || 0) || 0);
   });
   return merged;
-}
-
-function extractProjectsFromPayload(payload) {
-  var out = [];
-  if (payload && Array.isArray(payload.projects)) {
-    out = mergeProjects(out, payload.projects);
-  }
-  if (payload && payload.statuses && typeof payload.statuses === "object" && payload.statuses[PROJECTS_STATUS_KEY]) {
-    try {
-      var parsed = JSON.parse(payload.statuses[PROJECTS_STATUS_KEY]);
-      if (Array.isArray(parsed)) {
-        out = mergeProjects(out, parsed);
-      }
-    } catch (e) {}
-  }
-  return out;
-}
-
-function cleanTaskStatuses(obj) {
-  var clean = {};
-  if (!obj || typeof obj !== "object") {
-    return clean;
-  }
-  Object.keys(obj).forEach(function (k) {
-    if (k === PROJECTS_STATUS_KEY) {
-      return;
-    }
-    clean[k] = obj[k];
-  });
-  return clean;
 }
 
 function saveTaskWithNote(taskSid) {
@@ -2131,6 +2101,7 @@ function saveTaskWithNote(taskSid) {
   var noteVal = String(draftNotes[taskSid] || "").trim();
 
   S[taskSid] = nextStatus;
+  pendingStatusPatch[taskSid] = nextStatus;
   var info = findTaskBySid(taskSid);
   var label = info ? (info.chapter + " — " + info.task) : taskSid;
   var newLogId = addChangeLog(label + ": " + statusLabel(prevStatus) + " → " + statusLabel(nextStatus), noteVal);
@@ -2285,24 +2256,20 @@ function save(opts) {
     return;
   }
   savingInFlight = true;
-  var headers = { "Content-Type": "application/json" };
-  if (sessionToken) {
-    headers["Authorization"] = "Bearer " + sessionToken;
-  }
-  var syncStatuses = Object.assign({}, S);
-  syncStatuses[PROJECTS_STATUS_KEY] = JSON.stringify(P);
+  var sentPatch = Object.assign({}, pendingStatusPatch);
 
   fetch(ACCOUNT_DATA_API.trim(), {
     method: "POST",
     cache: "no-store",
-    headers: headers,
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       scope: SHARED_SCOPE,
       user: currentUser,
       actor: currentUser,
       sessionToken: sessionToken,
       reset: isReset,
-      statuses: syncStatuses,
+      statuses: S,
+      statusPatch: sentPatch,
       projects: P,
       readByUser: readByUser,
       readIds: getUserReadIds(currentUser),
@@ -2318,14 +2285,19 @@ function save(opts) {
     })
     .then(function (resp) {
       saveRetryCount = 0;
+      Object.keys(sentPatch).forEach(function (k) {
+        if (pendingStatusPatch[k] === sentPatch[k]) {
+          delete pendingStatusPatch[k];
+        }
+      });
       if (resp && resp.ok) {
-        var respProjects = extractProjectsFromPayload(resp);
-        if (respProjects.length > 0) {
-          P = mergeProjects(respProjects, P);
+        if (Array.isArray(resp.projects)) {
+          P = mergeProjects(resp.projects, P);
         }
         if (resp.statuses && typeof resp.statuses === "object") {
-          var cleanRespStatuses = cleanTaskStatuses(resp.statuses);
-          S = isReset ? Object.assign({}, cleanRespStatuses) : Object.assign({}, cleanRespStatuses, S);
+          S = isReset
+            ? Object.assign({}, resp.statuses)
+            : Object.assign({}, resp.statuses, pendingStatusPatch);
         }
         if (resp.readByUser && typeof resp.readByUser === "object") {
           readByUser = mergeReadByUser(resp.readByUser, readByUser);
@@ -2383,12 +2355,7 @@ function loadAccountData(forceRender) {
     "&actor=" + encodeURIComponent(currentUser) +
     "&_t=" + Date.now();
 
-  var headers = {};
-  if (sessionToken) {
-    headers["Authorization"] = "Bearer " + sessionToken;
-  }
-
-  return fetch(url, { cache: "no-store", headers: headers })
+  return fetch(url, { cache: "no-store" })
     .then(function (res) {
       if (!res.ok) {
         throw new Error("HTTP " + res.status);
@@ -2399,9 +2366,9 @@ function loadAccountData(forceRender) {
       if (savingInFlight || saveQueued || !payload || !payload.ok) {
         return;
       }
-      var remoteStatuses = cleanTaskStatuses(payload.statuses);
+      var remoteStatuses = (payload.statuses && typeof payload.statuses === "object") ? payload.statuses : {};
       var remoteLogs = Array.isArray(payload.logs) ? payload.logs : [];
-      var remoteProjects = extractProjectsFromPayload(payload);
+      var remoteProjects = Array.isArray(payload.projects) ? payload.projects : [];
       var remoteTime = payload.updatedAt || "";
 
       var prevS = JSON.stringify(S);
@@ -2409,9 +2376,7 @@ function loadAccountData(forceRender) {
       var prevP = JSON.stringify(P);
       var prevR = JSON.stringify(readByUser);
 
-      if (payload.statuses && typeof payload.statuses === "object") {
-        S = Object.assign({}, remoteStatuses);
-      }
+      S = Object.assign({}, remoteStatuses, pendingStatusPatch);
 
       if (remoteProjects.length > 0) {
         P = mergeProjects(remoteProjects, P);
@@ -2890,181 +2855,154 @@ function chk() {
 
 function projecten() {
   var activeList = getActiveProjects();
-  var q = projSearch.trim().toLowerCase();
-  var filtered = q ? activeList.filter(function (item) {
-    return String(item.name || "").toLowerCase().indexOf(q) !== -1;
-  }) : activeList;
+  var selected = activeProjId
+    ? (activeList.find(function (item) { return item.id === activeProjId; }) || null)
+    : null;
 
-  var selected = activeList.find(function (item) {
-    return item.id === activeProjId;
-  }) || (filtered.length > 0 ? filtered[0] : null);
+  if (!selected) {
+    var q = projSearch.trim().toLowerCase();
+    var filtered = q ? activeList.filter(function (item) {
+      return String(item.name || "").toLowerCase().indexOf(q) !== -1;
+    }) : activeList;
 
-  if (selected && activeProjId !== selected.id) {
-    activeProjId = selected.id;
-  }
+    var listRowsHtml = filtered.length
+      ? filtered.map(function (item) {
+          var st = item.status || "todo";
+          return '<button type="button" class="proj-row-btn" data-proj="' + esc(item.id) + '">' +
+            '<div class="proj-row-main">' +
+            '<div class="proj-row-title">' + esc(item.name) + '</div>' +
+            '<div class="proj-row-meta">Aangemaakt op ' + esc(fmtTime(item.createdAt)) + ' door ' + esc(item.createdBy || "Onbekend") +
+            (item.updatedAt && item.updatedAt !== item.createdAt ? (' · Laatst gewijzigd op ' + esc(fmtTime(item.updatedAt))) : '') +
+            '</div>' +
+            '</div>' +
+            '<div class="proj-row-right">' +
+            '<span class="proj-status-pill"><i class="dot" style="background:' + statusColor(st) + '"></i>' + esc(statusLabel(st)) + '</span>' +
+            '<span style="font-size:13px;font-weight:700;color:var(--muted);">Openen →</span>' +
+            '</div></button>';
+        }).join("")
+      : '<div class="proj-pdf-stage"><div class="proj-doc-meta">' + (q ? 'Geen projecten gevonden.' : 'Nog geen projecten aangemaakt.') + '</div></div>';
 
-  var topBarHtml = '<div class="proj-top-bar">' +
-    '<h2 class="h2" style="margin:0;">4. Projecten</h2>' +
-    '<div class="tabs">' +
-    '<button type="button" class="btn' + (projTab === "voorbeeld" ? " on" : "") + '" id="proj-tab-voorbeeld">PDF-voorbeeld</button>' +
-    '<button type="button" class="btn' + (projTab === "werk" ? " on" : "") + '" id="proj-tab-werk">Project aanmaken &amp; werken</button>' +
-    '</div></div>';
-
-  var createBoxHtml = '<div class="proj-create-panel">' +
-    '<input type="text" class="proj-create-inp" id="new-project-name" value="' + esc(projNameDraft) + '" placeholder="Projectnaam…">' +
-    '<button type="button" class="btn-dark" id="create-project-btn">+ Project aanmaken</button>' +
-    (projErr ? '<span style="color:#b00020;font-size:13px;font-weight:700;">' + esc(projErr) + '</span>' : '') +
-    '</div>';
-
-  var bodyHtml = "";
-
-  if (projTab === "voorbeeld") {
-    bodyHtml = '<div class="proj-pdf-stage">' +
-      '<div class="bar" style="margin-bottom:0;">' +
-      '<div>' +
-      '<div class="proj-doc-name">' + esc(TEMPLATE_DOC_FILE) + '</div>' +
-      '<div class="proj-doc-meta">Voorbeeld van het standaarddocument voor monumentale projecten</div>' +
+    return '<div class="main"><div class="proj-shell">' +
+      '<div class="proj-top-bar"><h2 class="h2" style="margin:0;">4. Projecten</h2>' +
+      (activeList.length > 0 ? '<input type="search" class="proj-create-inp" id="project-search" value="' + esc(projSearch) + '" placeholder="Zoek project…">' : '') +
       '</div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-      '<a class="btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="' + esc(TEMPLATE_DOC_PATH) + '" target="_blank" rel="noopener">Open in nieuw tabblad →</a>' +
-      '<a class="btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="' + esc(TEMPLATE_DOC_PATH) + '" download="' + esc(TEMPLATE_DOC_FILE) + '">Download</a>' +
-      '</div></div>' +
-      '<iframe class="proj-pdf-frame" src="' + esc(TEMPLATE_DOC_PATH) + '#view=FitH" title="PDF-voorbeeld ' + esc(TEMPLATE_DOC_FILE) + '"></iframe>' +
-      '</div>';
-  } else {
-    var listHtml = '<div class="proj-sidebar">' +
-      '<div style="padding:4px 4px 8px;">' +
-      '<input type="search" class="proj-create-inp" style="max-width:none;width:100%;" id="project-search" value="' + esc(projSearch) + '" placeholder="Zoek project…">' +
+      '<div class="proj-create-panel">' +
+      '<input type="text" class="proj-create-inp" id="new-project-name" value="' + esc(projNameDraft) + '" placeholder="Nieuwe projectnaam…">' +
+      '<button type="button" class="btn-dark" id="create-project-btn">+ Project aanmaken</button>' +
+      (projErr ? '<span style="color:#b00020;font-size:13px;font-weight:700;">' + esc(projErr) + '</span>' : '') +
       '</div>' +
-      '<div class="proj-list-scroll">' +
-      (filtered.length
-        ? filtered.map(function (item) {
-            var isSel = selected && selected.id === item.id;
-            return '<button type="button" data-proj="' + esc(item.id) + '" class="proj-sidebar-item' + (isSel ? ' on' : '') + '">' +
-              esc(item.name) +
-              '<small>' + esc(statusLabel(item.status || "todo")) + ' · ' + esc(buildProjectPdfFilename(item.name)) + '</small>' +
-              '</button>';
-          }).join("")
-        : '<div style="padding:12px;font-size:13px;color:var(--muted);">Nog geen projecten. Maak hierboven een project aan.</div>') +
+      '<div class="proj-list-vertical">' + listRowsHtml + '</div>' +
       '</div></div>';
-
-    var workStageHtml = "";
-    if (!selected) {
-      workStageHtml = '<div class="proj-pdf-stage">' +
-        '<div class="proj-doc-name">Geen project geselecteerd</div>' +
-        '<div class="proj-doc-meta">Vul hierboven een projectnaam in en klik op + Project aanmaken.</div>' +
-        '</div>';
-    } else {
-      var draft = getProjectDraft(selected);
-      var docDownloadName = buildProjectPdfFilename(draft.name || selected.name);
-      var activePdfUrl = pdfBlobUrls[selected.id] || TEMPLATE_DOC_PATH;
-      var borderCol = draft.status === "done" ? "var(--done)" : (draft.status === "busy" ? "var(--busy)" : "#111");
-      var isDelArmed = projDelArmedId === selected.id;
-      var savedBadge = (projSaveMsg.id === selected.id && projSaveMsg.text)
-        ? '<span class="proj-save-ok">' + esc(projSaveMsg.text) + '</span>'
-        : '';
-
-      var pdfFieldsHtml = "";
-      if (pdfFieldDefs.length > 0) {
-        pdfFieldsHtml = '<div class="proj-section">' +
-          '<div class="proj-section-head"><span class="proj-section-title">PDF-invulvelden (' + pdfFieldDefs.length + ')</span></div>' +
-          '<div class="proj-pdf-fields-grid">' +
-          pdfFieldDefs.map(function (def) {
-            var val = draft.pdfFields[def.name];
-            if (def.type === "checkbox") {
-              return '<label class="proj-pdf-field" style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;">' +
-                '<input type="checkbox" data-pdf-field="' + esc(def.name) + '"' + (val ? ' checked' : '') + '>' +
-                '<span style="font-size:13.5px;font-weight:600;color:#111;">' + esc(def.name) + '</span></label>';
-            }
-            if (def.type === "dropdown" && def.options && def.options.length) {
-              return '<div class="proj-pdf-field"><label>' + esc(def.name) + '</label>' +
-                '<select class="proj-create-inp" data-pdf-field="' + esc(def.name) + '">' +
-                '<option value="">— Kies —</option>' +
-                def.options.map(function (opt) {
-                  return '<option value="' + esc(opt) + '"' + (String(val || "") === String(opt) ? ' selected' : '') + '>' + esc(opt) + '</option>';
-                }).join("") + '</select></div>';
-            }
-            return '<div class="proj-pdf-field"><label>' + esc(def.name) + '</label>' +
-              '<input type="text" data-pdf-field="' + esc(def.name) + '" value="' + esc(val || "") + '" placeholder="Vul in…"></div>';
-          }).join("") +
-          '</div></div>';
-      }
-
-      var itemsHtml = (draft.items || []).map(function (it, idx) {
-        return '<div class="proj-check-row">' +
-          '<div class="proj-check-top">' +
-          '<input type="text" data-item-title="' + idx + '" value="' + esc(it.title) + '" placeholder="Onderdeel / controlepunt…">' +
-          '<select data-item-status="' + idx + '">' +
-          ["Nog checken", "Voldoet", "Aandachtspunt", "N.v.t."].map(function (opt) {
-            return '<option value="' + opt + '"' + (it.status === opt ? ' selected' : '') + '>' + opt + '</option>';
-          }).join("") +
-          '</select>' +
-          '<button type="button" class="proj-del-item" data-remove-proj-item="' + idx + '" title="Verwijder onderdeel">×</button>' +
-          '</div>' +
-          '<textarea class="note-textarea" style="min-height:58px;" data-item-note="' + idx + '" placeholder="Keuze & onderbouwing…">' + esc(it.note) + '</textarea>' +
-          '</div>';
-      }).join("");
-
-      workStageHtml = '<div class="proj-pdf-stage">' +
-        '<div class="proj-edit-head">' +
-        '<div class="proj-edit-head-left">' +
-        '<input type="text" class="proj-name-edit" id="proj-edit-name" value="' + esc(draft.name) + '" placeholder="Projectnaam">' +
-        '<select class="proj-status-sel" id="proj-edit-status" style="border-color:' + borderCol + '">' +
-        '<option value="todo"' + (draft.status === "todo" ? " selected" : "") + '>Te doen</option>' +
-        '<option value="busy"' + (draft.status === "busy" ? " selected" : "") + '>Bezig</option>' +
-        '<option value="done"' + (draft.status === "done" ? " selected" : "") + '>Afgerond</option>' +
-        '</select>' +
-        '</div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
-        '<button type="button" class="btn-dark" data-save-proj="' + esc(selected.id) + '">Wijzigingen opslaan</button>' +
-        '<button type="button" class="btn-danger' + (isDelArmed ? ' armed' : '') + '" data-del-proj="' + esc(selected.id) + '">' + (isDelArmed ? 'Klik nogmaals om te verwijderen' : 'Verwijderen') + '</button>' +
-        '</div></div>' +
-
-        '<div class="proj-doc-meta">Aangemaakt door ' + esc(selected.createdBy || "Onbekend") + ' · ' + esc(fmtTime(selected.createdAt)) +
-        (selected.updatedBy && selected.updatedAt ? (' · Laatst opgeslagen door ' + esc(selected.updatedBy) + ' op ' + esc(fmtTime(selected.updatedAt))) : '') + '</div>' +
-
-        '<div class="proj-section">' +
-        '<div class="proj-section-head">' +
-        '<span class="proj-section-title">' + esc(docDownloadName) + '</span>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-        '<button type="button" class="btn" id="toggle-proj-pdf">' + (projShowPdf ? 'PDF verbergen' : 'PDF tonen') + '</button>' +
-        '<a class="btn" id="proj-pdf-open-link" style="text-decoration:none;display:inline-flex;align-items:center;" href="' + esc(activePdfUrl) + '" target="_blank" rel="noopener">Open PDF →</a>' +
-        '<a class="btn" id="proj-pdf-dl-link" style="text-decoration:none;display:inline-flex;align-items:center;" href="' + esc(activePdfUrl) + '" download="' + esc(docDownloadName) + '">Download</a>' +
-        '</div></div>' +
-        (projShowPdf ? '<iframe class="proj-pdf-frame" id="proj-pdf-iframe" src="' + esc(activePdfUrl) + '#view=FitH" title="' + esc(docDownloadName) + '"></iframe>' : '') +
-        '</div>' +
-
-        pdfFieldsHtml +
-
-        '<div class="proj-section">' +
-        '<div class="proj-section-head">' +
-        '<span class="proj-section-title">Controle &amp; onderbouwing</span>' +
-        '<button type="button" class="btn" id="add-proj-item-btn">+ Onderdeel toevoegen</button>' +
-        '</div>' +
-        itemsHtml +
-        '</div>' +
-
-        '<div class="proj-section">' +
-        '<div class="proj-section-head"><span class="proj-section-title">Algemene notitie / onderbouwing</span></div>' +
-        '<textarea class="note-textarea" id="proj-edit-note" placeholder="Vul hier keuzes, afspraken of onderbouwing voor dit project in…">' + esc(draft.note) + '</textarea>' +
-        '</div>' +
-
-        '<div class="proj-save-bar">' +
-        '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">' +
-        '<button type="button" class="btn-dark" data-save-proj="' + esc(selected.id) + '">Wijzigingen opslaan</button>' +
-        savedBadge +
-        '</div></div>' +
-        '</div>';
-    }
-
-    bodyHtml = '<div class="proj-workspace">' + listHtml + workStageHtml + '</div>';
   }
+
+  var draft = getProjectDraft(selected);
+  var docDownloadName = buildProjectPdfFilename(draft.name || selected.name);
+  var activePdfUrl = pdfBlobUrls[selected.id] || TEMPLATE_DOC_PATH;
+  var borderCol = draft.status === "done" ? "var(--done)" : (draft.status === "busy" ? "var(--busy)" : "#111");
+  var isDelArmed = projDelArmedId === selected.id;
+  var savedBadge = (projSaveMsg.id === selected.id && projSaveMsg.text)
+    ? '<span class="proj-save-ok">' + esc(projSaveMsg.text) + '</span>'
+    : '';
+
+  var pdfFieldsHtml = "";
+  if (pdfFieldDefs.length > 0) {
+    pdfFieldsHtml = '<div class="proj-section">' +
+      '<div class="proj-section-head"><span class="proj-section-title">PDF-invulvelden (' + pdfFieldDefs.length + ')</span></div>' +
+      '<div class="proj-pdf-fields-grid">' +
+      pdfFieldDefs.map(function (def) {
+        var val = draft.pdfFields[def.name];
+        if (def.type === "checkbox") {
+          return '<label class="proj-pdf-field" style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;">' +
+            '<input type="checkbox" data-pdf-field="' + esc(def.name) + '"' + (val ? ' checked' : '') + '>' +
+            '<span style="font-size:13.5px;font-weight:600;color:#111;">' + esc(def.name) + '</span></label>';
+        }
+        if (def.type === "dropdown" && def.options && def.options.length) {
+          return '<div class="proj-pdf-field"><label>' + esc(def.name) + '</label>' +
+            '<select class="proj-create-inp" data-pdf-field="' + esc(def.name) + '">' +
+            '<option value="">— Kies —</option>' +
+            def.options.map(function (opt) {
+              return '<option value="' + esc(opt) + '"' + (String(val || "") === String(opt) ? ' selected' : '') + '>' + esc(opt) + '</option>';
+            }).join("") + '</select></div>';
+        }
+        return '<div class="proj-pdf-field"><label>' + esc(def.name) + '</label>' +
+          '<input type="text" data-pdf-field="' + esc(def.name) + '" value="' + esc(val || "") + '" placeholder="Vul in…"></div>';
+      }).join("") +
+      '</div></div>';
+  }
+
+  var itemsHtml = (draft.items || []).map(function (it, idx) {
+    return '<div class="proj-check-row">' +
+      '<div class="proj-check-top">' +
+      '<input type="text" data-item-title="' + idx + '" value="' + esc(it.title) + '" placeholder="Onderdeel / controlepunt…">' +
+      '<select data-item-status="' + idx + '">' +
+      ["Nog checken", "Voldoet", "Aandachtspunt", "N.v.t."].map(function (opt) {
+        return '<option value="' + opt + '"' + (it.status === opt ? ' selected' : '') + '>' + opt + '</option>';
+      }).join("") +
+      '</select>' +
+      '<button type="button" class="proj-del-item" data-remove-proj-item="' + idx + '" title="Verwijder onderdeel">×</button>' +
+      '</div>' +
+      '<textarea class="note-textarea" style="min-height:58px;" data-item-note="' + idx + '" placeholder="Keuze & onderbouwing…">' + esc(it.note) + '</textarea>' +
+      '</div>';
+  }).join("");
 
   return '<div class="main"><div class="proj-shell">' +
-    topBarHtml +
-    createBoxHtml +
-    bodyHtml +
-    '</div></div>';
+    '<div class="proj-top-bar">' +
+    '<button type="button" class="btn" id="proj-back-list">← Projectenoverzicht</button>' +
+    '<div class="proj-doc-meta">Aangemaakt op ' + esc(fmtTime(selected.createdAt)) + ' door ' + esc(selected.createdBy || "Onbekend") +
+    (selected.updatedBy && selected.updatedAt && selected.updatedAt !== selected.createdAt
+      ? (' · Laatst opgeslagen door ' + esc(selected.updatedBy) + ' op ' + esc(fmtTime(selected.updatedAt)))
+      : '') + '</div>' +
+    '</div>' +
+
+    '<div class="proj-pdf-stage">' +
+    '<div class="proj-edit-head">' +
+    '<div class="proj-edit-head-left">' +
+    '<input type="text" class="proj-name-edit" id="proj-edit-name" value="' + esc(draft.name) + '" placeholder="Projectnaam">' +
+    '<select class="proj-status-sel" id="proj-edit-status" style="border-color:' + borderCol + '">' +
+    '<option value="todo"' + (draft.status === "todo" ? " selected" : "") + '>Te doen</option>' +
+    '<option value="busy"' + (draft.status === "busy" ? " selected" : "") + '>Bezig</option>' +
+    '<option value="done"' + (draft.status === "done" ? " selected" : "") + '>Afgerond</option>' +
+    '</select>' +
+    '</div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+    '<button type="button" class="btn-dark" data-save-proj="' + esc(selected.id) + '">Wijzigingen opslaan</button>' +
+    '<button type="button" class="btn-danger' + (isDelArmed ? ' armed' : '') + '" data-del-proj="' + esc(selected.id) + '">' + (isDelArmed ? 'Klik nogmaals om te verwijderen' : 'Verwijderen') + '</button>' +
+    '</div></div>' +
+
+    (projErr ? '<div style="color:#b00020;font-size:13px;font-weight:700;">' + esc(projErr) + '</div>' : '') +
+
+    '<div class="proj-section">' +
+    '<div class="proj-section-head">' +
+    '<span class="proj-section-title">' + esc(docDownloadName) + '</span>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+    '<button type="button" class="btn" id="toggle-proj-pdf">' + (projShowPdf ? 'PDF verbergen' : 'PDF tonen') + '</button>' +
+    '<a class="btn" id="proj-pdf-open-link" style="text-decoration:none;display:inline-flex;align-items:center;" href="' + esc(activePdfUrl) + '" target="_blank" rel="noopener">Open PDF →</a>' +
+    '<a class="btn" id="proj-pdf-dl-link" style="text-decoration:none;display:inline-flex;align-items:center;" href="' + esc(activePdfUrl) + '" download="' + esc(docDownloadName) + '">Download</a>' +
+    '</div></div>' +
+    (projShowPdf ? '<iframe class="proj-pdf-frame" id="proj-pdf-iframe" src="' + esc(activePdfUrl) + '#view=FitH" title="' + esc(docDownloadName) + '"></iframe>' : '') +
+    '</div>' +
+
+    pdfFieldsHtml +
+
+    '<div class="proj-section">' +
+    '<div class="proj-section-head">' +
+    '<span class="proj-section-title">Controle &amp; onderbouwing</span>' +
+    '<button type="button" class="btn" id="add-proj-item-btn">+ Onderdeel toevoegen</button>' +
+    '</div>' +
+    itemsHtml +
+    '</div>' +
+
+    '<div class="proj-section">' +
+    '<div class="proj-section-head"><span class="proj-section-title">Algemene notitie / onderbouwing</span></div>' +
+    '<textarea class="note-textarea" id="proj-edit-note" placeholder="Vul hier keuzes, afspraken of onderbouwing voor dit project in…">' + esc(draft.note) + '</textarea>' +
+    '</div>' +
+
+    '<div class="proj-save-bar">' +
+    '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">' +
+    '<button type="button" class="btn-dark" data-save-proj="' + esc(selected.id) + '">Wijzigingen opslaan</button>' +
+    savedBadge +
+    '</div></div>' +
+    '</div></div></div>';
 }
 
 function wijzigingen() {
@@ -3241,12 +3179,13 @@ function go(v) {
   projErr = "";
   projDelArmedId = "";
   clearTimeout(projDelTimer);
+  if (v == "p") {
+    activeProjId = "";
+    loadPdfTemplateFields();
+  }
   view = v;
   if (v == "k" && ar === 0) {
     markErmSeen();
-  }
-  if (v == "p") {
-    loadPdfTemplateFields();
   }
   render();
   loadAccountData(false);
@@ -3363,6 +3302,7 @@ document.getElementById("change-user").addEventListener("click", function () {
   totpChallenge = null;
   pendingTaskNote = null;
   editingLogId = "";
+  activeProjId = "";
   projErr = "";
   projDrafts = {};
   clearQrCanvas("totp-qr-canvas");
@@ -3466,13 +3406,12 @@ document.addEventListener("click", function (e) {
     if (t.id == "dash-refresh") {
       return refreshDashboardInPlace();
     }
-    if (t.id == "proj-tab-voorbeeld") {
-      projTab = "voorbeeld";
-      return render();
-    }
-    if (t.id == "proj-tab-werk") {
-      projTab = "werk";
-      loadPdfTemplateFields();
+    if (t.id == "proj-back-list") {
+      activeProjId = "";
+      projErr = "";
+      projDelArmedId = "";
+      clearTimeout(projDelTimer);
+      loadAccountData(false);
       return render();
     }
     if (t.id == "toggle-proj-pdf") {
@@ -3485,7 +3424,6 @@ document.addEventListener("click", function (e) {
     }
     if (d.proj) {
       activeProjId = d.proj;
-      projTab = "werk";
       projErr = "";
       projDelArmedId = "";
       clearTimeout(projDelTimer);
@@ -3573,6 +3511,7 @@ document.addEventListener("click", function (e) {
         clearTimeout(rsTimer);
         rsArmed = false;
         S = {};
+        pendingStatusPatch = {};
         try {
           localStorage.removeItem(KEY);
         } catch (err) {}
@@ -3670,6 +3609,7 @@ document.addEventListener("change", function (e) {
   }
   pendingTaskNote = null;
   S[s] = nextStatus;
+  pendingStatusPatch[s] = nextStatus;
   var info = findTaskBySid(s);
   var label = info ? (info.chapter + " — " + info.task) : s;
   addChangeLog(label + ": " + statusLabel(prevStatus) + " → " + statusLabel(nextStatus), "");
