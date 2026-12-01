@@ -617,7 +617,7 @@ nav button.on{
   padding:14px 16px;
 }
 .proj-create-field{display:flex;flex-direction:column;gap:4px;min-width:140px;flex:1;}
-.proj-create-field.grow{flex:2.2;min-width:200px;}
+.proj-create-field.grow{flex:2;min-width:190px;}
 .proj-create-field label{
   font-size:11.5px;
   font-weight:700;
@@ -1026,6 +1026,23 @@ nav button.on{
   color:#DDDDDD;
   margin-right:8px;
 }
+.log-cat-pill{
+  display:inline-block;
+  font-size:10.5px;
+  font-weight:700;
+  letter-spacing:.04em;
+  text-transform:uppercase;
+  padding:2px 8px;
+  border-radius:6px;
+  border:1px solid var(--line);
+  background:#DDDDDD;
+  color:#111;
+  margin-right:8px;
+}
+.log-cat-pill.proj{
+  background:rgba(43,126,193,.15);
+  border-color:var(--plan);
+}
 .log-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;font-size:13px;font-weight:700;color:#111;}
 .log-date{font-size:12px;color:var(--muted);font-weight:600;}
 .log-desc{font-size:15px;color:#111;}
@@ -1258,12 +1275,14 @@ var authMode = "login";
 var lastUpdatedAt = "";
 var view = "d";
 var dashSubView = "handboek";
+var logCategoryFilter = "all";
 var ch = 0;
 var ar = 0;
 
 var activeProjId = "";
 var projNameDraft = "";
 var projNumDraft = "";
+var projContactDraft = "";
 var projStartDraft = "";
 var projEndDraft = "";
 var projSearch = "";
@@ -1279,15 +1298,10 @@ var projAutosaveId = "";
 var docUploadErr = "";
 
 var projDashYear = "all";
-var planTab = "maand";
 var nowRef = new Date();
 var planMonth = nowRef.getMonth();
 var planYear = nowRef.getFullYear();
 var planSelectedDate = "";
-var agendaFrom = "";
-var agendaTo = "";
-var agendaOnlyOpen = true;
-var agendaStatusFilter = "all";
 
 var pdfTemplateBytes = null;
 var pdfFieldDefs = [];
@@ -1363,7 +1377,7 @@ function formatProjectTitle(proj) {
   return num ? (num + " - " + name) : name;
 }
 
-/* Datum helpers (strikte 4-cijferige jaren 2000-2100 om fouten als 0002 te voorkomen) */
+/* Datum helpers */
 function isoFromDate(d) {
   return d.getFullYear() + "-" +
     String(d.getMonth() + 1).padStart(2, "0") + "-" +
@@ -1462,6 +1476,18 @@ function isItemRead(id) {
   return getUserReadIds(currentUser).indexOf(id) !== -1;
 }
 
+function getLogCategory(item) {
+  if (!item) return "handboek";
+  if (item.category === "project" || item.category === "handboek") return item.category;
+  var desc = String(item.desc || "").toLowerCase();
+  if (desc.indexOf("project gewijzigd:") === 0 ||
+      desc.indexOf("nieuw project aangemaakt:") === 0 ||
+      desc.indexOf("project verwijderd:") === 0) {
+    return "project";
+  }
+  return "handboek";
+}
+
 function getUnreadCount() {
   return L.filter(function (item) { return !isItemRead(item.id); }).length;
 }
@@ -1494,7 +1520,7 @@ function markItemRead(id) {
   var arr = getUserReadIds(currentUser);
   arr.push(id);
   if (arr.length > 2000) readByUser[currentUser] = arr.slice(-2000);
-  save();
+  save({ silentRender: true });
   render();
 }
 
@@ -1516,7 +1542,7 @@ function markAllKcRead() {
   });
   if (changed) {
     if (arr.length > 2000) readByUser[currentUser] = arr.slice(-2000);
-    save();
+    save({ silentRender: true });
     render();
   }
 }
@@ -1526,19 +1552,23 @@ function markAllLogsRead() {
   var arr = getUserReadIds(currentUser);
   var changed = false;
   L.forEach(function (item) {
+    if (logCategoryFilter !== "all" && getLogCategory(item) !== logCategoryFilter) return;
     if (item.id && arr.indexOf(item.id) === -1) { arr.push(item.id); changed = true; }
   });
   if (changed) {
     if (arr.length > 2000) readByUser[currentUser] = arr.slice(-2000);
-    save();
+    save({ silentRender: true });
     render();
   }
 }
 
-function addChangeLog(description, noteText, coalesceKey) {
+function addChangeLog(description, noteText, coalesceKey, category) {
   var cleanNote = String(noteText || "").trim();
   var actor = currentUser || "Onbekend";
   var nowIso = new Date().toISOString();
+  var cat = category || (
+    String(description || "").toLowerCase().indexOf("project") !== -1 ? "project" : "handboek"
+  );
 
   if (coalesceKey && L.length > 0) {
     var latest = L[0];
@@ -1546,6 +1576,7 @@ function addChangeLog(description, noteText, coalesceKey) {
     if (latest.coalesceKey === coalesceKey && latest.user === actor && (Date.now() - latestMs) < 20000) {
       latest.at = nowIso;
       latest.desc = description;
+      latest.category = cat;
       if (cleanNote) latest.note = cleanNote;
       return latest.id;
     }
@@ -1555,6 +1586,7 @@ function addChangeLog(description, noteText, coalesceKey) {
     id: Date.now() + "-" + Math.random().toString(36).slice(2, 7),
     user: actor,
     at: nowIso,
+    category: cat,
     desc: description,
     note: cleanNote
   };
@@ -1568,6 +1600,12 @@ function addChangeLog(description, noteText, coalesceKey) {
 
 function getActiveProjects() {
   return P.filter(function (item) { return item && item.id && !item.deleted; });
+}
+
+function hasAnyDirtyProjectDraft() {
+  return Object.keys(projDrafts).some(function (pid) {
+    return projDrafts[pid] && projDrafts[pid].dirty;
+  });
 }
 
 function getProjectDraft(proj) {
@@ -1661,24 +1699,55 @@ function scheduleProjectAutosave(projId, delayMs, fieldKey) {
   projAutosaveTimer = setTimeout(function () {
     projAutosaveTimer = null;
     commitProjectAutosave(projId, { silentRender: true, coalesceField: fieldKey || "" });
-  }, typeof delayMs === "number" ? delayMs : 550);
+  }, typeof delayMs === "number" ? delayMs : 450);
 }
 
 function flushPendingProjectAutosave() {
-  if (projAutosaveTimer && projAutosaveId) {
+  if (projAutosaveTimer) {
     clearTimeout(projAutosaveTimer);
     projAutosaveTimer = null;
-    var pid = projAutosaveId;
-    projAutosaveId = "";
-    commitProjectAutosave(pid, { silentRender: true });
-  } else if (activeProjId && projDrafts[activeProjId] && projDrafts[activeProjId].dirty) {
-    commitProjectAutosave(activeProjId, { silentRender: true });
   }
+  var targetId = projAutosaveId || activeProjId;
+  projAutosaveId = "";
+  if (targetId && projDrafts[targetId] && projDrafts[targetId].dirty) {
+    commitProjectAutosave(targetId, { silentRender: true });
+  }
+  Object.keys(projDrafts).forEach(function (pid) {
+    if (projDrafts[pid] && projDrafts[pid].dirty) {
+      commitProjectAutosave(pid, { silentRender: true });
+    }
+  });
+}
+
+function syncDomFieldsIntoDraft(projId) {
+  if (view !== "p" || activeProjId !== projId) return;
+  var item = P.find(function (x) { return x.id === projId && !x.deleted; });
+  if (!item) return;
+  var draft = getProjectDraft(item);
+
+  var elName = document.getElementById("proj-edit-name");
+  var elNum = document.getElementById("proj-edit-number");
+  var elContact = document.getElementById("proj-edit-contact");
+  var elStart = document.getElementById("proj-edit-start");
+  var elEnd = document.getElementById("proj-edit-end");
+  var elPrio = document.getElementById("proj-edit-priority");
+  var elStatus = document.getElementById("proj-edit-status");
+  var elNote = document.getElementById("proj-edit-note");
+
+  if (elName) draft.name = elName.value;
+  if (elNum) draft.projectNumber = elNum.value;
+  if (elContact) draft.contact = elContact.value;
+  if (elStart) draft.startDate = elStart.value;
+  if (elEnd) draft.endDate = elEnd.value;
+  if (elPrio) draft.priority = elPrio.value;
+  if (elStatus) draft.status = elStatus.value;
+  if (elNote) draft.note = elNote.value;
 }
 
 function commitProjectAutosave(projId, opts) {
   var item = P.find(function (x) { return x.id === projId && !x.deleted; });
   if (!item) return;
+  syncDomFieldsIntoDraft(projId);
   var draft = getProjectDraft(item);
   var cleanName = String(draft.name || "").trim();
   if (!cleanName) {
@@ -1793,7 +1862,8 @@ function commitProjectAutosave(projId, opts) {
   addChangeLog(
     "Project gewijzigd: " + formatProjectTitle(item),
     summaryParts.join("\n"),
-    (opts && opts.noCoalesce) ? "" : coalesceKey
+    (opts && opts.noCoalesce) ? "" : coalesceKey,
+    "project"
   );
 
   projSaveMsg = {
@@ -1898,7 +1968,13 @@ function rebuildProjectPdfBlob(proj) {
 }
 
 function createProjectFolder(rawName) {
-  var cleanName = String(rawName || "").trim();
+  var inpName = document.getElementById("new-project-name");
+  var inpNum = document.getElementById("new-project-num");
+  var inpContact = document.getElementById("new-project-contact");
+  var inpStart = document.getElementById("new-project-start");
+  var inpEnd = document.getElementById("new-project-end");
+
+  var cleanName = String(inpName ? inpName.value : (rawName || projNameDraft)).trim();
   if (!cleanName) {
     projErr = "Vul een projectnaam in om een project aan te maken.";
     render();
@@ -1908,15 +1984,18 @@ function createProjectFolder(rawName) {
   docUploadErr = "";
   var now = new Date().toISOString();
   var id = "proj-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
-  var cleanNum = String(projNumDraft || "").trim();
-  var cleanStart = parseIsoDate(projStartDraft) ? String(projStartDraft).trim() : "";
-  var cleanEnd = parseIsoDate(projEndDraft) ? String(projEndDraft).trim() : "";
+  var cleanNum = String(inpNum ? inpNum.value : projNumDraft).trim();
+  var cleanContact = String(inpContact ? inpContact.value : projContactDraft).trim();
+  var rawStart = inpStart ? inpStart.value : projStartDraft;
+  var rawEnd = inpEnd ? inpEnd.value : projEndDraft;
+  var cleanStart = parseIsoDate(rawStart) ? String(rawStart).trim() : "";
+  var cleanEnd = parseIsoDate(rawEnd) ? String(rawEnd).trim() : "";
 
   var folder = {
     id: id,
     name: cleanName,
     projectNumber: cleanNum,
-    contact: "",
+    contact: cleanContact,
     startDate: cleanStart,
     endDate: cleanEnd,
     priority: "Normaal",
@@ -1940,14 +2019,17 @@ function createProjectFolder(rawName) {
   activeProjId = id;
   projNameDraft = "";
   projNumDraft = "";
+  projContactDraft = "";
   projStartDraft = "";
   projEndDraft = "";
   projSaveMsg = { id: id, text: "Aangemaakt en opgeslagen", saving: false };
 
   var noteParts = [];
+  if (cleanNum) noteParts.push("Projectnummer: " + cleanNum);
+  if (cleanContact) noteParts.push("Contactpersoon: " + cleanContact);
   if (cleanStart) noteParts.push("Geschatte begindatum: " + formatDateNl(cleanStart));
   if (cleanEnd) noteParts.push("Geschatte einddatum: " + formatDateNl(cleanEnd));
-  addChangeLog("Nieuw project aangemaakt: " + formatProjectTitle(folder), noteParts.join("\n"));
+  addChangeLog("Nieuw project aangemaakt: " + formatProjectTitle(folder), noteParts.join("\n"), "", "project");
 
   save();
   render();
@@ -2031,7 +2113,7 @@ function deleteProject(projId) {
   projDelArmedId = "";
   clearTimeout(projDelTimer);
   activeProjId = "";
-  addChangeLog("Project verwijderd: " + formatProjectTitle(item), "");
+  addChangeLog("Project verwijderd: " + formatProjectTitle(item), "", "", "project");
   save();
   render();
 }
@@ -2049,7 +2131,10 @@ function mergeProjects(listA, listB) {
       var prevUpd = prev.updatedAt ? Date.parse(prev.updatedAt) : (prev.createdAt ? Date.parse(prev.createdAt) : 0);
       var nextUpd = item.updatedAt ? Date.parse(item.updatedAt) : (item.createdAt ? Date.parse(item.createdAt) : 0);
       if (nextUpd > prevUpd || (nextUpd === prevUpd && item.deleted && !prev.deleted)) {
-        map[item.id] = Object.assign({}, prev, item);
+        var idx = merged.indexOf(prev);
+        var updatedObj = Object.assign({}, prev, item);
+        map[item.id] = updatedObj;
+        if (idx !== -1) merged[idx] = updatedObj;
       }
     }
   });
@@ -2069,7 +2154,7 @@ function saveTaskWithNote(taskSid) {
   pendingStatusPatch[taskSid] = nextStatus;
   var info = findTaskBySid(taskSid);
   var label = info ? (info.chapter + " — " + info.task) : taskSid;
-  var newLogId = addChangeLog(label + ": " + statusLabel(prevStatus) + " → " + statusLabel(nextStatus), noteVal);
+  var newLogId = addChangeLog(label + ": " + statusLabel(prevStatus) + " → " + statusLabel(nextStatus), noteVal, "", "handboek");
 
   delete draftNotes[taskSid];
   pendingTaskNote = null;
@@ -2127,8 +2212,14 @@ function mergeLogs(listA, listB) {
       var prev = map[item.id];
       var prevEdit = prev.editedAt ? Date.parse(prev.editedAt) : (prev.at ? Date.parse(prev.at) : 0);
       var nextEdit = item.editedAt ? Date.parse(item.editedAt) : (item.at ? Date.parse(item.at) : 0);
-      if (nextEdit > prevEdit) map[item.id] = Object.assign({}, prev, item);
-      else if (!prev.note && item.note) map[item.id] = Object.assign({}, prev, { note: item.note });
+      if (nextEdit > prevEdit) {
+        var idx = merged.indexOf(prev);
+        var updatedObj = Object.assign({}, prev, item);
+        map[item.id] = updatedObj;
+        if (idx !== -1) merged[idx] = updatedObj;
+      } else if (!prev.note && item.note) {
+        prev.note = item.note;
+      }
     }
   });
   merged.sort(function (a, b) { return (Date.parse(b.at || 0) || 0) - (Date.parse(a.at || 0) || 0); });
@@ -2165,11 +2256,11 @@ function hasSync() {
 }
 
 function isTypingInProjectEditor() {
-  if (projAutosaveTimer) return true;
+  if (projAutosaveTimer || hasAnyDirtyProjectDraft()) return true;
   var active = document.activeElement;
   if (!active || view !== "p") return false;
   var tag = active.tagName;
-  return (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") && !!active.closest(".proj-pdf-stage");
+  return (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") && !!active.closest(".proj-pdf-stage, .proj-create-panel");
 }
 
 function save(opts) {
@@ -2262,7 +2353,9 @@ function save(opts) {
 }
 
 function loadAccountData(forceRender) {
-  if (!hasSync() || !currentUser || savingInFlight || saveQueued || projAutosaveTimer) return Promise.resolve();
+  if (!hasSync() || !currentUser || savingInFlight || saveQueued || projAutosaveTimer || hasAnyDirtyProjectDraft()) {
+    return Promise.resolve();
+  }
   var sep = ACCOUNT_DATA_API.indexOf("?") === -1 ? "?" : "&";
   var url = ACCOUNT_DATA_API.trim() + sep +
     "scope=" + encodeURIComponent(SHARED_SCOPE) +
@@ -2276,7 +2369,7 @@ function loadAccountData(forceRender) {
       return res.json();
     })
     .then(function (payload) {
-      if (savingInFlight || saveQueued || projAutosaveTimer || !payload || !payload.ok) return;
+      if (savingInFlight || saveQueued || projAutosaveTimer || hasAnyDirtyProjectDraft() || !payload || !payload.ok) return;
       var remoteStatuses = (payload.statuses && typeof payload.statuses === "object") ? payload.statuses : {};
       var remoteLogs = Array.isArray(payload.logs) ? payload.logs : [];
       var remoteProjects = Array.isArray(payload.projects) ? payload.projects : [];
@@ -2682,7 +2775,6 @@ function dashProjecten() {
 
   var pctDone = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
 
-  /* Deadlines binnen geselecteerde jaarfilter (of alle jaren) */
   var upcomingList = [];
   var overdueList = [];
   filtered.forEach(function (p) {
@@ -2792,7 +2884,7 @@ function dashProjecten() {
     '</div>';
 }
 
-function renderPlanningMaand() {
+function dashPlanning() {
   var allProjects = getActiveProjects();
   var years = getAvailableProjectYears(allProjects);
 
@@ -2811,7 +2903,6 @@ function renderPlanningMaand() {
   var gridStart = new Date(planYear, planMonth, 1 - startOffset);
   var todayStr = todayIso();
 
-  /* Alle projecten die de gekozen maand overlappen */
   var monthItems = datedProjects.filter(function (entry) {
     return entry.span.start <= monthEndIso && entry.span.end >= monthStartIso;
   });
@@ -2821,7 +2912,6 @@ function renderPlanningMaand() {
     return normalizeProjectStatus(entry.proj.status) !== "done";
   }).length;
 
-  /* Bouw Outlook-weekrijen met doorlopende gekleurde projectbalken */
   var weeksHtml = "";
   for (var w = 0; w < 6; w++) {
     var weekDays = [];
@@ -2850,7 +2940,6 @@ function renderPlanningMaand() {
       return durB - durA;
     });
 
-    /* Pack overlappende projecten netjes in rijen (lanes) zoals Outlook */
     var lanes = [];
     weekEvents.forEach(function (entry) {
       var contLeft = entry.span.start < weekStartIso;
@@ -2900,6 +2989,7 @@ function renderPlanningMaand() {
         var titleText = formatProjectTitle(p);
         var tip = titleText + " · Status: " + projectStatusLabel(st) +
           " · " + formatDateNl(sp.start) + (sp.end !== sp.start ? (" t/m " + formatDateNl(sp.end)) : "") +
+          (p.contact ? (" · Contact: " + p.contact) : "") +
           (p.lastChangeText ? (" · Gewijzigd (" + fmtTime(p.lastChangeAt || p.updatedAt) + "): " + p.lastChangeText) : "") +
           " — Klik om te openen in 4 · Projecten";
         var cls = "outlook-bar" + (bar.contLeft ? " cont-left" : "") + (bar.contRight ? " cont-right" : "");
@@ -2953,7 +3043,8 @@ function renderPlanningMaand() {
     return '<span><i class="dot" style="background:' + s.barColor + '"></i>' + esc(s.label) + '</span>';
   }).join("") + '</div>';
 
-  return '<div class="p-filter-strip">' +
+  return dashHeaderBar() +
+    '<div class="p-filter-strip">' +
     '<div class="p-filter-group">' +
     '<button type="button" class="btn" id="cal-prev-month">←</button>' +
     '<select id="cal-month-sel" class="p-sel">' + MAANDEN_NL.map(function (m, idx) {
@@ -2989,108 +3080,6 @@ function renderPlanningMaand() {
     '</div>' +
     listHtml +
     '</div>';
-}
-
-function renderPlanningAgenda() {
-  var allProjects = getActiveProjects();
-  var itemsWithDate = [];
-  var itemsWithoutDate = [];
-
-  allProjects.forEach(function (p) {
-    var st = normalizeProjectStatus(p.status);
-    if (agendaOnlyOpen && st === "done") return;
-    if (agendaStatusFilter !== "all" && st !== agendaStatusFilter) return;
-
-    var span = getProjectSpan(p);
-    if (!span) {
-      itemsWithoutDate.push(p);
-      return;
-    }
-    if (agendaFrom && span.end < agendaFrom) return;
-    if (agendaTo && span.start > agendaTo) return;
-    itemsWithDate.push({ proj: p, span: span });
-  });
-
-  itemsWithDate.sort(function (a, b) { return a.span.start.localeCompare(b.span.start); });
-
-  var rowsHtml = itemsWithDate.length
-    ? '<div class="dl-list">' + itemsWithDate.map(function (entry) {
-        var p = entry.proj;
-        var sp = entry.span;
-        var st = normalizeProjectStatus(p.status);
-        var diff = diffDaysFromToday(sp.end);
-        var isOverdue = st !== "done" && diff !== null && diff < 0;
-        var isSoon = st !== "done" && diff !== null && diff >= 0 && diff <= 7;
-        var diffLabel = diff === 0 ? "Vandaag" : (diff < 0 ? (Math.abs(diff) + "d te laat") : ("Over " + diff + "d"));
-        var periodTag = formatDateNl(sp.start) + (sp.end !== sp.start ? (" t/m " + formatDateNl(sp.end)) : "") + " · wk " + getIsoWeek(sp.start);
-
-        return '<div class="dl-item' + (isOverdue ? ' overdue' : (isSoon ? ' soon' : '')) + '" data-open-proj="' + esc(p.id) + '">' +
-          '<div class="dl-main">' +
-          '<div class="dl-title"><span class="proj-num-tag">' + esc(periodTag) + '</span> ' + esc(formatProjectTitle(p)) + '</div>' +
-          '<div class="dl-meta">' +
-          (p.contact ? ('Contact: ' + esc(p.contact)) : 'Geen contactpersoon') +
-          (p.note ? (' · Notitie: ' + esc(p.note.slice(0, 90)) + (p.note.length > 90 ? '…' : '')) : '') +
-          '</div>' +
-          (p.lastChangeText ? '<div class="dl-change-meta">Laatst gewijzigd op ' + esc(fmtTime(p.lastChangeAt || p.updatedAt)) + ' · ' + esc(p.lastChangeText) + '</div>' : '') +
-          '</div>' +
-          '<div class="dl-right">' +
-          (st !== "done" ? '<span class="days-pill' + (isOverdue ? ' overdue' : (isSoon ? ' soon' : '')) + '">' + esc(diffLabel) + '</span>' : '') +
-          '<span class="prio-pill' + (p.priority === "Hoog" ? ' hoog' : '') + '">' + esc(p.priority || "Normaal") + '</span>' +
-          '<span class="proj-status-pill"><i class="dot" style="background:' + projectStatusColor(st) + '"></i>' + esc(projectStatusLabel(st)) + '</span>' +
-          '</div>' +
-          '</div>';
-      }).join("") + '</div>'
-    : '<div style="font-size:14px;color:var(--muted);padding:8px 2px;">Geen projecten gevonden binnen dit filter.</div>';
-
-  var noDateHtml = itemsWithoutDate.length
-    ? '<div class="panel-card" style="margin-top:20px;">' +
-      '<div class="panel-title"><span>Projecten zonder geschatte begin- of einddatum</span></div>' +
-      '<div class="dl-list">' + itemsWithoutDate.map(function (p) {
-        var st = normalizeProjectStatus(p.status);
-        return '<div class="dl-item" data-open-proj="' + esc(p.id) + '">' +
-          '<div class="dl-main"><div class="dl-title">' + esc(formatProjectTitle(p)) + '</div>' +
-          '<div class="dl-meta">Klik om een geschatte begin- of einddatum in te vullen</div></div>' +
-          '<div class="dl-right"><span class="proj-status-pill"><i class="dot" style="background:' + projectStatusColor(st) + '"></i>' + esc(projectStatusLabel(st)) + '</span></div>' +
-          '</div>';
-      }).join("") + '</div></div>'
-    : '';
-
-  return '<div class="p-filter-strip">' +
-    '<div class="p-filter-group">' +
-    '<label style="font-size:12.5px;font-weight:700;">Van: <input type="date" id="agenda-from" class="p-sel" value="' + esc(agendaFrom) + '"></label>' +
-    '<label style="font-size:12.5px;font-weight:700;">Tot en met: <input type="date" id="agenda-to" class="p-sel" value="' + esc(agendaTo) + '"></label>' +
-    '<select id="agenda-status-sel" class="p-sel">' +
-    '<option value="all"' + (agendaStatusFilter === "all" ? ' selected' : '') + '>Alle statussen</option>' +
-    PROJECT_STATUSES.map(function (s) {
-      return '<option value="' + s.key + '"' + (agendaStatusFilter === s.key ? ' selected' : '') + '>' + esc(s.label) + '</option>';
-    }).join("") +
-    '</select>' +
-    '<label style="display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;cursor:pointer;">' +
-    '<input type="checkbox" id="agenda-only-open"' + (agendaOnlyOpen ? ' checked' : '') + '> Alleen openstaand</label>' +
-    '</div>' +
-    '<div class="p-filter-group">' +
-    '<button type="button" class="btn" id="agenda-preset-month">Deze maand</button>' +
-    '<button type="button" class="btn" id="agenda-preset-year">Dit jaar</button>' +
-    '<button type="button" class="btn" id="agenda-preset-clear">Wis filters</button>' +
-    '</div>' +
-    '</div>' +
-
-    '<div class="panel-card">' +
-    '<div class="panel-title"><span>Agenda · Chronologisch overzicht</span></div>' +
-    rowsHtml +
-    '</div>' +
-    noDateHtml;
-}
-
-function dashPlanning() {
-  return dashHeaderBar() +
-    '<div class="bar" style="margin-bottom:16px;">' +
-    '<div class="tabs">' +
-    '<button type="button" class="btn' + (planTab === "maand" ? " on" : "") + '" data-plantab="maand">Maandoverzicht</button>' +
-    '<button type="button" class="btn' + (planTab === "agenda" ? " on" : "") + '" data-plantab="agenda">Agenda</button>' +
-    '</div>' +
-    '</div>' +
-    (planTab === "maand" ? renderPlanningMaand() : renderPlanningAgenda());
 }
 
 function dash() {
@@ -3182,13 +3171,17 @@ function projecten() {
       (activeList.length > 0 ? '<input type="search" class="proj-create-inp" id="project-search" style="max-width:300px;" value="' + esc(projSearch) + '" placeholder="Zoek op nummer, naam of contact…">' : '') +
       '</div>' +
       '<div class="proj-create-panel">' +
-      '<div class="proj-create-field" style="flex:0 1 165px;">' +
+      '<div class="proj-create-field" style="flex:0 1 150px;">' +
       '<label for="new-project-num">Projectnummer</label>' +
       '<input type="text" class="proj-create-inp" id="new-project-num" value="' + esc(projNumDraft) + '" placeholder="Optioneel">' +
       '</div>' +
       '<div class="proj-create-field grow">' +
       '<label for="new-project-name">Projectnaam</label>' +
       '<input type="text" class="proj-create-inp" id="new-project-name" value="' + esc(projNameDraft) + '" placeholder="Nieuwe projectnaam…">' +
+      '</div>' +
+      '<div class="proj-create-field">' +
+      '<label for="new-project-contact">Contactpersoon</label>' +
+      '<input type="text" class="proj-create-inp" id="new-project-contact" value="' + esc(projContactDraft) + '" placeholder="Optioneel">' +
       '</div>' +
       '<div class="proj-create-field">' +
       '<label for="new-project-start">Geschatte begindatum</label>' +
@@ -3276,6 +3269,7 @@ function projecten() {
     '</div>' +
     '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">' +
     '<span id="proj-autosave-status" class="' + autosaveCls + '">' + esc(autosaveTxt) + '</span>' +
+    '<button type="button" class="btn-dark" id="proj-save-now">Opslaan</button>' +
     '<span class="proj-doc-meta">Aangemaakt op ' + esc(fmtTime(selected.createdAt)) + ' door ' + esc(selected.createdBy || "Onbekend") + '</span>' +
     '</div>' +
     '</div>' +
@@ -3344,15 +3338,41 @@ function projecten() {
 }
 
 function wijzigingen() {
-  var unread = getUnreadCount();
-  var html = '<div class="bar"><h2 class="h2">Wijzigingenoverzicht</h2>' +
-    (unread > 0 ? '<button type="button" class="btn" id="mark-all-read">Alles als gelezen markeren</button>' : '') +
+  var projLogs = L.filter(function (item) { return getLogCategory(item) === "project"; });
+  var hbLogs = L.filter(function (item) { return getLogCategory(item) === "handboek"; });
+
+  var unreadAll = L.filter(function (item) { return !isItemRead(item.id); }).length;
+  var unreadProj = projLogs.filter(function (item) { return !isItemRead(item.id); }).length;
+  var unreadHb = hbLogs.filter(function (item) { return !isItemRead(item.id); }).length;
+
+  var visibleLogs = logCategoryFilter === "project"
+    ? projLogs
+    : (logCategoryFilter === "handboek" ? hbLogs : L);
+
+  var visibleUnread = visibleLogs.filter(function (item) { return !isItemRead(item.id); }).length;
+
+  var filterTabsHtml = '<div class="tabs" style="margin-bottom:16px;">' +
+    '<button type="button" class="btn' + (logCategoryFilter === "all" ? " on" : "") + '" data-logcat="all">Alles (' + L.length + ')' + (unreadAll > 0 ? ' · ' + unreadAll + ' nieuw' : '') + '</button>' +
+    '<button type="button" class="btn' + (logCategoryFilter === "project" ? " on" : "") + '" data-logcat="project">Projecten (' + projLogs.length + ')' + (unreadProj > 0 ? ' · ' + unreadProj + ' nieuw' : '') + '</button>' +
+    '<button type="button" class="btn' + (logCategoryFilter === "handboek" ? " on" : "") + '" data-logcat="handboek">Kwaliteitshandboek (' + hbLogs.length + ')' + (unreadHb > 0 ? ' · ' + unreadHb + ' nieuw' : '') + '</button>' +
     '</div>';
-  if (!L.length) {
-    html += '<div class="bl read"><span class="tag">Nog geen wijzigingen</span><p>Zodra een ingelogd account een status aanpast of een project aanmaakt/wijzigt, verschijnt dat hier met accountnaam en datum.</p></div>';
+
+  var html = '<div class="bar"><h2 class="h2">Wijzigingenoverzicht</h2>' +
+    (visibleUnread > 0 ? '<button type="button" class="btn" id="mark-all-read">Alles als gelezen markeren</button>' : '') +
+    '</div>' + filterTabsHtml;
+
+  if (!visibleLogs.length) {
+    var emptyText = logCategoryFilter === "project"
+      ? "Nog geen projectwijzigingen geregistreerd."
+      : (logCategoryFilter === "handboek"
+        ? "Nog geen wijzigingen in het kwaliteitshandboek geregistreerd."
+        : "Zodra een ingelogd account een status aanpast of een project aanmaakt/wijzigt, verschijnt dat hier met accountnaam en datum.");
+    html += '<div class="bl read"><span class="tag">Nog geen wijzigingen</span><p>' + emptyText + '</p></div>';
   } else {
-    html += L.map(function (item) {
+    html += visibleLogs.map(function (item) {
       var read = isItemRead(item.id);
+      var cat = getLogCategory(item);
+      var catLabel = cat === "project" ? "Project" : "Kwaliteitshandboek";
       var hasNote = !!(item.note && String(item.note).trim());
       var isEditing = editingLogId === item.id;
       var editedMeta = item.editedAt ? (' · bewerkt door ' + (item.editedBy || item.user) + ' op ' + fmtTime(item.editedAt)) : '';
@@ -3374,7 +3394,9 @@ function wijzigingen() {
           '</div></div>';
       }
       return '<div class="log-item ' + (read ? 'read' : 'unread') + '" data-read-id="' + esc(item.id) + '">' +
-        '<div class="log-top"><span>' + (!read ? '<span class="log-badge-new">Nieuw</span>' : '') + esc(item.user) + '</span><span class="log-date">' + esc(fmtTime(item.at)) + '</span></div>' +
+        '<div class="log-top"><span>' + (!read ? '<span class="log-badge-new">Nieuw</span>' : '') +
+        '<span class="log-cat-pill' + (cat === "project" ? ' proj' : '') + '">' + catLabel + '</span>' +
+        esc(item.user) + '</span><span class="log-date">' + esc(fmtTime(item.at)) + '</span></div>' +
         '<div class="log-desc">' + esc(item.desc) + '</div>' +
         noteSectionHtml +
         '</div>';
@@ -3632,6 +3654,7 @@ document.addEventListener("input", function (e) {
   }
   if (e.target.id === "new-project-name") { projNameDraft = e.target.value || ""; return; }
   if (e.target.id === "new-project-num") { projNumDraft = e.target.value || ""; return; }
+  if (e.target.id === "new-project-contact") { projContactDraft = e.target.value || ""; return; }
   if (e.target.id === "new-project-start") { projStartDraft = e.target.value || ""; return; }
   if (e.target.id === "new-project-end") { projEndDraft = e.target.value || ""; return; }
   if (e.target.id === "project-search") {
@@ -3649,26 +3672,26 @@ document.addEventListener("input", function (e) {
     if (e.target.id === "proj-edit-name") {
       draft.name = e.target.value;
       draft.dirty = true;
-      scheduleProjectAutosave(selProj.id, 600, "name");
+      scheduleProjectAutosave(selProj.id, 450, "name");
       return;
     }
     if (e.target.id === "proj-edit-number") {
       draft.projectNumber = e.target.value;
       draft.dirty = true;
-      scheduleProjectAutosave(selProj.id, 600, "num");
+      scheduleProjectAutosave(selProj.id, 450, "num");
       return;
     }
     if (e.target.id === "proj-edit-contact") {
       draft.contact = e.target.value;
       draft.dirty = true;
-      scheduleProjectAutosave(selProj.id, 600, "contact");
+      scheduleProjectAutosave(selProj.id, 450, "contact");
       return;
     }
     if (e.target.id === "proj-edit-start") {
       draft.startDate = e.target.value;
       draft.dirty = true;
       if (e.target.value === "" || parseIsoDate(e.target.value)) {
-        scheduleProjectAutosave(selProj.id, 550, "start");
+        scheduleProjectAutosave(selProj.id, 350, "start");
       }
       return;
     }
@@ -3676,20 +3699,20 @@ document.addEventListener("input", function (e) {
       draft.endDate = e.target.value;
       draft.dirty = true;
       if (e.target.value === "" || parseIsoDate(e.target.value)) {
-        scheduleProjectAutosave(selProj.id, 550, "end");
+        scheduleProjectAutosave(selProj.id, 350, "end");
       }
       return;
     }
     if (e.target.id === "proj-edit-note") {
       draft.note = e.target.value;
       draft.dirty = true;
-      scheduleProjectAutosave(selProj.id, 700, "note");
+      scheduleProjectAutosave(selProj.id, 500, "note");
       return;
     }
     if (e.target.dataset.pdfField !== undefined && e.target.type !== "checkbox") {
       draft.pdfFields[e.target.dataset.pdfField] = e.target.value;
       draft.dirty = true;
-      scheduleProjectAutosave(selProj.id, 700, "pdf");
+      scheduleProjectAutosave(selProj.id, 500, "pdf");
       return;
     }
   }
@@ -3716,7 +3739,6 @@ document.addEventListener("keydown", function (e) {
 });
 
 document.addEventListener("click", function (e) {
-  /* Klik op Outlook-balk of projectregel -> direct naar 4 · Projecten */
   var openProjEl = e.target.closest("[data-open-proj]");
   if (openProjEl) return openProjectById(openProjEl.dataset.openProj);
 
@@ -3737,8 +3759,15 @@ document.addEventListener("click", function (e) {
   if (t) {
     var d = t.dataset;
     if (t.id == "dash-refresh") return refreshDashboardInPlace();
-    if (d.dsub) { dashSubView = d.dsub; return render(); }
-    if (d.plantab) { planTab = d.plantab; return render(); }
+    if (d.dsub) {
+      flushPendingProjectAutosave();
+      dashSubView = d.dsub;
+      return render();
+    }
+    if (d.logcat) {
+      logCategoryFilter = d.logcat;
+      return render();
+    }
     if (t.id === "cal-prev-month") {
       planSelectedDate = "";
       if (planMonth === 0) { planMonth = 11; planYear--; } else planMonth--;
@@ -3757,29 +3786,13 @@ document.addEventListener("click", function (e) {
       return render();
     }
     if (t.id === "cal-clear-day") { planSelectedDate = ""; return render(); }
-    if (t.id === "agenda-preset-month") {
-      var now = new Date();
-      var y = now.getFullYear();
-      var m = now.getMonth();
-      var lastDay = new Date(y, m + 1, 0).getDate();
-      agendaFrom = y + "-" + String(m + 1).padStart(2, "0") + "-01";
-      agendaTo = y + "-" + String(m + 1).padStart(2, "0") + "-" + String(lastDay).padStart(2, "0");
-      return render();
-    }
-    if (t.id === "agenda-preset-year") {
-      var yr = new Date().getFullYear();
-      agendaFrom = yr + "-01-01";
-      agendaTo = yr + "-12-31";
-      return render();
-    }
-    if (t.id === "agenda-preset-clear") {
-      agendaFrom = "";
-      agendaTo = "";
-      agendaOnlyOpen = false;
-      agendaStatusFilter = "all";
-      return render();
-    }
     if (d.pstatFilter) { projStatusFilter = d.pstatFilter; return render(); }
+    if (t.id == "proj-save-now" && activeProjId) {
+      clearTimeout(projAutosaveTimer);
+      projAutosaveTimer = null;
+      projAutosaveId = "";
+      return commitProjectAutosave(activeProjId, { silentRender: true, noCoalesce: true });
+    }
     if (t.id == "proj-back-list") {
       flushPendingProjectAutosave();
       activeProjId = "";
@@ -3787,7 +3800,6 @@ document.addEventListener("click", function (e) {
       docUploadErr = "";
       projDelArmedId = "";
       clearTimeout(projDelTimer);
-      loadAccountData(false);
       return render();
     }
     if (t.id == "proj-jump-planning") {
@@ -3799,7 +3811,6 @@ document.addEventListener("click", function (e) {
         if (sd) { planYear = sd.getFullYear(); planMonth = sd.getMonth(); }
       }
       dashSubView = "planning";
-      planTab = "maand";
       return go("d");
     }
     if (t.id == "toggle-proj-pdf") {
@@ -3836,7 +3847,7 @@ document.addEventListener("click", function (e) {
         S = {};
         pendingStatusPatch = {};
         try { localStorage.removeItem(KEY); } catch (err) {}
-        addChangeLog("Alle statussen teruggezet naar 'Te doen'.", "");
+        addChangeLog("Alle statussen teruggezet naar 'Te doen'.", "", "", "handboek");
         save({ reset: true });
         render();
       } else {
@@ -3865,10 +3876,6 @@ document.addEventListener("change", function (e) {
   if (e.target.id === "proj-dash-year") { projDashYear = e.target.value; return render(); }
   if (e.target.id === "cal-month-sel") { planMonth = +e.target.value; planSelectedDate = ""; return render(); }
   if (e.target.id === "cal-year-sel") { planYear = +e.target.value; planSelectedDate = ""; return render(); }
-  if (e.target.id === "agenda-from") { agendaFrom = e.target.value || ""; return render(); }
-  if (e.target.id === "agenda-to") { agendaTo = e.target.value || ""; return render(); }
-  if (e.target.id === "agenda-only-open") { agendaOnlyOpen = !!e.target.checked; return render(); }
-  if (e.target.id === "agenda-status-sel") { agendaStatusFilter = e.target.value; return render(); }
   if (e.target.id === "doc-new-file" && activeProjId) {
     handleFinancialFileUpload(activeProjId, e.target.files);
     e.target.value = "";
@@ -3878,16 +3885,33 @@ document.addEventListener("change", function (e) {
   var selProj = activeProjId ? P.find(function (x) { return x.id === activeProjId && !x.deleted; }) : null;
   if (selProj) {
     var draft = getProjectDraft(selProj);
+    if (e.target.id === "proj-edit-name" ||
+        e.target.id === "proj-edit-number" ||
+        e.target.id === "proj-edit-contact" ||
+        e.target.id === "proj-edit-note") {
+      draft.dirty = true;
+      clearTimeout(projAutosaveTimer);
+      projAutosaveTimer = null;
+      projAutosaveId = "";
+      commitProjectAutosave(selProj.id, { silentRender: true });
+      return;
+    }
     if (e.target.id === "proj-edit-status") {
       draft.status = e.target.value;
       draft.dirty = true;
       e.target.style.borderColor = projectStatusColor(draft.status);
+      clearTimeout(projAutosaveTimer);
+      projAutosaveTimer = null;
+      projAutosaveId = "";
       commitProjectAutosave(selProj.id, { silentRender: true, noCoalesce: true });
       return;
     }
     if (e.target.id === "proj-edit-priority") {
       draft.priority = e.target.value;
       draft.dirty = true;
+      clearTimeout(projAutosaveTimer);
+      projAutosaveTimer = null;
+      projAutosaveId = "";
       commitProjectAutosave(selProj.id, { silentRender: true, noCoalesce: true });
       return;
     }
@@ -3895,6 +3919,9 @@ document.addEventListener("change", function (e) {
       draft.startDate = e.target.value;
       draft.dirty = true;
       if (e.target.value === "" || parseIsoDate(e.target.value)) {
+        clearTimeout(projAutosaveTimer);
+        projAutosaveTimer = null;
+        projAutosaveId = "";
         commitProjectAutosave(selProj.id, { silentRender: true, noCoalesce: true });
       }
       return;
@@ -3903,6 +3930,9 @@ document.addEventListener("change", function (e) {
       draft.endDate = e.target.value;
       draft.dirty = true;
       if (e.target.value === "" || parseIsoDate(e.target.value)) {
+        clearTimeout(projAutosaveTimer);
+        projAutosaveTimer = null;
+        projAutosaveId = "";
         commitProjectAutosave(selProj.id, { silentRender: true, noCoalesce: true });
       }
       return;
@@ -3910,6 +3940,9 @@ document.addEventListener("change", function (e) {
     if (e.target.dataset.pdfField !== undefined) {
       draft.pdfFields[e.target.dataset.pdfField] = e.target.type === "checkbox" ? !!e.target.checked : e.target.value;
       draft.dirty = true;
+      clearTimeout(projAutosaveTimer);
+      projAutosaveTimer = null;
+      projAutosaveId = "";
       commitProjectAutosave(selProj.id, { silentRender: true });
       return;
     }
@@ -3931,7 +3964,7 @@ document.addEventListener("change", function (e) {
   pendingStatusPatch[s] = nextStatus;
   var info = findTaskBySid(s);
   var label = info ? (info.chapter + " — " + info.task) : s;
-  addChangeLog(label + ": " + statusLabel(prevStatus) + " → " + statusLabel(nextStatus), "");
+  addChangeLog(label + ": " + statusLabel(prevStatus) + " → " + statusLabel(nextStatus), "", "", "handboek");
   save();
   render();
 });
