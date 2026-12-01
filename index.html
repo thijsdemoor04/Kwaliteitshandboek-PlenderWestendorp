@@ -29,6 +29,9 @@
   --done:#2ecc71;
   --busy:#f39c12;
   --todo:#e74c3c;
+  --plan:#3498db;
+  --wait:#9b59b6;
+  --hold:#7f8c8d;
   --edge:clamp(18px,3.6vw,64px);
   --serif:'Newsreader',Georgia,serif;
   --sans:Calibri,Carlito,'Segoe UI',system-ui,sans-serif;
@@ -191,14 +194,51 @@ nav button.on{
   color:#111;
 }
 
-/* Dashboard-kop met Refresh */
+/* Dashboard-kop & subnavigatie */
 .dash-head{
   display:flex;
   align-items:center;
   justify-content:space-between;
   gap:12px;
   flex-wrap:wrap;
-  margin-bottom:16px;
+  margin-bottom:18px;
+}
+.dash-switcher{
+  display:flex;
+  gap:6px;
+  flex-wrap:wrap;
+  background:var(--surface);
+  border:1px solid var(--faint);
+  border-radius:11px;
+  padding:5px;
+}
+.dash-sw-btn{
+  background:none;
+  border:0;
+  border-radius:8px;
+  padding:8px 15px;
+  font-size:13.5px;
+  font-weight:700;
+  color:#111;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  transition:background .15s,color .15s;
+}
+.dash-sw-btn:hover{
+  background:var(--hov);
+}
+.dash-sw-btn.on{
+  background:#111 !important;
+  background-image:linear-gradient(#111,#111) !important;
+  color:#DDDDDD !important;
+}
+.dash-actions{
+  display:flex;
+  gap:8px;
+  align-items:center;
+  flex-wrap:wrap;
 }
 .dash-refresh-btn{
   background:var(--surface);
@@ -219,7 +259,7 @@ nav button.on{
   border-color:#111;
 }
 
-/* Samenvattingsstrook */
+/* Samenvattingsstrook (Handboek) */
 .sum{
   background:var(--surface);
   border:1px solid var(--faint);
@@ -273,6 +313,7 @@ nav button.on{
   border-radius:50%;
   border:1px solid rgba(17,17,17,.35);
   display:inline-block;
+  flex:none;
 }
 
 /* Kaartengrid op het dashboard */
@@ -333,6 +374,412 @@ nav button.on{
   font-weight:700;
   letter-spacing:.03em;
   color:var(--muted);
+}
+
+/* Dashboard Projecten KPI's, Statustabel & Grafiek */
+.p-filter-strip{
+  background:var(--surface);
+  border:1px solid var(--faint);
+  border-radius:12px;
+  padding:12px 16px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+  margin-bottom:20px;
+}
+.p-filter-group{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+}
+.p-sel{
+  padding:7px 12px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:var(--surface-elev) !important;
+  color:#111 !important;
+  font-size:14px;
+  font-weight:700;
+  cursor:pointer;
+  outline:none;
+}
+.p-sel:focus{
+  border-color:#111;
+}
+.kpi-grid-4{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:16px;
+  margin-bottom:22px;
+}
+.kpi-card{
+  background:var(--surface);
+  border:1px solid var(--faint);
+  border-radius:14px;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  transition:transform .15s,border-color .15s;
+}
+.kpi-card:hover{
+  border-color:var(--line);
+  transform:translateY(-1px);
+}
+.kpi-card-top{
+  background:#111;
+  color:#DDDDDD;
+  font-size:12.5px;
+  font-weight:700;
+  letter-spacing:.04em;
+  text-transform:uppercase;
+  padding:9px 16px;
+  text-align:center;
+}
+.kpi-card-body{
+  padding:18px 16px;
+  text-align:center;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  flex:1;
+}
+.kpi-num{
+  font-family:var(--serif);
+  font-size:clamp(34px,4vw,48px);
+  line-height:1;
+  color:#111;
+}
+.kpi-sub{
+  font-size:12.5px;
+  font-weight:600;
+  color:var(--muted);
+}
+.kpi-prog-track{
+  width:100%;
+  max-width:160px;
+  height:6px;
+  border-radius:999px;
+  background:rgba(17,17,17,.12);
+  overflow:hidden;
+  margin-top:4px;
+}
+.kpi-prog-fill{
+  height:100%;
+  background:var(--done);
+  border-radius:999px;
+  transition:width .3s ease;
+}
+
+.dash-split-2{
+  display:grid;
+  grid-template-columns:minmax(270px,360px) 1fr;
+  gap:20px;
+  margin-bottom:22px;
+}
+.panel-card{
+  background:var(--surface);
+  border:1px solid var(--faint);
+  border-radius:14px;
+  padding:20px 22px;
+}
+.panel-title{
+  font-family:var(--serif);
+  font-size:21px;
+  font-weight:400;
+  color:#111;
+  margin-bottom:14px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+.status-table{
+  width:100%;
+  border-collapse:collapse;
+  border-radius:10px;
+  overflow:hidden;
+  border:1px solid var(--faint);
+}
+.status-table th{
+  background:#111;
+  color:#DDDDDD;
+  font-size:12.5px;
+  font-weight:700;
+  letter-spacing:.04em;
+  text-transform:uppercase;
+  padding:10px 14px;
+  text-align:left;
+}
+.status-table th:last-child{
+  text-align:right;
+}
+.status-table td{
+  padding:10px 14px;
+  border-bottom:1px solid var(--faint);
+  font-size:14.5px;
+  font-weight:600;
+  color:#111;
+  background:var(--surface-elev);
+}
+.status-table tr:last-child td{
+  border-bottom:0;
+}
+.status-table tr.clickable-row{
+  cursor:pointer;
+  transition:background .12s;
+}
+.status-table tr.clickable-row:hover td{
+  background:#EFEFEF;
+}
+.status-table td:last-child{
+  text-align:right;
+  font-family:var(--serif);
+  font-size:19px;
+  font-weight:400;
+}
+
+/* Horizontale staafgrafiek Taken per status */
+.bar-chart{
+  display:flex;
+  flex-direction:column;
+  gap:13px;
+}
+.bc-row{
+  display:grid;
+  grid-template-columns:138px 1fr 44px;
+  align-items:center;
+  gap:12px;
+  cursor:pointer;
+  padding:4px 6px;
+  border-radius:8px;
+  transition:background .12s;
+}
+.bc-row:hover{
+  background:var(--hov);
+}
+.bc-label{
+  font-size:14px;
+  font-weight:600;
+  color:#111;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.bc-track{
+  height:22px;
+  background:var(--surface-elev);
+  border:1px solid var(--faint);
+  border-radius:7px;
+  overflow:hidden;
+  position:relative;
+}
+.bc-fill{
+  height:100%;
+  border-radius:6px;
+  min-width:0;
+  transition:width .35s ease;
+}
+.bc-val{
+  font-family:var(--serif);
+  font-size:19px;
+  text-align:right;
+  color:#111;
+}
+.bc-axis{
+  display:grid;
+  grid-template-columns:138px 1fr 44px;
+  gap:12px;
+  margin-top:4px;
+  padding-top:8px;
+  border-top:1px solid var(--faint);
+}
+.bc-ticks{
+  display:flex;
+  justify-content:space-between;
+  font-size:11.5px;
+  font-weight:700;
+  color:var(--muted);
+}
+
+/* Deadlines & Agenda lijstregels */
+.dl-list{
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+}
+.dl-item{
+  background:var(--surface-elev);
+  border:1px solid var(--faint);
+  border-radius:10px;
+  padding:12px 15px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+  cursor:pointer;
+  transition:background .12s,border-color .12s,transform .1s;
+}
+.dl-item:hover{
+  background:#EFEFEF;
+  border-color:var(--line);
+  transform:translateY(-1px);
+}
+.dl-item.overdue{
+  border-left:4px solid var(--todo);
+}
+.dl-item.soon{
+  border-left:4px solid var(--busy);
+}
+.dl-main{
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+  min-width:200px;
+  flex:1;
+}
+.dl-title{
+  font-family:var(--serif);
+  font-size:18.5px;
+  line-height:1.2;
+  color:#111;
+}
+.dl-meta{
+  font-size:13px;
+  color:var(--muted);
+}
+.dl-right{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.days-pill{
+  font-size:12px;
+  font-weight:700;
+  padding:3px 9px;
+  border-radius:999px;
+  background:#DDDDDD;
+  border:1px solid var(--line);
+  color:#111;
+}
+.days-pill.overdue{
+  border-color:var(--todo);
+  color:#b00020;
+}
+.days-pill.soon{
+  border-color:var(--busy);
+}
+.prio-pill{
+  font-size:11.5px;
+  font-weight:700;
+  letter-spacing:.03em;
+  padding:3px 8px;
+  border-radius:6px;
+  border:1px solid var(--line);
+  background:transparent;
+  color:#111;
+}
+.prio-pill.hoog{
+  background:#111;
+  color:#DDDDDD;
+  border-color:#111;
+}
+
+/* Planning: Maandoverzicht & Agenda */
+.cal-grid-wrap{
+  overflow-x:auto;
+}
+.cal-grid{
+  display:grid;
+  grid-template-columns:repeat(7,minmax(115px,1fr));
+  gap:6px;
+  min-width:760px;
+}
+.cal-dow{
+  background:#111;
+  color:#DDDDDD;
+  font-size:12.5px;
+  font-weight:700;
+  letter-spacing:.05em;
+  text-transform:uppercase;
+  padding:8px 10px;
+  border-radius:8px;
+  text-align:center;
+}
+.cal-cell{
+  background:var(--surface-elev);
+  border:1px solid var(--faint);
+  border-radius:10px;
+  min-height:106px;
+  padding:8px;
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  cursor:pointer;
+  transition:border-color .12s,background .12s;
+}
+.cal-cell:hover{
+  border-color:var(--line);
+  background:#EFEFEF;
+}
+.cal-cell.out{
+  opacity:.46;
+}
+.cal-cell.today{
+  border:2px solid #111;
+}
+.cal-cell.selected{
+  background:#E2E2E2;
+  border:2px solid #111;
+}
+.cal-day-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  font-size:13px;
+  font-weight:700;
+  color:#111;
+}
+.cal-today-tag{
+  font-size:10px;
+  font-weight:700;
+  text-transform:uppercase;
+  background:#111;
+  color:#DDDDDD;
+  padding:1px 6px;
+  border-radius:999px;
+}
+.cal-chip{
+  font-size:11.5px;
+  font-weight:600;
+  line-height:1.25;
+  padding:3px 6px;
+  border-radius:6px;
+  background:#DDDDDD;
+  border:1px solid var(--faint);
+  color:#111;
+  display:flex;
+  align-items:center;
+  gap:5px;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+}
+.cal-chip span{
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.cal-more{
+  font-size:11px;
+  font-weight:700;
+  color:var(--muted);
+  padding-left:2px;
 }
 
 /* Zijmenu + hoofdvlak */
@@ -463,8 +910,8 @@ nav button.on{
 .proj-create-inp:focus{
   border-color:#111;
 }
-.proj-create-panel .proj-create-inp{
-  flex:1;
+.proj-create-panel .proj-create-inp.grow{
+  flex:2;
   min-width:200px;
 }
 .proj-list-vertical{
@@ -496,14 +943,28 @@ nav button.on{
 .proj-row-main{
   display:flex;
   flex-direction:column;
-  gap:4px;
-  min-width:200px;
+  gap:5px;
+  min-width:220px;
   flex:1;
 }
 .proj-row-title{
   font-family:var(--serif);
   font-size:21px;
   line-height:1.15;
+  color:#111;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.proj-num-tag{
+  font-family:var(--sans);
+  font-size:12px;
+  font-weight:700;
+  padding:2px 8px;
+  border-radius:6px;
+  background:#DDDDDD;
+  border:1px solid var(--line);
   color:#111;
 }
 .proj-row-meta{
@@ -513,7 +974,7 @@ nav button.on{
 .proj-row-right{
   display:flex;
   align-items:center;
-  gap:12px;
+  gap:10px;
   flex-wrap:wrap;
 }
 .proj-status-pill{
@@ -567,7 +1028,7 @@ nav button.on{
 }
 .proj-name-edit{
   flex:1;
-  min-width:200px;
+  min-width:220px;
   padding:9px 12px;
   border:1px solid var(--line);
   border-radius:8px;
@@ -590,6 +1051,49 @@ nav button.on{
   font-weight:600;
   cursor:pointer;
 }
+.proj-meta-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+  gap:12px;
+}
+.proj-field{
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+}
+.proj-field label{
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:.04em;
+  text-transform:uppercase;
+  color:var(--muted);
+}
+.proj-field input,
+.proj-field select,
+.proj-field textarea{
+  padding:8px 11px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:#DDDDDD !important;
+  color:#111 !important;
+  font-size:14px;
+  outline:none;
+}
+.proj-field input:focus,
+.proj-field select:focus,
+.proj-field textarea:focus{
+  border-color:#111;
+  box-shadow:0 0 0 2px rgba(17,17,17,.08);
+}
+.proj-warn-banner{
+  background:rgba(243,156,18,.18);
+  border:1px solid var(--busy);
+  border-radius:9px;
+  padding:9px 13px;
+  font-size:13.5px;
+  font-weight:700;
+  color:#111;
+}
 .proj-section{
   background:#E5E5E5;
   border:1px solid var(--faint);
@@ -597,7 +1101,7 @@ nav button.on{
   padding:14px 16px;
   display:flex;
   flex-direction:column;
-  gap:10px;
+  gap:12px;
 }
 .proj-section-head{
   display:flex;
@@ -612,6 +1116,57 @@ nav button.on{
   letter-spacing:.05em;
   text-transform:uppercase;
   color:#111;
+}
+.doc-add-grid{
+  display:grid;
+  grid-template-columns:120px minmax(160px,1.4fr) 145px 120px minmax(170px,1.2fr) auto;
+  gap:8px;
+  align-items:center;
+}
+.doc-list{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.doc-row{
+  background:var(--surface-elev);
+  border:1px solid var(--faint);
+  border-radius:9px;
+  padding:10px 13px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+}
+.doc-row-left{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  flex-wrap:wrap;
+  min-width:200px;
+  flex:1;
+}
+.doc-type-badge{
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:.05em;
+  text-transform:uppercase;
+  padding:2px 8px;
+  border-radius:6px;
+  background:#111;
+  color:#DDDDDD;
+}
+.doc-type-badge.factuur{
+  background:transparent;
+  color:#111;
+  border:1px solid #111;
+}
+.doc-row-right{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
 }
 .proj-pdf-fields-grid{
   display:grid;
@@ -1247,11 +1802,18 @@ nav button.on{
   gap:8px;
 }
 
+@media(max-width:960px){
+  .dash-split-2{grid-template-columns:1fr}
+  .doc-add-grid{grid-template-columns:1fr 1fr}
+}
 @media(max-width:760px){
   .lay{flex-direction:column}
   .menu{flex:none;width:100%;position:static}
   .main{width:100%;padding:18px}
   .ci{flex-wrap:wrap}
+  .bc-row{grid-template-columns:118px 1fr 36px}
+  .bc-axis{grid-template-columns:118px 1fr 36px}
+  .doc-add-grid{grid-template-columns:1fr}
 }
 </style>
 </head>
@@ -1468,6 +2030,19 @@ var K = [
   }
 ];
 
+var PROJECT_STATUSES = [
+  { key: "gepland", label: "Gepland", color: "var(--plan)" },
+  { key: "busy", label: "Bezig", color: "var(--busy)" },
+  { key: "wacht", label: "Wacht op reactie", color: "var(--wait)" },
+  { key: "done", label: "Afgerond", color: "var(--done)" },
+  { key: "uitgesteld", label: "Uitgesteld", color: "var(--hold)" }
+];
+
+var MAANDEN_NL = [
+  "Januari", "Februari", "Maart", "April", "Mei", "Juni",
+  "Juli", "Augustus", "September", "Oktober", "November", "December"
+];
+
 var KEY = "cobalt_kwaliteit_status_v4";
 var META_KEY = "cobalt_kwaliteit_meta_v2";
 var ERM_CACHE_KEY = "cobalt_erm_cache_v1";
@@ -1488,17 +2063,48 @@ var totpChallenge = null;
 var authMode = "login";
 var lastUpdatedAt = "";
 var view = "d";
+var dashSubView = "handboek";
 var ch = 0;
 var ar = 0;
+
+/* Projecten state */
 var activeProjId = "";
 var projNameDraft = "";
+var projNumDraft = "";
+var projStartDraft = "";
+var projEndDraft = "";
 var projSearch = "";
+var projStatusFilter = "all";
 var projDrafts = {};
 var projErr = "";
-var projShowPdf = true;
+var projShowPdf = false;
 var projSaveMsg = { id: "", text: "" };
 var projDelArmedId = "";
 var projDelTimer = null;
+
+/* Offertes & facturen tijdelijke invoer binnen project */
+var docFormDraft = {
+  type: "Offerte",
+  title: "",
+  status: "Verstuurd",
+  amount: "",
+  link: "",
+  fileName: "",
+  fileData: ""
+};
+var docFormErr = "";
+
+/* Dashboard Projecten & Planning state */
+var projDashYear = "all";
+var planTab = "maand";
+var nowRef = new Date();
+var planMonth = nowRef.getMonth();
+var planYear = nowRef.getFullYear();
+var planSelectedDate = "";
+var agendaFrom = "";
+var agendaTo = "";
+var agendaOnlyOpen = true;
+var agendaStatusFilter = "all";
 
 var pdfTemplateBytes = null;
 var pdfFieldDefs = [];
@@ -1601,6 +2207,112 @@ function statusColor(st) {
     return "var(--busy)";
   }
   return "var(--todo)";
+}
+
+function normalizeProjectStatus(st) {
+  if (!st || st === "todo") {
+    return "gepland";
+  }
+  var found = PROJECT_STATUSES.find(function (x) {
+    return x.key === st;
+  });
+  return found ? found.key : "gepland";
+}
+
+function projectStatusLabel(st) {
+  var norm = normalizeProjectStatus(st);
+  var found = PROJECT_STATUSES.find(function (x) {
+    return x.key === norm;
+  });
+  return found ? found.label : "Gepland";
+}
+
+function projectStatusColor(st) {
+  var norm = normalizeProjectStatus(st);
+  var found = PROJECT_STATUSES.find(function (x) {
+    return x.key === norm;
+  });
+  return found ? found.color : "var(--plan)";
+}
+
+/* Datum helpers in lokale tijdzone (geen tijdzone-verschuiving) */
+function todayIso() {
+  var d = new Date();
+  return d.getFullYear() + "-" +
+    String(d.getMonth() + 1).padStart(2, "0") + "-" +
+    String(d.getDate()).padStart(2, "0");
+}
+
+function parseIsoDate(iso) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || "").trim());
+  if (!m) {
+    return null;
+  }
+  var d = new Date(+m[1], +m[2] - 1, +m[3]);
+  if (isNaN(d)) {
+    return null;
+  }
+  return d;
+}
+
+function formatDateNl(iso) {
+  var d = parseIsoDate(iso);
+  if (!d) {
+    return "";
+  }
+  return String(d.getDate()).padStart(2, "0") + "-" +
+    String(d.getMonth() + 1).padStart(2, "0") + "-" +
+    d.getFullYear();
+}
+
+function getWeekdayShort(iso) {
+  var d = parseIsoDate(iso);
+  if (!d) {
+    return "";
+  }
+  var days = ["zo", "ma", "di", "wo", "do", "vr", "za"];
+  return days[d.getDay()];
+}
+
+function getIsoWeek(iso) {
+  var d = parseIsoDate(iso);
+  if (!d) {
+    return "";
+  }
+  var target = new Date(d.valueOf());
+  var dayNr = (d.getDay() + 6) % 7;
+  target.setDate(target.getDate() - dayNr + 3);
+  var firstThursday = target.valueOf();
+  target.setMonth(0, 1);
+  if (target.getDay() !== 4) {
+    target.setMonth(0, 1 + ((4 - target.getDay()) + 7) % 7);
+  }
+  return 1 + Math.ceil((firstThursday - target) / 604800000);
+}
+
+function diffDaysFromToday(iso) {
+  var d = parseIsoDate(iso);
+  if (!d) {
+    return null;
+  }
+  var now = new Date();
+  var todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((d.getTime() - todayMidnight.getTime()) / 86400000);
+}
+
+function formatCurrencyNl(val) {
+  var num = parseFloat(String(val || "").replace(",", "."));
+  if (isNaN(num)) {
+    return "";
+  }
+  return "€ " + num.toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function getProjectPrimaryDate(proj) {
+  if (!proj) {
+    return "";
+  }
+  return String(proj.endDate || proj.startDate || "").trim();
 }
 
 function isItemRead(id) {
@@ -1762,8 +2474,18 @@ function getProjectDraft(proj) {
   if (!projDrafts[proj.id]) {
     projDrafts[proj.id] = {
       name: String(proj.name || ""),
-      status: proj.status || "todo",
+      projectNumber: String(proj.projectNumber || ""),
+      contact: String(proj.contact || ""),
+      startDate: String(proj.startDate || ""),
+      endDate: String(proj.endDate || ""),
+      priority: String(proj.priority || "Normaal"),
+      status: normalizeProjectStatus(proj.status),
       note: String(proj.note || ""),
+      documents: Array.isArray(proj.documents)
+        ? proj.documents.map(function (doc) {
+            return Object.assign({}, doc);
+          })
+        : [],
       items: Array.isArray(proj.items)
         ? proj.items.map(function (it) {
             return {
@@ -1892,6 +2614,19 @@ function rebuildProjectPdfBlob(proj) {
     .catch(function () {});
 }
 
+function resetDocFormDraft() {
+  docFormDraft = {
+    type: "Offerte",
+    title: "",
+    status: "Verstuurd",
+    amount: "",
+    link: "",
+    fileName: "",
+    fileData: ""
+  };
+  docFormErr = "";
+}
+
 function createProjectFolder(rawName) {
   var cleanName = String(rawName || "").trim();
   if (!cleanName) {
@@ -1902,16 +2637,26 @@ function createProjectFolder(rawName) {
   projErr = "";
   var now = new Date().toISOString();
   var id = "proj-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
+  var cleanNum = String(projNumDraft || "").trim();
+  var cleanStart = String(projStartDraft || "").trim();
+  var cleanEnd = String(projEndDraft || "").trim();
+
   var folder = {
     id: id,
     name: cleanName,
-    status: "todo",
+    projectNumber: cleanNum,
+    contact: "",
+    startDate: cleanStart,
+    endDate: cleanEnd,
+    priority: "Normaal",
+    status: "gepland",
     createdBy: currentUser || "Onbekend",
     createdAt: now,
     updatedBy: currentUser || "Onbekend",
     updatedAt: now,
     templateFile: TEMPLATE_DOC_FILE,
     templatePath: TEMPLATE_DOC_PATH,
+    documents: [],
     items: [],
     pdfFields: {},
     note: "",
@@ -1920,8 +2665,15 @@ function createProjectFolder(rawName) {
   P.unshift(folder);
   activeProjId = id;
   projNameDraft = "";
+  projNumDraft = "";
+  projStartDraft = "";
+  projEndDraft = "";
+  resetDocFormDraft();
   projSaveMsg = { id: "", text: "" };
-  addChangeLog("Nieuw project aangemaakt: " + cleanName, "Document: " + TEMPLATE_DOC_FILE);
+  addChangeLog(
+    "Nieuw project aangemaakt: " + cleanName + (cleanNum ? " (" + cleanNum + ")" : ""),
+    cleanEnd ? ("Deadline / einddatum: " + formatDateNl(cleanEnd)) : ""
+  );
   save();
   render();
   loadPdfTemplateFields().then(function () {
@@ -1945,11 +2697,18 @@ function saveProjectChanges(projId) {
   }
   projErr = "";
   var prevName = item.name;
-  var prevStatus = item.status || "todo";
+  var prevStatus = normalizeProjectStatus(item.status);
+  var nextStatus = normalizeProjectStatus(draft.status);
 
   item.name = cleanName;
-  item.status = draft.status || "todo";
+  item.projectNumber = String(draft.projectNumber || "").trim();
+  item.contact = String(draft.contact || "").trim();
+  item.startDate = String(draft.startDate || "").trim();
+  item.endDate = String(draft.endDate || "").trim();
+  item.priority = String(draft.priority || "Normaal");
+  item.status = nextStatus;
   item.note = String(draft.note || "").trim();
+  item.documents = Array.isArray(draft.documents) ? draft.documents : [];
   item.items = Array.isArray(draft.items) ? draft.items : [];
   item.pdfFields = Object.assign({}, draft.pdfFields || {});
   item.updatedBy = currentUser || "Onbekend";
@@ -1961,8 +2720,11 @@ function saveProjectChanges(projId) {
   if (prevName !== cleanName) {
     summaryParts.push("Naam: " + prevName + " → " + cleanName);
   }
-  if (prevStatus !== item.status) {
-    summaryParts.push("Status: " + statusLabel(prevStatus) + " → " + statusLabel(item.status));
+  if (prevStatus !== nextStatus) {
+    summaryParts.push("Status: " + projectStatusLabel(prevStatus) + " → " + projectStatusLabel(nextStatus));
+  }
+  if (item.endDate) {
+    summaryParts.push("Einddatum: " + formatDateNl(item.endDate));
   }
   addChangeLog("Project gewijzigd: " + cleanName, summaryParts.join("\n"));
 
@@ -1974,6 +2736,54 @@ function saveProjectChanges(projId) {
   save();
   render();
   rebuildProjectPdfBlob(item);
+}
+
+function addDocumentToProject(projId) {
+  var item = P.find(function (x) {
+    return x.id === projId && !x.deleted;
+  });
+  if (!item) {
+    return;
+  }
+  var draft = getProjectDraft(item);
+  var title = String(docFormDraft.title || "").trim() || String(docFormDraft.fileName || "").trim();
+  if (!title) {
+    docFormErr = "Vul een omschrijving/nummer in of kies een bestand.";
+    render();
+    return;
+  }
+  docFormErr = "";
+  var docEntry = {
+    id: "doc-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+    type: docFormDraft.type || "Offerte",
+    title: title,
+    status: docFormDraft.status || "Verstuurd",
+    amount: String(docFormDraft.amount || "").trim(),
+    link: String(docFormDraft.link || "").trim(),
+    fileName: String(docFormDraft.fileName || ""),
+    fileData: String(docFormDraft.fileData || ""),
+    addedBy: currentUser || "Onbekend",
+    addedAt: new Date().toISOString()
+  };
+  draft.documents.unshift(docEntry);
+  draft.dirty = true;
+  resetDocFormDraft();
+  saveProjectChanges(projId);
+}
+
+function removeDocumentFromProject(projId, docId) {
+  var item = P.find(function (x) {
+    return x.id === projId && !x.deleted;
+  });
+  if (!item) {
+    return;
+  }
+  var draft = getProjectDraft(item);
+  draft.documents = (draft.documents || []).filter(function (d) {
+    return d.id !== docId;
+  });
+  draft.dirty = true;
+  saveProjectChanges(projId);
 }
 
 function deleteProject(projId) {
@@ -2710,18 +3520,39 @@ function nav() {
   var nb = unreadKc > 0 ? '<span class="badge">' + unreadKc + '</span>' : "";
   var unread = getUnreadCount();
   var lb = unread > 0 ? '<span class="badge">' + unread + '</span>' : "";
+  var activeProjCount = getActiveProjects().length;
+  var pb = activeProjCount > 0 ? '<span class="badge">' + activeProjCount + '</span>' : "";
   document.getElementById("nav").innerHTML = [
     ["d", "Dashboard"],
     ["a", "1 · Afvinklijst"],
     ["k", "2 · Kenniscentrum" + nb],
     ["w", "3 · Wijzigingen" + lb],
-    ["p", "4 · Projecten"]
+    ["p", "4 · Projecten" + pb]
   ].map(function (x) {
     return '<button data-v="' + x[0] + '" class="' + (view == x[0] ? "on" : "") + '">' + x[1] + '</button>';
   }).join("");
 }
 
-function dash() {
+function dashHeaderBar() {
+  var openProjects = getActiveProjects().filter(function (p) {
+    return normalizeProjectStatus(p.status) !== "done";
+  }).length;
+  var openBadge = openProjects > 0 ? '<span class="badge">' + openProjects + '</span>' : '';
+
+  return '<div class="dash-head">' +
+    '<div class="dash-switcher">' +
+    '<button type="button" class="dash-sw-btn' + (dashSubView === "handboek" ? " on" : "") + '" data-dsub="handboek">Dashboard Kwaliteitshandboek</button>' +
+    '<button type="button" class="dash-sw-btn' + (dashSubView === "projecten" ? " on" : "") + '" data-dsub="projecten">Dashboard Projecten' + openBadge + '</button>' +
+    '<button type="button" class="dash-sw-btn' + (dashSubView === "planning" ? " on" : "") + '" data-dsub="planning">Planning</button>' +
+    '</div>' +
+    '<div class="dash-actions">' +
+    '<button type="button" class="btn-dark" id="dash-new-project">+ Nieuw project</button>' +
+    '<button type="button" class="dash-refresh-btn" id="dash-refresh">' + (dashRefreshing ? 'Verversen…' : 'Refresh') + '</button>' +
+    '</div>' +
+    '</div>';
+}
+
+function dashHandboek() {
   var T = { done: 0, busy: 0, todo: 0 };
   var n = 0;
   D.forEach(function (_, i) {
@@ -2732,8 +3563,7 @@ function dash() {
     }
   });
   var p = n ? Math.round(T.done / n * 100) : 0;
-  return '<div class="dash-head"><h2 class="h2">Dashboard</h2>' +
-    '<button type="button" class="dash-refresh-btn" id="dash-refresh">' + (dashRefreshing ? 'Verversen…' : 'Refresh') + '</button></div>' +
+  return dashHeaderBar() +
     '<div class="sum"><div class="sum-left"><div class="big">' + p + '%</div><div class="mic">van het handboek afgerond</div></div>' +
     '<div class="sum-stats">' +
     [["done", "Afgerond"], ["busy", "Bezig"], ["todo", "Te doen"]].map(function (x) {
@@ -2747,6 +3577,478 @@ function dash() {
     }).join("") + '</div>' +
     '<div class="dash-tools">' +
     '<button class="rs' + (rsArmed ? ' armed' : '') + '" id="rs">' + (rsArmed ? 'Zeker weten? Klik nogmaals om alles te resetten' : 'Alle statussen terugzetten') + '</button></div>';
+}
+
+function getAvailableProjectYears(projects) {
+  var curY = new Date().getFullYear();
+  var set = {};
+  set[curY] = true;
+  set[curY + 1] = true;
+  projects.forEach(function (p) {
+    var d1 = parseIsoDate(p.startDate);
+    var d2 = parseIsoDate(p.endDate);
+    if (d1) set[d1.getFullYear()] = true;
+    if (d2) set[d2.getFullYear()] = true;
+  });
+  return Object.keys(set).map(Number).sort(function (a, b) { return a - b; });
+}
+
+function dashProjecten() {
+  var allProjects = getActiveProjects();
+  var years = getAvailableProjectYears(allProjects);
+
+  var filtered = projDashYear === "all"
+    ? allProjects
+    : allProjects.filter(function (p) {
+        var yr = Number(projDashYear);
+        var dEnd = parseIsoDate(p.endDate);
+        var dStart = parseIsoDate(p.startDate);
+        if (dEnd && dEnd.getFullYear() === yr) return true;
+        if (dStart && dStart.getFullYear() === yr) return true;
+        return false;
+      });
+
+  var totalCount = filtered.length;
+  var openCount = 0;
+  var doneCount = 0;
+  var dueSoonCount = 0;
+  var statusCounts = {
+    gepland: 0,
+    busy: 0,
+    wacht: 0,
+    done: 0,
+    uitgesteld: 0
+  };
+
+  filtered.forEach(function (p) {
+    var st = normalizeProjectStatus(p.status);
+    statusCounts[st] = (statusCounts[st] || 0) + 1;
+    if (st === "done") {
+      doneCount++;
+    } else {
+      openCount++;
+      var endIso = p.endDate || p.startDate;
+      var diff = diffDaysFromToday(endIso);
+      if (diff !== null && diff >= 0 && diff <= 7) {
+        dueSoonCount++;
+      }
+    }
+  });
+
+  var pctDone = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
+
+  /* Financiële samenvatting vanuit gekoppelde offertes & facturen */
+  var offerteAkkoord = 0;
+  var offerteOpen = 0;
+  var factuurTotaal = 0;
+  filtered.forEach(function (p) {
+    (p.documents || []).forEach(function (doc) {
+      var amt = parseFloat(String(doc.amount || "").replace(",", "."));
+      if (isNaN(amt)) return;
+      if (doc.type === "Factuur") {
+        factuurTotaal += amt;
+      } else {
+        if (doc.status === "Akkoord" || doc.status === "Betaald") {
+          offerteAkkoord += amt;
+        } else if (doc.status !== "Afgewezen") {
+          offerteOpen += amt;
+        }
+      }
+    });
+  });
+
+  /* Horizontale staafgrafiek schaal */
+  var maxVal = 0;
+  PROJECT_STATUSES.forEach(function (s) {
+    if (statusCounts[s.key] > maxVal) maxVal = statusCounts[s.key];
+  });
+  var scaleMax = Math.max(4, Math.ceil(maxVal / 2) * 2);
+  var ticks = [0, Math.round(scaleMax * 0.25), Math.round(scaleMax * 0.5), Math.round(scaleMax * 0.75), scaleMax];
+
+  /* Lijsten rechts/onder: altijd actuele aankomende en verlopen deadlines van openstaande projecten */
+  var upcomingList = [];
+  var overdueList = [];
+  allProjects.forEach(function (p) {
+    var st = normalizeProjectStatus(p.status);
+    if (st === "done") return;
+    var targetIso = p.endDate || p.startDate;
+    var diff = diffDaysFromToday(targetIso);
+    if (diff === null) return;
+    if (diff < 0) {
+      overdueList.push({ proj: p, iso: targetIso, diff: diff });
+    } else {
+      upcomingList.push({ proj: p, iso: targetIso, diff: diff });
+    }
+  });
+  upcomingList.sort(function (a, b) { return a.diff - b.diff; });
+  overdueList.sort(function (a, b) { return a.diff - b.diff; });
+
+  var yearOptionsHtml = '<option value="all"' + (projDashYear === "all" ? ' selected' : '') + '>Alle jaren</option>' +
+    years.map(function (y) {
+      return '<option value="' + y + '"' + (String(projDashYear) === String(y) ? ' selected' : '') + '>' + y + '</option>';
+    }).join("");
+
+  var financeStrip = (offerteAkkoord > 0 || offerteOpen > 0 || factuurTotaal > 0)
+    ? '<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:700;color:var(--muted);">' +
+      '<span>Offertes akkoord: <strong style="color:#111;">' + esc(formatCurrencyNl(offerteAkkoord)) + '</strong></span>' +
+      '<span>· Offertes open: <strong style="color:#111;">' + esc(formatCurrencyNl(offerteOpen)) + '</strong></span>' +
+      (factuurTotaal > 0 ? '<span>· Facturen: <strong style="color:#111;">' + esc(formatCurrencyNl(factuurTotaal)) + '</strong></span>' : '') +
+      '</div>'
+    : '<span style="font-size:13px;color:var(--muted);">Invoer en beheer gebeurt onder <strong>4 · Projecten</strong></span>';
+
+  var statusRowsHtml = PROJECT_STATUSES.map(function (s) {
+    var c = statusCounts[s.key] || 0;
+    return '<tr class="clickable-row" data-jump-proj-status="' + esc(s.key) + '">' +
+      '<td><span style="display:inline-flex;align-items:center;gap:8px;"><i class="dot" style="background:' + s.color + '"></i>' + esc(s.label) + '</span></td>' +
+      '<td>' + c + '</td>' +
+      '</tr>';
+  }).join("");
+
+  var chartRowsHtml = PROJECT_STATUSES.map(function (s) {
+    var c = statusCounts[s.key] || 0;
+    var pctWidth = scaleMax > 0 ? Math.min(100, (c / scaleMax) * 100) : 0;
+    return '<div class="bc-row" data-jump-proj-status="' + esc(s.key) + '" title="Klik om projecten met status ' + esc(s.label) + ' te bekijken">' +
+      '<div class="bc-label"><i class="dot" style="background:' + s.color + '"></i><span>' + esc(s.label) + '</span></div>' +
+      '<div class="bc-track"><div class="bc-fill" style="width:' + pctWidth + '%;background:' + s.color + '"></div></div>' +
+      '<div class="bc-val">' + c + '</div>' +
+      '</div>';
+  }).join("");
+
+  function renderDeadlineRows(items, isOverdue) {
+    if (!items.length) {
+      return '<div style="font-size:14px;color:var(--muted);padding:6px 2px;">' +
+        (isOverdue ? 'Geen verlopen deadlines.' : 'Geen aankomende deadlines gepland.') + '</div>';
+    }
+    return '<div class="dl-list">' + items.slice(0, 8).map(function (entry) {
+      var p = entry.proj;
+      var st = normalizeProjectStatus(p.status);
+      var diffText = entry.diff === 0
+        ? "Vandaag"
+        : (entry.diff < 0
+          ? (Math.abs(entry.diff) + (Math.abs(entry.diff) === 1 ? " dag te laat" : " dagen te laat"))
+          : ("Over " + entry.diff + (entry.diff === 1 ? " dag" : " dagen")));
+      var pillCls = entry.diff < 0 ? "overdue" : (entry.diff <= 7 ? "soon" : "");
+      return '<div class="dl-item ' + pillCls + '" data-open-proj="' + esc(p.id) + '">' +
+        '<div class="dl-main">' +
+        '<div class="dl-title">' + (p.projectNumber ? '<span class="proj-num-tag">' + esc(p.projectNumber) + '</span> ' : '') + esc(p.name) + '</div>' +
+        '<div class="dl-meta">' + formatDateNl(entry.iso) + ' (' + getWeekdayShort(entry.iso) + ', wk ' + getIsoWeek(entry.iso) + ')' +
+        (p.contact ? (' · Contact: ' + esc(p.contact)) : '') + '</div>' +
+        '</div>' +
+        '<div class="dl-right">' +
+        '<span class="days-pill ' + pillCls + '">' + esc(diffText) + '</span>' +
+        '<span class="proj-status-pill"><i class="dot" style="background:' + projectStatusColor(st) + '"></i>' + esc(projectStatusLabel(st)) + '</span>' +
+        '</div>' +
+        '</div>';
+    }).join("") + '</div>';
+  }
+
+  return dashHeaderBar() +
+    '<div class="p-filter-strip">' +
+    '<div class="p-filter-group">' +
+    '<label for="proj-dash-year" style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;">Toon jaar:</label>' +
+    '<select id="proj-dash-year" class="p-sel">' + yearOptionsHtml + '</select>' +
+    '</div>' +
+    financeStrip +
+    '</div>' +
+
+    '<div class="kpi-grid-4">' +
+    '<div class="kpi-card"><div class="kpi-card-top">Totaal ingevoerd</div><div class="kpi-card-body"><div class="kpi-num">' + totalCount + '</div><div class="kpi-sub">' + (projDashYear === "all" ? "Alle projecten" : ("In " + projDashYear)) + '</div></div></div>' +
+    '<div class="kpi-card"><div class="kpi-card-top">Openstaand</div><div class="kpi-card-body"><div class="kpi-num">' + openCount + '</div><div class="kpi-sub">Nog niet afgerond</div></div></div>' +
+    '<div class="kpi-card"><div class="kpi-card-top">Deadlines binnen 7 dagen</div><div class="kpi-card-body"><div class="kpi-num">' + dueSoonCount + '</div><div class="kpi-sub">' + (overdueList.length > 0 ? (overdueList.length + ' verlopen') : 'Komende 7 dagen') + '</div></div></div>' +
+    '<div class="kpi-card"><div class="kpi-card-top">Voortgang (afgerond)</div><div class="kpi-card-body"><div class="kpi-num">' + pctDone + '%</div><div class="kpi-prog-track"><div class="kpi-prog-fill" style="width:' + pctDone + '%"></div></div></div></div>' +
+    '</div>' +
+
+    '<div class="dash-split-2">' +
+    '<div class="panel-card">' +
+    '<div class="panel-title"><span>Overzicht per status</span></div>' +
+    '<table class="status-table"><thead><tr><th>Status</th><th>Aantal</th></tr></thead><tbody>' + statusRowsHtml + '</tbody></table>' +
+    '</div>' +
+    '<div class="panel-card">' +
+    '<div class="panel-title"><span>Taken per status</span><span style="font-size:12.5px;color:var(--muted);font-family:var(--sans);">Klik op een balk om te openen</span></div>' +
+    '<div class="bar-chart">' + chartRowsHtml + '</div>' +
+    '<div class="bc-axis"><div></div><div class="bc-ticks">' + ticks.map(function (tk) { return '<span>' + tk + '</span>'; }).join("") + '</div><div></div></div>' +
+    '</div>' +
+    '</div>' +
+
+    '<div class="dash-split-2" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));">' +
+    '<div class="panel-card">' +
+    '<div class="panel-title"><span>Aankomende deadlines</span><span class="badge">' + upcomingList.length + '</span></div>' +
+    renderDeadlineRows(upcomingList, false) +
+    '</div>' +
+    '<div class="panel-card">' +
+    '<div class="panel-title"><span>Verlopen deadlines</span><span class="badge">' + overdueList.length + '</span></div>' +
+    renderDeadlineRows(overdueList, true) +
+    '</div>' +
+    '</div>';
+}
+
+function renderPlanningMaand() {
+  var allProjects = getActiveProjects();
+  var years = getAvailableProjectYears(allProjects);
+  if (years.indexOf(planYear) === -1) {
+    years.push(planYear);
+    years.sort(function (a, b) { return a - b; });
+  }
+
+  /* Bouw per dag (YYYY-MM-DD) een lijst van project-events (start / deadline / actief) */
+  var eventsByDate = {};
+  function pushEvent(iso, entry) {
+    if (!iso) return;
+    if (!eventsByDate[iso]) eventsByDate[iso] = [];
+    var exists = eventsByDate[iso].some(function (x) { return x.proj.id === entry.proj.id; });
+    if (!exists) eventsByDate[iso].push(entry);
+  }
+
+  allProjects.forEach(function (p) {
+    var sIso = String(p.startDate || "").trim();
+    var eIso = String(p.endDate || "").trim();
+    if (eIso) {
+      pushEvent(eIso, { proj: p, kind: "Deadline", iso: eIso });
+    }
+    if (sIso && sIso !== eIso) {
+      pushEvent(sIso, { proj: p, kind: "Start", iso: sIso });
+    }
+  });
+
+  var firstOfMonth = new Date(planYear, planMonth, 1);
+  var startOffset = (firstOfMonth.getDay() + 6) % 7; /* Maandag = 0 */
+  var gridStart = new Date(planYear, planMonth, 1 - startOffset);
+  var todayStr = todayIso();
+
+  /* Verzamel alle items in deze maand */
+  var monthItems = [];
+  var monthOpenCount = 0;
+  allProjects.forEach(function (p) {
+    var sIso = String(p.startDate || "").trim();
+    var eIso = String(p.endDate || "").trim();
+    var dS = parseIsoDate(sIso);
+    var dE = parseIsoDate(eIso);
+    var inMonth = (dE && dE.getFullYear() === planYear && dE.getMonth() === planMonth) ||
+                  (dS && dS.getFullYear() === planYear && dS.getMonth() === planMonth);
+    if (inMonth) {
+      var sortIso = (dE && dE.getFullYear() === planYear && dE.getMonth() === planMonth) ? eIso : sIso;
+      monthItems.push({ proj: p, iso: sortIso });
+      if (normalizeProjectStatus(p.status) !== "done") {
+        monthOpenCount++;
+      }
+    }
+  });
+  monthItems.sort(function (a, b) { return a.iso.localeCompare(b.iso); });
+
+  var cellsHtml = "";
+  for (var idx = 0; idx < 42; idx++) {
+    var cellDate = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + idx);
+    var cellIso = cellDate.getFullYear() + "-" +
+      String(cellDate.getMonth() + 1).padStart(2, "0") + "-" +
+      String(cellDate.getDate()).padStart(2, "0");
+    var isCurrentMonth = cellDate.getMonth() === planMonth;
+    var isToday = cellIso === todayStr;
+    var isSelected = planSelectedDate === cellIso;
+    var dayEvents = eventsByDate[cellIso] || [];
+
+    var chipsHtml = dayEvents.slice(0, 2).map(function (ev) {
+      var st = normalizeProjectStatus(ev.proj.status);
+      return '<div class="cal-chip" title="' + esc(ev.kind + ': ' + ev.proj.name) + '">' +
+        '<i class="dot" style="width:8px;height:8px;background:' + projectStatusColor(st) + '"></i>' +
+        '<span>' + esc(ev.proj.name) + '</span></div>';
+    }).join("");
+    if (dayEvents.length > 2) {
+      chipsHtml += '<div class="cal-more">+' + (dayEvents.length - 2) + ' meer</div>';
+    }
+
+    cellsHtml += '<div class="cal-cell' + (!isCurrentMonth ? ' out' : '') + (isToday ? ' today' : '') + (isSelected ? ' selected' : '') + '" data-cal-date="' + cellIso + '">' +
+      '<div class="cal-day-head"><span>' + cellDate.getDate() + '</span>' + (isToday ? '<span class="cal-today-tag">Vandaag</span>' : '') + '</div>' +
+      chipsHtml +
+      '</div>';
+  }
+
+  var listToShow = planSelectedDate
+    ? (eventsByDate[planSelectedDate] || []).map(function (ev) { return { proj: ev.proj, iso: planSelectedDate, kind: ev.kind }; })
+    : monthItems;
+
+  var listHeaderTitle = planSelectedDate
+    ? ("Items op " + formatDateNl(planSelectedDate) + " (" + getWeekdayShort(planSelectedDate) + ")")
+    : ("Alle projecten in " + MAANDEN_NL[planMonth] + " " + planYear);
+
+  var listHtml = listToShow.length
+    ? '<div class="dl-list">' + listToShow.map(function (entry) {
+        var p = entry.proj;
+        var st = normalizeProjectStatus(p.status);
+        return '<div class="dl-item" data-open-proj="' + esc(p.id) + '">' +
+          '<div class="dl-main">' +
+          '<div class="dl-title">' + (p.projectNumber ? '<span class="proj-num-tag">' + esc(p.projectNumber) + '</span> ' : '') + esc(p.name) + '</div>' +
+          '<div class="dl-meta">' +
+          (p.startDate ? ('Start: ' + formatDateNl(p.startDate) + ' · ') : '') +
+          (p.endDate ? ('Deadline: ' + formatDateNl(p.endDate) + ' (wk ' + getIsoWeek(p.endDate) + ')') : '') +
+          (p.contact ? (' · Contact: ' + esc(p.contact)) : '') +
+          '</div>' +
+          '</div>' +
+          '<div class="dl-right">' +
+          (p.priority === "Hoog" ? '<span class="prio-pill hoog">Hoog</span>' : '') +
+          '<span class="proj-status-pill"><i class="dot" style="background:' + projectStatusColor(st) + '"></i>' + esc(projectStatusLabel(st)) + '</span>' +
+          '</div>' +
+          '</div>';
+      }).join("") + '</div>'
+    : '<div style="font-size:14px;color:var(--muted);padding:6px 2px;">Geen projecten ingepland voor deze selectie.</div>';
+
+  return '<div class="p-filter-strip">' +
+    '<div class="p-filter-group">' +
+    '<button type="button" class="btn" id="cal-prev-month">←</button>' +
+    '<select id="cal-month-sel" class="p-sel">' + MAANDEN_NL.map(function (m, idx) {
+      return '<option value="' + idx + '"' + (idx === planMonth ? ' selected' : '') + '>' + m + '</option>';
+    }).join("") + '</select>' +
+    '<select id="cal-year-sel" class="p-sel">' + years.map(function (y) {
+      return '<option value="' + y + '"' + (y === planYear ? ' selected' : '') + '>' + y + '</option>';
+    }).join("") + '</select>' +
+    '<button type="button" class="btn" id="cal-next-month">→</button>' +
+    '<button type="button" class="btn" id="cal-today-btn">Vandaag</button>' +
+    '</div>' +
+    '<div style="display:flex;gap:14px;font-size:13.5px;font-weight:700;color:var(--muted);">' +
+    '<span>Items deze maand: <strong style="color:#111;">' + monthItems.length + '</strong></span>' +
+    '<span>· Openstaand: <strong style="color:#111;">' + monthOpenCount + '</strong></span>' +
+    '</div>' +
+    '</div>' +
+
+    '<div class="panel-card" style="margin-bottom:20px;">' +
+    '<div class="panel-title"><span>Maandoverzicht · ' + MAANDEN_NL[planMonth] + ' ' + planYear + '</span><span style="font-size:12.5px;color:var(--muted);font-family:var(--sans);">Klik op een dag om details te zien</span></div>' +
+    '<div class="cal-grid-wrap"><div class="cal-grid">' +
+    ["Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"].map(function (d) {
+      return '<div class="cal-dow">' + d + '</div>';
+    }).join("") +
+    cellsHtml +
+    '</div></div>' +
+    '</div>' +
+
+    '<div class="panel-card">' +
+    '<div class="panel-title">' +
+    '<span>' + esc(listHeaderTitle) + '</span>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+    (planSelectedDate ? '<button type="button" class="btn-dark" data-create-on-date="' + planSelectedDate + '">+ Project op ' + formatDateNl(planSelectedDate) + '</button>' : '') +
+    (planSelectedDate ? '<button type="button" class="btn" id="cal-clear-day">Hele maand tonen</button>' : '') +
+    '</div>' +
+    '</div>' +
+    listHtml +
+    '</div>';
+}
+
+function renderPlanningAgenda() {
+  var allProjects = getActiveProjects();
+  var itemsWithDate = [];
+  var itemsWithoutDate = [];
+
+  allProjects.forEach(function (p) {
+    var st = normalizeProjectStatus(p.status);
+    if (agendaOnlyOpen && st === "done") return;
+    if (agendaStatusFilter !== "all" && st !== agendaStatusFilter) return;
+
+    var primaryIso = getProjectPrimaryDate(p);
+    if (!primaryIso) {
+      itemsWithoutDate.push(p);
+      return;
+    }
+    if (agendaFrom && primaryIso < agendaFrom) return;
+    if (agendaTo && primaryIso > agendaTo) return;
+    itemsWithDate.push({ proj: p, iso: primaryIso });
+  });
+
+  itemsWithDate.sort(function (a, b) {
+    return a.iso.localeCompare(b.iso);
+  });
+
+  var rowsHtml = itemsWithDate.length
+    ? '<div class="dl-list">' + itemsWithDate.map(function (entry) {
+        var p = entry.proj;
+        var st = normalizeProjectStatus(p.status);
+        var diff = diffDaysFromToday(entry.iso);
+        var isOverdue = st !== "done" && diff !== null && diff < 0;
+        var isSoon = st !== "done" && diff !== null && diff >= 0 && diff <= 7;
+        var diffLabel = diff === 0
+          ? "Vandaag"
+          : (diff < 0
+            ? (Math.abs(diff) + "d te laat")
+            : ("Over " + diff + "d"));
+
+        return '<div class="dl-item' + (isOverdue ? ' overdue' : (isSoon ? ' soon' : '')) + '" data-open-proj="' + esc(p.id) + '">' +
+          '<div class="dl-main">' +
+          '<div class="dl-title">' +
+          '<span class="proj-num-tag">' + formatDateNl(entry.iso) + ' · ' + getWeekdayShort(entry.iso) + ' · wk ' + getIsoWeek(entry.iso) + '</span> ' +
+          (p.projectNumber ? '<span class="proj-num-tag">' + esc(p.projectNumber) + '</span> ' : '') +
+          esc(p.name) +
+          '</div>' +
+          '<div class="dl-meta">' +
+          (p.startDate && p.endDate && p.startDate !== p.endDate ? ('Periode: ' + formatDateNl(p.startDate) + ' t/m ' + formatDateNl(p.endDate) + ' · ') : '') +
+          (p.contact ? ('Contact: ' + esc(p.contact)) : 'Geen contactpersoon') +
+          (p.note ? (' · Notitie: ' + esc(p.note.slice(0, 90)) + (p.note.length > 90 ? '…' : '')) : '') +
+          '</div>' +
+          '</div>' +
+          '<div class="dl-right">' +
+          (st !== "done" ? '<span class="days-pill' + (isOverdue ? ' overdue' : (isSoon ? ' soon' : '')) + '">' + esc(diffLabel) + '</span>' : '') +
+          '<span class="prio-pill' + (p.priority === "Hoog" ? ' hoog' : '') + '">' + esc(p.priority || "Normaal") + '</span>' +
+          '<span class="proj-status-pill"><i class="dot" style="background:' + projectStatusColor(st) + '"></i>' + esc(projectStatusLabel(st)) + '</span>' +
+          '</div>' +
+          '</div>';
+      }).join("") + '</div>'
+    : '<div style="font-size:14px;color:var(--muted);padding:8px 2px;">Geen afspraken of deadlines gevonden binnen dit filter.</div>';
+
+  var noDateHtml = itemsWithoutDate.length
+    ? '<div class="panel-card" style="margin-top:20px;">' +
+      '<div class="panel-title"><span>Projecten zonder eind-/startdatum</span><span class="badge">' + itemsWithoutDate.length + '</span></div>' +
+      '<div class="dl-list">' + itemsWithoutDate.map(function (p) {
+        var st = normalizeProjectStatus(p.status);
+        return '<div class="dl-item" data-open-proj="' + esc(p.id) + '">' +
+          '<div class="dl-main"><div class="dl-title">' + (p.projectNumber ? '<span class="proj-num-tag">' + esc(p.projectNumber) + '</span> ' : '') + esc(p.name) + '</div>' +
+          '<div class="dl-meta">Klik om een begin- of einddatum in te vullen</div></div>' +
+          '<div class="dl-right"><span class="proj-status-pill"><i class="dot" style="background:' + projectStatusColor(st) + '"></i>' + esc(projectStatusLabel(st)) + '</span></div>' +
+          '</div>';
+      }).join("") + '</div></div>'
+    : '';
+
+  return '<div class="p-filter-strip">' +
+    '<div class="p-filter-group">' +
+    '<label style="font-size:12.5px;font-weight:700;">Van: <input type="date" id="agenda-from" class="p-sel" value="' + esc(agendaFrom) + '"></label>' +
+    '<label style="font-size:12.5px;font-weight:700;">Tot en met: <input type="date" id="agenda-to" class="p-sel" value="' + esc(agendaTo) + '"></label>' +
+    '<select id="agenda-status-sel" class="p-sel">' +
+    '<option value="all"' + (agendaStatusFilter === "all" ? ' selected' : '') + '>Alle statussen</option>' +
+    PROJECT_STATUSES.map(function (s) {
+      return '<option value="' + s.key + '"' + (agendaStatusFilter === s.key ? ' selected' : '') + '>' + esc(s.label) + '</option>';
+    }).join("") +
+    '</select>' +
+    '<label style="display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;cursor:pointer;">' +
+    '<input type="checkbox" id="agenda-only-open"' + (agendaOnlyOpen ? ' checked' : '') + '> Alleen openstaand</label>' +
+    '</div>' +
+    '<div class="p-filter-group">' +
+    '<button type="button" class="btn" id="agenda-preset-month">Deze maand</button>' +
+    '<button type="button" class="btn" id="agenda-preset-year">Dit jaar</button>' +
+    '<button type="button" class="btn" id="agenda-preset-clear">Wis filters</button>' +
+    '</div>' +
+    '</div>' +
+
+    '<div class="panel-card">' +
+    '<div class="panel-title"><span>Agenda · Chronologisch overzicht</span><span class="badge">' + itemsWithDate.length + '</span></div>' +
+    rowsHtml +
+    '</div>' +
+    noDateHtml;
+}
+
+function dashPlanning() {
+  return dashHeaderBar() +
+    '<div class="bar" style="margin-bottom:16px;">' +
+    '<div class="tabs">' +
+    '<button type="button" class="btn' + (planTab === "maand" ? " on" : "") + '" data-plantab="maand">Maandoverzicht</button>' +
+    '<button type="button" class="btn' + (planTab === "agenda" ? " on" : "") + '" data-plantab="agenda">Agenda</button>' +
+    '</div>' +
+    '</div>' +
+    (planTab === "maand" ? renderPlanningMaand() : renderPlanningAgenda());
+}
+
+function dash() {
+  if (dashSubView === "projecten") {
+    return dashProjecten();
+  }
+  if (dashSubView === "planning") {
+    return dashPlanning();
+  }
+  return dashHandboek();
 }
 
 function chk() {
@@ -2789,36 +4091,70 @@ function projecten() {
 
   if (!selected) {
     var q = projSearch.trim().toLowerCase();
-    var filtered = q ? activeList.filter(function (item) {
-      return String(item.name || "").toLowerCase().indexOf(q) !== -1;
-    }) : activeList;
+    var filtered = activeList.filter(function (item) {
+      var st = normalizeProjectStatus(item.status);
+      if (projStatusFilter !== "all" && st !== projStatusFilter) {
+        return false;
+      }
+      if (!q) return true;
+      var inName = String(item.name || "").toLowerCase().indexOf(q) !== -1;
+      var inNum = String(item.projectNumber || "").toLowerCase().indexOf(q) !== -1;
+      var inContact = String(item.contact || "").toLowerCase().indexOf(q) !== -1;
+      return inName || inNum || inContact;
+    });
+
+    var statusFilterTabs = '<div class="tabs" style="margin-bottom:4px;">' +
+      '<button type="button" class="btn' + (projStatusFilter === "all" ? " on" : "") + '" data-pstat-filter="all">Alles (' + activeList.length + ')</button>' +
+      PROJECT_STATUSES.map(function (s) {
+        var count = activeList.filter(function (p) { return normalizeProjectStatus(p.status) === s.key; }).length;
+        return '<button type="button" class="btn' + (projStatusFilter === s.key ? " on" : "") + '" data-pstat-filter="' + s.key + '">' + esc(s.label) + ' (' + count + ')</button>';
+      }).join("") +
+      '</div>';
 
     var listRowsHtml = filtered.length
       ? filtered.map(function (item) {
-          var st = item.status || "todo";
+          var st = normalizeProjectStatus(item.status);
+          var docCount = Array.isArray(item.documents) ? item.documents.length : 0;
+          var dateParts = [];
+          if (item.startDate) dateParts.push("Start: " + formatDateNl(item.startDate));
+          if (item.endDate) dateParts.push("Deadline: " + formatDateNl(item.endDate));
+          var subMeta = [];
+          if (item.contact) subMeta.push("Contact: " + item.contact);
+          if (dateParts.length) subMeta.push(dateParts.join(" → "));
+          if (docCount > 0) subMeta.push(docCount + (docCount === 1 ? " offerte/factuur" : " offertes/facturen"));
+          if (!subMeta.length) {
+            subMeta.push("Aangemaakt op " + fmtTime(item.createdAt) + " door " + (item.createdBy || "Onbekend"));
+          }
+
           return '<button type="button" class="proj-row-btn" data-proj="' + esc(item.id) + '">' +
             '<div class="proj-row-main">' +
-            '<div class="proj-row-title">' + esc(item.name) + '</div>' +
-            '<div class="proj-row-meta">Aangemaakt op ' + esc(fmtTime(item.createdAt)) + ' door ' + esc(item.createdBy || "Onbekend") +
-            (item.updatedAt && item.updatedAt !== item.createdAt ? (' · Laatst gewijzigd op ' + esc(fmtTime(item.updatedAt))) : '') +
+            '<div class="proj-row-title">' +
+            (item.projectNumber ? '<span class="proj-num-tag">' + esc(item.projectNumber) + '</span>' : '') +
+            '<span>' + esc(item.name) + '</span>' +
             '</div>' +
+            '<div class="proj-row-meta">' + esc(subMeta.join(" · ")) + '</div>' +
             '</div>' +
             '<div class="proj-row-right">' +
-            '<span class="proj-status-pill"><i class="dot" style="background:' + statusColor(st) + '"></i>' + esc(statusLabel(st)) + '</span>' +
+            (item.priority === "Hoog" ? '<span class="prio-pill hoog">Hoog</span>' : '') +
+            '<span class="proj-status-pill"><i class="dot" style="background:' + projectStatusColor(st) + '"></i>' + esc(projectStatusLabel(st)) + '</span>' +
             '<span style="font-size:13px;font-weight:700;color:var(--muted);">Openen →</span>' +
             '</div></button>';
         }).join("")
-      : '<div class="proj-pdf-stage"><div class="proj-doc-meta">' + (q ? 'Geen projecten gevonden.' : 'Nog geen projecten aangemaakt.') + '</div></div>';
+      : '<div class="proj-pdf-stage"><div class="proj-doc-meta">' + (q || projStatusFilter !== "all" ? 'Geen projecten gevonden binnen dit filter.' : 'Nog geen projecten aangemaakt.') + '</div></div>';
 
     return '<div class="main"><div class="proj-shell">' +
       '<div class="proj-top-bar"><h2 class="h2" style="margin:0;">4. Projecten</h2>' +
-      (activeList.length > 0 ? '<input type="search" class="proj-create-inp" id="project-search" value="' + esc(projSearch) + '" placeholder="Zoek project…">' : '') +
+      (activeList.length > 0 ? '<input type="search" class="proj-create-inp" id="project-search" value="' + esc(projSearch) + '" placeholder="Zoek op naam, projectnr. of contact…">' : '') +
       '</div>' +
       '<div class="proj-create-panel">' +
-      '<input type="text" class="proj-create-inp" id="new-project-name" value="' + esc(projNameDraft) + '" placeholder="Nieuwe projectnaam…">' +
+      '<input type="text" class="proj-create-inp" id="new-project-num" value="' + esc(projNumDraft) + '" placeholder="Projectnr. (optioneel)" style="max-width:170px;">' +
+      '<input type="text" class="proj-create-inp grow" id="new-project-name" value="' + esc(projNameDraft) + '" placeholder="Nieuwe projectnaam…">' +
+      '<input type="date" class="proj-create-inp" id="new-project-start" value="' + esc(projStartDraft) + '" title="Startdatum">' +
+      '<input type="date" class="proj-create-inp" id="new-project-end" value="' + esc(projEndDraft) + '" title="Einddatum / deadline">' +
       '<button type="button" class="btn-dark" id="create-project-btn">+ Project aanmaken</button>' +
-      (projErr ? '<span style="color:#b00020;font-size:13px;font-weight:700;">' + esc(projErr) + '</span>' : '') +
+      (projErr ? '<span style="color:#b00020;font-size:13px;font-weight:700;width:100%;">' + esc(projErr) + '</span>' : '') +
       '</div>' +
+      statusFilterTabs +
       '<div class="proj-list-vertical">' + listRowsHtml + '</div>' +
       '</div></div>';
   }
@@ -2826,11 +4162,49 @@ function projecten() {
   var draft = getProjectDraft(selected);
   var docDownloadName = buildProjectPdfFilename(draft.name || selected.name);
   var activePdfUrl = pdfBlobUrls[selected.id] || TEMPLATE_DOC_PATH;
-  var borderCol = draft.status === "done" ? "var(--done)" : (draft.status === "busy" ? "var(--busy)" : "#111");
+  var borderCol = projectStatusColor(draft.status);
   var isDelArmed = projDelArmedId === selected.id;
   var savedBadge = (projSaveMsg.id === selected.id && projSaveMsg.text)
     ? '<span class="proj-save-ok">' + esc(projSaveMsg.text) + '</span>'
     : '';
+
+  /* Live controles zoals in Excel kolom Controle */
+  var warnings = [];
+  var cleanDraftNum = String(draft.projectNumber || "").trim();
+  if (cleanDraftNum) {
+    var dup = activeList.some(function (other) {
+      return other.id !== selected.id && String(other.projectNumber || "").trim().toLowerCase() === cleanDraftNum.toLowerCase();
+    });
+    if (dup) {
+      warnings.push("Let op: projectnummer '" + cleanDraftNum + "' komt al voor bij een ander project.");
+    }
+  }
+  if (draft.startDate && draft.endDate && draft.endDate < draft.startDate) {
+    warnings.push("Let op: de einddatum (" + formatDateNl(draft.endDate) + ") ligt vóór de startdatum (" + formatDateNl(draft.startDate) + ").");
+  }
+
+  /* Offertes & facturen lijst */
+  var docs = Array.isArray(draft.documents) ? draft.documents : [];
+  var docsListHtml = docs.length
+    ? '<div class="doc-list">' + docs.map(function (doc) {
+        var isFactuur = doc.type === "Factuur";
+        var amtLabel = doc.amount ? formatCurrencyNl(doc.amount) : "";
+        var openHref = doc.fileData ? doc.fileData : (doc.link ? safeUrl(doc.link) : "");
+        return '<div class="doc-row">' +
+          '<div class="doc-row-left">' +
+          '<span class="doc-type-badge' + (isFactuur ? ' factuur' : '') + '">' + esc(doc.type || "Offerte") + '</span>' +
+          '<strong>' + esc(doc.title) + '</strong>' +
+          '<span class="tag" style="margin:0;">' + esc(doc.status || "Verstuurd") + '</span>' +
+          (amtLabel ? '<span style="font-size:13.5px;font-weight:700;">' + esc(amtLabel) + '</span>' : '') +
+          (doc.fileName ? '<span style="font-size:12.5px;color:var(--muted);">(' + esc(doc.fileName) + ')</span>' : '') +
+          '</div>' +
+          '<div class="doc-row-right">' +
+          (openHref ? '<a class="btn" style="text-decoration:none;" href="' + esc(openHref) + '"' + (doc.fileData ? (' download="' + esc(doc.fileName || (doc.title + ".pdf")) + '"') : ' target="_blank" rel="noopener"') + '>' + (doc.fileData ? 'Download bestand' : 'Open link →') + '</a>' : '') +
+          '<button type="button" class="btn-danger" data-del-doc="' + esc(doc.id) + '" title="Verwijder regel">Verwijder</button>' +
+          '</div>' +
+          '</div>';
+      }).join("") + '</div>'
+    : '<div style="font-size:13.5px;color:var(--muted);">Nog geen offertes of facturen gekoppeld aan dit project.</div>';
 
   var pdfFieldsHtml = "";
   if (pdfFieldDefs.length > 0) {
@@ -2860,7 +4234,10 @@ function projecten() {
 
   return '<div class="main"><div class="proj-shell">' +
     '<div class="proj-top-bar">' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
     '<button type="button" class="btn" id="proj-back-list">← Projectenoverzicht</button>' +
+    '<button type="button" class="btn" id="proj-jump-planning">Bekijk in planning →</button>' +
+    '</div>' +
     '<div class="proj-doc-meta">Aangemaakt op ' + esc(fmtTime(selected.createdAt)) + ' door ' + esc(selected.createdBy || "Onbekend") +
     (selected.updatedBy && selected.updatedAt && selected.updatedAt !== selected.createdAt
       ? (' · Laatst opgeslagen door ' + esc(selected.updatedBy) + ' op ' + esc(fmtTime(selected.updatedAt)))
@@ -2872,9 +4249,9 @@ function projecten() {
     '<div class="proj-edit-head-left">' +
     '<input type="text" class="proj-name-edit" id="proj-edit-name" value="' + esc(draft.name) + '" placeholder="Projectnaam">' +
     '<select class="proj-status-sel" id="proj-edit-status" style="border-color:' + borderCol + '">' +
-    '<option value="todo"' + (draft.status === "todo" ? " selected" : "") + '>Te doen</option>' +
-    '<option value="busy"' + (draft.status === "busy" ? " selected" : "") + '>Bezig</option>' +
-    '<option value="done"' + (draft.status === "done" ? " selected" : "") + '>Afgerond</option>' +
+    PROJECT_STATUSES.map(function (s) {
+      return '<option value="' + s.key + '"' + (normalizeProjectStatus(draft.status) === s.key ? ' selected' : '') + '>' + esc(s.label) + '</option>';
+    }).join("") +
     '</select>' +
     '</div>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
@@ -2883,6 +4260,47 @@ function projecten() {
     '</div></div>' +
 
     (projErr ? '<div style="color:#b00020;font-size:13px;font-weight:700;">' + esc(projErr) + '</div>' : '') +
+    (warnings.length ? '<div class="proj-warn-banner">' + warnings.map(esc).join("<br>") + '</div>' : '') +
+
+    '<div class="proj-meta-grid">' +
+    '<div class="proj-field"><label for="proj-edit-number">Projectnummer</label><input type="text" id="proj-edit-number" value="' + esc(draft.projectNumber) + '" placeholder="Bijv. 2027-014"></div>' +
+    '<div class="proj-field"><label for="proj-edit-contact">Contactpersoon / klant</label><input type="text" id="proj-edit-contact" value="' + esc(draft.contact) + '" placeholder="Naam contactpersoon"></div>' +
+    '<div class="proj-field"><label for="proj-edit-start">Startdatum</label><input type="date" id="proj-edit-start" value="' + esc(draft.startDate) + '"></div>' +
+    '<div class="proj-field"><label for="proj-edit-end">Einddatum / deadline</label><input type="date" id="proj-edit-end" value="' + esc(draft.endDate) + '"></div>' +
+    '<div class="proj-field"><label for="proj-edit-priority">Prioriteit</label>' +
+    '<select id="proj-edit-priority">' +
+    ["Hoog", "Normaal", "Laag"].map(function (pr) {
+      return '<option value="' + pr + '"' + ((draft.priority || "Normaal") === pr ? ' selected' : '') + '>' + pr + '</option>';
+    }).join("") +
+    '</select></div>' +
+    '</div>' +
+
+    '<div class="proj-field">' +
+    '<label for="proj-edit-note">Notities</label>' +
+    '<textarea id="proj-edit-note" rows="3" placeholder="Afspraken, aandachtspunten of bijzonderheden voor dit project…">' + esc(draft.note) + '</textarea>' +
+    '</div>' +
+
+    '<div class="proj-section">' +
+    '<div class="proj-section-head"><span class="proj-section-title">Offertes &amp; facturen (' + docs.length + ')</span></div>' +
+    '<div class="doc-add-grid">' +
+    '<select id="doc-new-type" class="proj-create-inp">' +
+    '<option value="Offerte"' + (docFormDraft.type === "Offerte" ? ' selected' : '') + '>Offerte</option>' +
+    '<option value="Factuur"' + (docFormDraft.type === "Factuur" ? ' selected' : '') + '>Factuur</option>' +
+    '</select>' +
+    '<input type="text" id="doc-new-title" class="proj-create-inp" value="' + esc(docFormDraft.title) + '" placeholder="Omschrijving of nummer…">' +
+    '<select id="doc-new-status" class="proj-create-inp">' +
+    ["Nog opstellen", "Verstuurd", "Akkoord", "Betaald", "Afgewezen"].map(function (st) {
+      return '<option value="' + st + '"' + (docFormDraft.status === st ? ' selected' : '') + '>' + st + '</option>';
+    }).join("") +
+    '</select>' +
+    '<input type="text" id="doc-new-amount" class="proj-create-inp" value="' + esc(docFormDraft.amount) + '" placeholder="Bedrag (€)">' +
+    '<input type="file" id="doc-new-file" class="proj-create-inp" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" title="Kies optioneel bestand (max. 1,5 MB)">' +
+    '<button type="button" class="btn-dark" id="doc-add-btn">+ Toevoegen</button>' +
+    '</div>' +
+    (docFormDraft.fileName ? '<div style="font-size:12.5px;font-weight:700;color:#111;">Gekozen bestand: ' + esc(docFormDraft.fileName) + '</div>' : '') +
+    (docFormErr ? '<div style="color:#b00020;font-size:13px;font-weight:700;">' + esc(docFormErr) + '</div>' : '') +
+    docsListHtml +
+    '</div>' +
 
     '<div class="proj-section">' +
     '<div class="proj-section-head">' +
@@ -3092,6 +4510,22 @@ function go(v) {
   window.scrollTo(0, 0);
 }
 
+function openProjectById(projId) {
+  var sel = getActiveProjects().find(function (x) { return x.id === projId; });
+  if (!sel) return;
+  view = "p";
+  activeProjId = sel.id;
+  projErr = "";
+  projDelArmedId = "";
+  clearTimeout(projDelTimer);
+  resetDocFormDraft();
+  render();
+  loadPdfTemplateFields().then(function () {
+    rebuildProjectPdfBlob(sel);
+  });
+  window.scrollTo(0, 0);
+}
+
 document.getElementById("mode-login").addEventListener("click", function () {
   setAuthMode("login");
 });
@@ -3234,6 +4668,18 @@ document.addEventListener("input", function (e) {
     projNameDraft = e.target.value || "";
     return;
   }
+  if (e.target.id === "new-project-num") {
+    projNumDraft = e.target.value || "";
+    return;
+  }
+  if (e.target.id === "new-project-start") {
+    projStartDraft = e.target.value || "";
+    return;
+  }
+  if (e.target.id === "new-project-end") {
+    projEndDraft = e.target.value || "";
+    return;
+  }
   if (e.target.id === "project-search") {
     projSearch = e.target.value || "";
     var pPos = e.target.selectionStart || projSearch.length;
@@ -3245,12 +4691,45 @@ document.addEventListener("input", function (e) {
     }
     return;
   }
+  if (e.target.id === "doc-new-title") {
+    docFormDraft.title = e.target.value || "";
+    return;
+  }
+  if (e.target.id === "doc-new-amount") {
+    docFormDraft.amount = e.target.value || "";
+    return;
+  }
 
   var selProj = activeProjId ? P.find(function (x) { return x.id === activeProjId && !x.deleted; }) : null;
   if (selProj) {
     var draft = getProjectDraft(selProj);
     if (e.target.id === "proj-edit-name") {
       draft.name = e.target.value;
+      draft.dirty = true;
+      return;
+    }
+    if (e.target.id === "proj-edit-number") {
+      draft.projectNumber = e.target.value;
+      draft.dirty = true;
+      return;
+    }
+    if (e.target.id === "proj-edit-contact") {
+      draft.contact = e.target.value;
+      draft.dirty = true;
+      return;
+    }
+    if (e.target.id === "proj-edit-start") {
+      draft.startDate = e.target.value;
+      draft.dirty = true;
+      return;
+    }
+    if (e.target.id === "proj-edit-end") {
+      draft.endDate = e.target.value;
+      draft.dirty = true;
+      return;
+    }
+    if (e.target.id === "proj-edit-note") {
+      draft.note = e.target.value;
       draft.dirty = true;
       return;
     }
@@ -3279,11 +4758,110 @@ document.addEventListener("keydown", function (e) {
 });
 
 document.addEventListener("click", function (e) {
+  /* Klik op agenda-/deadline-kaart of kalenderdag buiten een button */
+  var openProjEl = e.target.closest("[data-open-proj]");
+  if (openProjEl) {
+    return openProjectById(openProjEl.dataset.openProj);
+  }
+
+  var jumpStatusEl = e.target.closest("[data-jump-proj-status]");
+  if (jumpStatusEl) {
+    projStatusFilter = jumpStatusEl.dataset.jumpProjStatus;
+    return go("p");
+  }
+
+  var calDateEl = e.target.closest("[data-cal-date]");
+  if (calDateEl) {
+    var clickedIso = calDateEl.dataset.calDate;
+    planSelectedDate = (planSelectedDate === clickedIso) ? "" : clickedIso;
+    return render();
+  }
+
   var t = e.target.closest("button");
   if (t) {
     var d = t.dataset;
     if (t.id == "dash-refresh") {
       return refreshDashboardInPlace();
+    }
+    if (t.id == "dash-new-project") {
+      projStatusFilter = "all";
+      return go("p");
+    }
+    if (d.dsub) {
+      dashSubView = d.dsub;
+      return render();
+    }
+    if (d.plantab) {
+      planTab = d.plantab;
+      return render();
+    }
+    if (t.id === "cal-prev-month") {
+      planSelectedDate = "";
+      if (planMonth === 0) {
+        planMonth = 11;
+        planYear--;
+      } else {
+        planMonth--;
+      }
+      return render();
+    }
+    if (t.id === "cal-next-month") {
+      planSelectedDate = "";
+      if (planMonth === 11) {
+        planMonth = 0;
+        planYear++;
+      } else {
+        planMonth++;
+      }
+      return render();
+    }
+    if (t.id === "cal-today-btn") {
+      var n = new Date();
+      planMonth = n.getMonth();
+      planYear = n.getFullYear();
+      planSelectedDate = todayIso();
+      return render();
+    }
+    if (t.id === "cal-clear-day") {
+      planSelectedDate = "";
+      return render();
+    }
+    if (d.createOnDate) {
+      projStartDraft = d.createOnDate;
+      projEndDraft = d.createOnDate;
+      projStatusFilter = "all";
+      go("p");
+      setTimeout(function () {
+        var inp = document.getElementById("new-project-name");
+        if (inp) inp.focus();
+      }, 20);
+      return;
+    }
+    if (t.id === "agenda-preset-month") {
+      var now = new Date();
+      var y = now.getFullYear();
+      var m = now.getMonth();
+      var lastDay = new Date(y, m + 1, 0).getDate();
+      agendaFrom = y + "-" + String(m + 1).padStart(2, "0") + "-01";
+      agendaTo = y + "-" + String(m + 1).padStart(2, "0") + "-" + String(lastDay).padStart(2, "0");
+      return render();
+    }
+    if (t.id === "agenda-preset-year") {
+      var yr = new Date().getFullYear();
+      agendaFrom = yr + "-01-01";
+      agendaTo = yr + "-12-31";
+      return render();
+    }
+    if (t.id === "agenda-preset-clear") {
+      agendaFrom = "";
+      agendaTo = "";
+      agendaOnlyOpen = false;
+      agendaStatusFilter = "all";
+      return render();
+    }
+    if (d.pstatFilter) {
+      projStatusFilter = d.pstatFilter;
+      return render();
     }
     if (t.id == "proj-back-list") {
       activeProjId = "";
@@ -3293,6 +4871,10 @@ document.addEventListener("click", function (e) {
       loadAccountData(false);
       return render();
     }
+    if (t.id == "proj-jump-planning") {
+      dashSubView = "planning";
+      return go("d");
+    }
     if (t.id == "toggle-proj-pdf") {
       projShowPdf = !projShowPdf;
       return render();
@@ -3301,19 +4883,14 @@ document.addEventListener("click", function (e) {
       var inp = document.getElementById("new-project-name");
       return createProjectFolder(inp ? inp.value : projNameDraft);
     }
+    if (t.id === "doc-add-btn" && activeProjId) {
+      return addDocumentToProject(activeProjId);
+    }
+    if (d.delDoc && activeProjId) {
+      return removeDocumentFromProject(activeProjId, d.delDoc);
+    }
     if (d.proj) {
-      activeProjId = d.proj;
-      projErr = "";
-      projDelArmedId = "";
-      clearTimeout(projDelTimer);
-      var sel = getActiveProjects().find(function (x) { return x.id === d.proj; });
-      render();
-      if (sel) {
-        loadPdfTemplateFields().then(function () {
-          rebuildProjectPdfBlob(sel);
-        });
-      }
-      return;
+      return openProjectById(d.proj);
     }
     if (d.saveProj) {
       return saveProjectChanges(d.saveProj);
@@ -3415,15 +4992,90 @@ document.getElementById("home").addEventListener("click", function () {
 });
 
 document.addEventListener("change", function (e) {
+  if (e.target.id === "proj-dash-year") {
+    projDashYear = e.target.value;
+    return render();
+  }
+  if (e.target.id === "cal-month-sel") {
+    planMonth = +e.target.value;
+    planSelectedDate = "";
+    return render();
+  }
+  if (e.target.id === "cal-year-sel") {
+    planYear = +e.target.value;
+    planSelectedDate = "";
+    return render();
+  }
+  if (e.target.id === "agenda-from") {
+    agendaFrom = e.target.value || "";
+    return render();
+  }
+  if (e.target.id === "agenda-to") {
+    agendaTo = e.target.value || "";
+    return render();
+  }
+  if (e.target.id === "agenda-only-open") {
+    agendaOnlyOpen = !!e.target.checked;
+    return render();
+  }
+  if (e.target.id === "agenda-status-sel") {
+    agendaStatusFilter = e.target.value;
+    return render();
+  }
+  if (e.target.id === "doc-new-type") {
+    docFormDraft.type = e.target.value;
+    return;
+  }
+  if (e.target.id === "doc-new-status") {
+    docFormDraft.status = e.target.value;
+    return;
+  }
+  if (e.target.id === "doc-new-file") {
+    var file = e.target.files && e.target.files[0];
+    if (!file) {
+      docFormDraft.fileName = "";
+      docFormDraft.fileData = "";
+      return;
+    }
+    if (file.size > 1572864) {
+      docFormErr = "Bestand is groter dan 1,5 MB. Kies een kleiner bestand zodat de synchronisatie snel blijft.";
+      e.target.value = "";
+      return render();
+    }
+    docFormErr = "";
+    var reader = new FileReader();
+    reader.onload = function () {
+      docFormDraft.fileName = file.name;
+      docFormDraft.fileData = String(reader.result || "");
+      render();
+    };
+    reader.readAsDataURL(file);
+    return;
+  }
+
   var selProj = activeProjId ? P.find(function (x) { return x.id === activeProjId && !x.deleted; }) : null;
   if (selProj) {
     var draft = getProjectDraft(selProj);
     if (e.target.id === "proj-edit-status") {
       draft.status = e.target.value;
       draft.dirty = true;
-      var borderCol = draft.status === "done" ? "var(--done)" : (draft.status === "busy" ? "var(--busy)" : "#111");
-      e.target.style.borderColor = borderCol;
+      e.target.style.borderColor = projectStatusColor(draft.status);
       return;
+    }
+    if (e.target.id === "proj-edit-priority") {
+      draft.priority = e.target.value;
+      draft.dirty = true;
+      return;
+    }
+    if (e.target.id === "proj-edit-start") {
+      draft.startDate = e.target.value;
+      draft.dirty = true;
+      return render();
+    }
+    if (e.target.id === "proj-edit-end") {
+      draft.endDate = e.target.value;
+      draft.dirty = true;
+      return render();
     }
     if (e.target.dataset.pdfField !== undefined) {
       draft.pdfFields[e.target.dataset.pdfField] = e.target.type === "checkbox" ? !!e.target.checked : e.target.value;
