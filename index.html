@@ -1209,6 +1209,45 @@ input,select,textarea,button{color:inherit;}
   .toast-stack{bottom:calc(84px + env(safe-area-inset-bottom,0px));right:12px;left:12px;max-width:none;}
   .theme-tiles{grid-template-columns:repeat(2,1fr);}
 }
+
+/* Planning: filters, compacte balken, '+N meer', tijdlijn */
+.plan-filter-2{margin-top:-10px;}
+.status-chips{display:flex;gap:6px;flex-wrap:wrap;}
+.status-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface-elev);font-size:12.5px;font-weight:700;cursor:pointer;color:var(--ink);transition:opacity .15s;}
+.status-chip.off{opacity:.42;text-decoration:line-through;}
+.plan-hint{font-size:12.5px;color:var(--muted);margin:-6px 0 12px;}
+.outlook-week{min-height:96px;}
+.outlook-bar{height:22px;line-height:22px;font-size:11.5px;}
+.bar-prio{background:rgba(255,255,255,.3);border-radius:4px;padding:0 5px;font-size:11px;flex:none;}
+.outlook-more-row{pointer-events:none;}
+.cal-more{pointer-events:auto;margin:0 4px;justify-self:start;background:var(--surface);border:1px solid var(--line);border-radius:6px;font-size:11.5px;font-weight:700;padding:1px 8px;cursor:pointer;color:var(--ink);}
+.cal-more:hover{border-color:var(--ink);}
+.tl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface-elev);}
+.tl{min-width:860px;}
+.tl-row{display:grid;align-items:stretch;border-bottom:1px solid var(--faint);min-height:34px;}
+.tl-row:last-child{border-bottom:0;}
+.tl-head{background:var(--head-bg);color:var(--on-head);min-height:40px;position:sticky;top:0;z-index:4;}
+.tl-name{grid-column:1;grid-row:1;position:sticky;left:0;z-index:3;background:var(--surface-elev);padding:5px 10px;display:flex;flex-direction:column;justify-content:center;cursor:pointer;border-right:1px solid var(--line);font-size:13px;font-weight:700;overflow:hidden;}
+.tl-name > span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.tl-name small{font-size:11.5px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.tl-name:hover{background:var(--hover-surface);}
+.tl-name-head{background:var(--head-bg);color:var(--on-head);cursor:default;font-size:12px;letter-spacing:.05em;text-transform:uppercase;}
+.tl-name-head:hover{background:var(--head-bg);}
+.tl-day{grid-row:1;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10.5px;line-height:1.1;cursor:pointer;border-left:1px solid rgba(var(--on-head-rgb),.12);}
+.tl-day span{opacity:.7;text-transform:uppercase;}
+.tl-day b{font-size:12.5px;}
+.tl-day.we{background:rgba(var(--on-head-rgb),.08);}
+.tl-day.today{background:var(--plan);color:#fff;}
+.tl-cell{grid-row:1;border-left:1px solid var(--faint);}
+.tl-cell.we{background:rgba(var(--ink-rgb),.045);}
+.tl-cell.today{background:rgba(43,126,193,.14);}
+.tl-bar{grid-row:1;align-self:center;height:18px;border-radius:5px;margin:0 2px;z-index:2;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.18);transition:filter .12s;}
+.tl-bar:hover{filter:brightness(1.1);}
+.tl-bar.cont-left{border-top-left-radius:0;border-bottom-left-radius:0;margin-left:0;}
+.tl-bar.cont-right{border-top-right-radius:0;border-bottom-right-radius:0;margin-right:0;}
+.status-history{font-size:12.5px;color:var(--muted);}
+.tl-prio{display:inline-block;background:var(--ink);color:var(--paper);border-radius:4px;font-size:10.5px;padding:0 5px;margin-right:6px;line-height:16px;}
+.tl-name{padding:3px 10px;}
 </style>
 </head>
 <body>
@@ -1226,7 +1265,6 @@ input,select,textarea,button{color:inherit;}
   </div>
   <div class="hd-actions" id="hd-actions" style="display:none">
     <button type="button" class="sync-pill" id="sync-pill" title="Synchronisatiestatus · klik om nu te synchroniseren"><i class="sync-dot"></i><span id="sync-text">Gesynchroniseerd</span></button>
-    <button type="button" class="icon-btn" id="open-cmdk" title="Snel zoeken (Ctrl+K)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span class="hide-sm">Zoeken</span><span class="kbd hide-sm">Ctrl K</span></button>
     <button type="button" class="icon-btn" id="open-settings" title="Instellingen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="hide-sm">Instellingen</span></button>
     <span class="avatar" id="hd-avatar" title=""></span>
   </div>
@@ -1491,7 +1529,7 @@ var APP_CONFIG = {
 };
 var PREFS_KEY = "cobalt_kwaliteit_prefs_v1";
 var SESSION_KEY = "cobalt_kwaliteit_session_v1";
-var PROJ_FIELDS = ["name", "projectNumber", "contact", "startDate", "endDate", "priority", "status", "note", "documents", "items", "pdfFields", "deleted"];
+var PROJ_FIELDS = ["name", "projectNumber", "contact", "startDate", "endDate", "priority", "status", "note", "documents", "items", "pdfFields", "statusHistory", "deleted"];
 var DEFAULT_PREFS = {
   theme: "klassiek",
   accent: "inkt",
@@ -1500,6 +1538,9 @@ var DEFAULT_PREFS = {
   avatarColor: "#2563a8",
   startView: "d",
   calIncludeDone: false,
+  planView: "maand",
+  planCompact: true,
+  planHidden: {},
   modules: { a: true, k: true, w: true, p: true }
 };
 var prefs = loadPrefs();
@@ -1514,6 +1555,7 @@ var swRegistration = null;
 var cmdk = { open: false, q: "", sel: 0, items: [] };
 var clearArmed = false;
 var pdfLoadState = "idle";
+var planSearch = "";
 
 function loadPrefs() {
   var out = JSON.parse(JSON.stringify(DEFAULT_PREFS));
@@ -1698,14 +1740,13 @@ function buildIcs(list) {
     "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:" + icsEsc(APP_CONFIG.calendarName)
   ];
   list.forEach(function (p) {
-    var span = getProjectSpan(p);
-    if (!span) return;
+    if (!parseIsoDate(p.endDate)) return;
     lines.push("BEGIN:VEVENT");
     lines.push("UID:" + p.id + "@kwaliteitshandboek");
     lines.push("DTSTAMP:" + stamp);
-    lines.push("DTSTART;VALUE=DATE:" + span.start.replace(/-/g, ""));
-    lines.push("DTEND;VALUE=DATE:" + addDaysIso(span.end, 1).replace(/-/g, ""));
-    lines.push("SUMMARY:" + icsEsc(formatProjectTitle(p)));
+    lines.push("DTSTART;VALUE=DATE:" + p.endDate.replace(/-/g, ""));
+    lines.push("DTEND;VALUE=DATE:" + addDaysIso(p.endDate, 1).replace(/-/g, ""));
+    lines.push("SUMMARY:" + icsEsc(calTitle(p)));
     lines.push("DESCRIPTION:" + icsEsc(projectCalDetails(p)));
     lines.push("TRANSP:TRANSPARENT");
     lines.push("END:VEVENT");
@@ -1725,29 +1766,31 @@ function downloadBlob(content, filename, type) {
   setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
 }
 
+function calTitle(p) {
+  return "Einddatum: " + formatProjectTitle(p);
+}
+
 function exportCalendar(list, filename) {
-  var dated = list.filter(function (p) { return !!getProjectSpan(p); });
-  if (!dated.length) { toast("Geen projecten met een begin- of einddatum om te exporteren.", { err: true }); return; }
+  var dated = list.filter(function (p) { return !!parseIsoDate(p.endDate); });
+  if (!dated.length) { toast("Geen projecten met een geschatte einddatum om te exporteren.", { err: true }); return; }
   downloadBlob(buildIcs(dated), filename || "projecten.ics", "text/calendar;charset=utf-8");
   toast(dated.length + (dated.length === 1 ? " project" : " projecten") + " geëxporteerd. Open het bestand om het aan je agenda toe te voegen.");
 }
 
 function googleCalUrl(p) {
-  var span = getProjectSpan(p);
-  if (!span) return "";
+  if (!parseIsoDate(p.endDate)) return "";
   return "https://calendar.google.com/calendar/render?action=TEMPLATE" +
-    "&text=" + encodeURIComponent(formatProjectTitle(p)) +
-    "&dates=" + span.start.replace(/-/g, "") + "/" + addDaysIso(span.end, 1).replace(/-/g, "") +
+    "&text=" + encodeURIComponent(calTitle(p)) +
+    "&dates=" + p.endDate.replace(/-/g, "") + "/" + addDaysIso(p.endDate, 1).replace(/-/g, "") +
     "&details=" + encodeURIComponent(projectCalDetails(p));
 }
 
 function outlookCalUrl(p) {
-  var span = getProjectSpan(p);
-  if (!span) return "";
+  if (!parseIsoDate(p.endDate)) return "";
   return "https://outlook.office.com/calendar/0/action/compose?allday=true" +
-    "&subject=" + encodeURIComponent(formatProjectTitle(p)) +
-    "&startdt=" + span.start +
-    "&enddt=" + addDaysIso(span.end, 1) +
+    "&subject=" + encodeURIComponent(calTitle(p)) +
+    "&startdt=" + p.endDate +
+    "&enddt=" + addDaysIso(p.endDate, 1) +
     "&body=" + encodeURIComponent(projectCalDetails(p));
 }
 
@@ -1817,9 +1860,9 @@ function settingsView() {
     '<p class="note-mini">Wachtwoord wijzigen of de authenticator opnieuw koppelen kan pas als de auth-worker daar een functie voor krijgt.</p></div>';
 
   var agenda = '<div class="set-card"><h3>Agenda koppelen</h3>' +
-    '<p class="hint">Exporteer de projectplanning naar Outlook, Google Agenda of Apple Agenda. Per project kun je ook een losse afspraak toevoegen (knoppen bij de data in het project).</p>' +
+    '<p class="hint">Zet de <strong>einddatum</strong> van elk project als hele-dag-afspraak in Outlook, Google Agenda of Apple Agenda. Per project kan dat ook los (knoppen bij de data in het project).</p>' +
     '<label class="toggle">Afgeronde projecten meenemen<input type="checkbox" data-pref-toggle="calIncludeDone"' + (prefs.calIncludeDone ? ' checked' : '') + '></label>' +
-    '<div class="btn-row"><button type="button" class="btn-dark" id="cal-export-all">Alle projecten exporteren (.ics)</button></div>' +
+    '<div class="btn-row"><button type="button" class="btn-dark" id="cal-export-all">Einddata exporteren (.ics)</button></div>' +
     '<p class="note-mini">Dit is een momentopname. Voor een agenda die vanzelf meebeweegt (abonnement) is een extra route in de Cloudflare-worker nodig.</p></div>';
 
   var app = '<div class="set-card"><h3>App</h3>' +
@@ -1858,6 +1901,8 @@ function settingsView() {
 
 function setPref(key, val) {
   if (key === "zoom") val = +val;
+  if (val === "true") val = true;
+  if (val === "false") val = false;
   prefs[key] = val;
   savePrefs();
   render();
@@ -1872,7 +1917,7 @@ function buildCmdkItems(q) {
   });
   items.push({ label: "Planning (kalender)", kind: "Ga naar", run: function () { dashSubView = "planning"; go("d"); } });
   items.push({ label: "Nieuw project aanmaken", kind: "Actie", run: function () { go("p"); setTimeout(function () { var el = document.getElementById("new-project-name"); if (el) el.focus(); }, 30); } });
-  items.push({ label: "Planning exporteren naar agenda (.ics)", kind: "Actie", run: function () { exportCalendar(calendarProjects(), "projecten.ics"); } });
+  items.push({ label: "Einddata exporteren naar agenda (.ics)", kind: "Actie", run: function () { exportCalendar(calendarProjects(), "projecten.ics"); } });
   items.push({ label: "Donker thema aan/uit", kind: "Actie", run: function () { setPref("theme", prefs.theme === "donker" ? "klassiek" : "donker"); } });
   getActiveProjects().forEach(function (p) {
     items.push({
@@ -2307,6 +2352,9 @@ function updateProjectDynamicUi(projId) {
     lastChangeEl.style.display = "block";
   }
 
+  var histEl = document.getElementById("proj-status-history");
+  if (histEl) histEl.textContent = "Statusverloop: " + statusHistoryText(item);
+
   var pdfTitleEl = document.getElementById("proj-pdf-section-title");
   var pdfDlEl = document.getElementById("proj-pdf-dl-link");
   var fname = buildProjectPdfFilename(draft.name || item.name);
@@ -2444,6 +2492,10 @@ function commitProjectAutosave(projId, opts) {
     ["documents", docsChanged], ["items", nextItemsJson !== JSON.stringify(item.items || [])]
   ].forEach(function (pair) { if (pair[1]) item.ft[pair[0]] = st; });
   item.rev = (+item.rev || 0) + 1;
+  if (prevStatus !== nextStatus) {
+    item.statusHistory = getStatusHistory(item).concat([{ status: nextStatus, date: todayIso(), at: nowIso, by: currentUser || "Onbekend" }]).slice(-200);
+    item.ft.statusHistory = st;
+  }
   item.name = cleanName;
   item.projectNumber = nextNum;
   item.contact = nextContact;
@@ -2527,12 +2579,11 @@ function commitProjectAutosave(projId, opts) {
 }
 
 function projectCalendarRow(proj) {
-  var span = getProjectSpan(proj);
-  if (!span) {
-    return '<div class="proj-doc-meta" id="proj-cal-row">Vul een begin- of einddatum in om dit project in de planning en je agenda te zetten.</div>';
+  if (!parseIsoDate(proj.endDate)) {
+    return '<div class="proj-doc-meta" id="proj-cal-row">Vul een geschatte einddatum in om die als afspraak in je agenda te zetten.</div>';
   }
   return '<div class="cal-links" id="proj-cal-row">' +
-    '<span class="proj-doc-meta" style="align-self:center;">In agenda zetten:</span>' +
+    '<span class="proj-doc-meta" style="align-self:center;">Einddatum (' + esc(formatDateNl(proj.endDate)) + ') in agenda zetten:</span>' +
     '<a class="btn" href="' + esc(outlookCalUrl(proj)) + '" target="_blank" rel="noopener">Outlook</a>' +
     '<a class="btn" href="' + esc(googleCalUrl(proj)) + '" target="_blank" rel="noopener">Google Agenda</a>' +
     '<button type="button" class="btn" data-ics-proj="' + esc(proj.id) + '">.ics (Apple/overig)</button>' +
@@ -2714,6 +2765,7 @@ function createProjectFolder(rawName) {
     pdfFields: {},
     note: "",
     deleted: false,
+    statusHistory: [{ status: "gepland", date: todayIso(), at: now, by: currentUser || "Onbekend" }],
     rev: 1,
     ft: {}
   };
@@ -3681,167 +3733,70 @@ function dashProjecten() {
     '</div>';
 }
 
-function dashPlanning() {
-  var allProjects = getActiveProjects();
-  var years = getAvailableProjectYears(allProjects);
-
-  var datedProjects = [];
-  allProjects.forEach(function (p) {
-    var span = getProjectSpan(p);
-    if (span) datedProjects.push({ proj: p, span: span });
-  });
-
-  var firstOfMonth = new Date(planYear, planMonth, 1);
-  var lastOfMonth = new Date(planYear, planMonth + 1, 0);
-  var monthStartIso = isoFromDate(firstOfMonth);
-  var monthEndIso = isoFromDate(lastOfMonth);
-
-  var startOffset = (firstOfMonth.getDay() + 6) % 7;
-  var gridStart = new Date(planYear, planMonth, 1 - startOffset);
-  var todayStr = todayIso();
-
-  var monthItems = datedProjects.filter(function (entry) {
-    return entry.span.start <= monthEndIso && entry.span.end >= monthStartIso;
-  });
-  monthItems.sort(function (a, b) { return a.span.start.localeCompare(b.span.start); });
-
-  var monthOpenCount = monthItems.filter(function (entry) {
-    return normalizeProjectStatus(entry.proj.status) !== "done";
-  }).length;
-
-  var weeksHtml = "";
-  for (var w = 0; w < 6; w++) {
-    var weekDays = [];
-    for (var d = 0; d < 7; d++) {
-      var cellDate = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + (w * 7) + d);
-      weekDays.push({
-        date: cellDate,
-        iso: isoFromDate(cellDate),
-        inMonth: cellDate.getMonth() === planMonth
-      });
-    }
-    if (w === 5 && !weekDays[0].inMonth) break;
-
-    var weekStartIso = weekDays[0].iso;
-    var weekEndIso = weekDays[6].iso;
-
-    var weekEvents = datedProjects.filter(function (entry) {
-      return entry.span.start <= weekEndIso && entry.span.end >= weekStartIso;
-    });
-
-    weekEvents.sort(function (a, b) {
-      var cmp = a.span.start.localeCompare(b.span.start);
-      if (cmp !== 0) return cmp;
-      var durA = diffDaysBetween(a.span.start, a.span.end);
-      var durB = diffDaysBetween(b.span.start, b.span.end);
-      return durB - durA;
-    });
-
-    var lanes = [];
-    weekEvents.forEach(function (entry) {
-      var contLeft = entry.span.start < weekStartIso;
-      var contRight = entry.span.end > weekEndIso;
-      var colStart = contLeft ? 1 : (diffDaysBetween(weekStartIso, entry.span.start) + 1);
-      var colEnd = contRight ? 7 : (diffDaysBetween(weekStartIso, entry.span.end) + 1);
-      colStart = Math.max(1, Math.min(7, colStart));
-      colEnd = Math.max(colStart, Math.min(7, colEnd));
-
-      var placed = false;
-      for (var li = 0; li < lanes.length; li++) {
-        if (lanes[li].lastCol < colStart) {
-          lanes[li].items.push({ entry: entry, colStart: colStart, colEnd: colEnd, contLeft: contLeft, contRight: contRight });
-          lanes[li].lastCol = colEnd;
-          placed = true;
-          break;
-        }
-      }
-      if (!placed) {
-        lanes.push({
-          lastCol: colEnd,
-          items: [{ entry: entry, colStart: colStart, colEnd: colEnd, contLeft: contLeft, contRight: contRight }]
-        });
-      }
-    });
-
-    var bgCellsHtml = weekDays.map(function (wd) {
-      var cls = "outlook-bg-cell" +
-        (!wd.inMonth ? " out" : "") +
-        (wd.iso === todayStr ? " today" : "") +
-        (planSelectedDate === wd.iso ? " selected" : "");
-      return '<div class="' + cls + '" data-cal-date="' + wd.iso + '"></div>';
-    }).join("");
-
-    var dayNumsHtml = weekDays.map(function (wd) {
-      return '<div class="outlook-day-num' + (!wd.inMonth ? ' out' : '') + '">' +
-        '<span>' + wd.date.getDate() + '</span>' +
-        (wd.iso === todayStr ? '<span class="cal-today-tag">Vandaag</span>' : '') +
-        '</div>';
-    }).join("");
-
-    var lanesHtml = lanes.map(function (lane) {
-      return '<div class="outlook-lane">' + lane.items.map(function (bar) {
-        var p = bar.entry.proj;
-        var sp = bar.entry.span;
-        var st = normalizeProjectStatus(p.status);
-        var titleText = formatProjectTitle(p);
-        var tip = titleText + " · Status: " + projectStatusLabel(st) +
-          " · " + formatDateNl(sp.start) + (sp.end !== sp.start ? (" t/m " + formatDateNl(sp.end)) : "") +
-          (p.contact ? (" · Contact: " + p.contact) : "") +
-          (p.lastChangeText ? (" · Gewijzigd (" + fmtTime(p.lastChangeAt || p.updatedAt) + "): " + p.lastChangeText) : "") +
-          " — Klik om te openen in 4 · Projecten";
-        var cls = "outlook-bar" + (bar.contLeft ? " cont-left" : "") + (bar.contRight ? " cont-right" : "");
-        return '<div class="' + cls + '" data-open-proj="' + esc(p.id) + '" title="' + esc(tip) + '"' +
-          ' style="grid-column:' + bar.colStart + ' / ' + (bar.colEnd + 1) + ';background:' + projectStatusBarColor(st) + ';">' +
-          '<span>' + esc(titleText) + '</span></div>';
-      }).join("") + '</div>';
-    }).join("");
-
-    weeksHtml += '<div class="outlook-week">' +
-      '<div class="outlook-week-bg">' + bgCellsHtml + '</div>' +
-      '<div class="outlook-day-nums">' + dayNumsHtml + '</div>' +
-      '<div class="outlook-lanes">' + lanesHtml + '</div>' +
-      '</div>';
+/* ===== Statusverloop: per dag de status die toen gold ===== */
+function getStatusHistory(p) {
+  var h = Array.isArray(p && p.statusHistory) ? p.statusHistory.filter(function (e) {
+    return e && parseIsoDate(e.date);
+  }) : [];
+  if (!h.length) {
+    var d = String((p && (p.createdAt || p.updatedAt)) || "").slice(0, 10);
+    return [{ status: normalizeProjectStatus(p && p.status), date: parseIsoDate(d) ? d : todayIso(), at: (p && p.createdAt) || "" }];
   }
+  return h.slice().sort(function (a, b) {
+    return (a.date + (a.at || "")).localeCompare(b.date + (b.at || ""));
+  });
+}
 
-  var listToShow = planSelectedDate
-    ? datedProjects.filter(function (entry) {
-        return entry.span.start <= planSelectedDate && entry.span.end >= planSelectedDate;
-      })
-    : monthItems;
+function statusOnDate(p, iso, hist) {
+  var h = hist || getStatusHistory(p);
+  var st = normalizeProjectStatus(h[0].status);
+  for (var i = 0; i < h.length; i++) {
+    if (h[i].date <= iso) st = normalizeProjectStatus(h[i].status);
+    else break;
+  }
+  return st;
+}
 
-  var listHeaderTitle = planSelectedDate
-    ? ("Lopende projecten op " + formatDateNl(planSelectedDate) + " (" + getWeekdayShort(planSelectedDate) + ")")
-    : ("Alle lopende projecten in " + MAANDEN_NL[planMonth] + " " + planYear);
+/* Achtergrond van een balk: per dag de kleur van de status die toen gold */
+function statusGradient(p, fromIso, dayCount) {
+  var hist = getStatusHistory(p);
+  var segs = [];
+  for (var i = 0; i < dayCount; i++) {
+    var st = statusOnDate(p, addDaysIso(fromIso, i), hist);
+    if (segs.length && segs[segs.length - 1].st === st) segs[segs.length - 1].n++;
+    else segs.push({ st: st, n: 1 });
+  }
+  if (segs.length === 1) return projectStatusBarColor(segs[0].st);
+  var pos = 0;
+  var stops = segs.map(function (s) {
+    var a = (pos / dayCount * 100).toFixed(3);
+    pos += s.n;
+    var b = (pos / dayCount * 100).toFixed(3);
+    var c = projectStatusBarColor(s.st);
+    return c + " " + a + "% " + b + "%";
+  });
+  return "linear-gradient(to right," + stops.join(",") + ")";
+}
 
-  var listHtml = listToShow.length
-    ? '<div class="dl-list">' + listToShow.map(function (entry) {
-        var p = entry.proj;
-        var sp = entry.span;
-        var st = normalizeProjectStatus(p.status);
-        return '<div class="dl-item" data-open-proj="' + esc(p.id) + '">' +
-          '<div class="dl-main">' +
-          '<div class="dl-title">' + esc(formatProjectTitle(p)) + '</div>' +
-          '<div class="dl-meta">' +
-          formatDateNl(sp.start) + (sp.end !== sp.start ? (' t/m ' + formatDateNl(sp.end)) : '') +
-          ' (wk ' + getIsoWeek(sp.start) + (getIsoWeek(sp.end) !== getIsoWeek(sp.start) ? ('–' + getIsoWeek(sp.end)) : '') + ')' +
-          (p.contact ? (' · Contact: ' + esc(p.contact)) : '') +
-          '</div>' +
-          (p.lastChangeText ? '<div class="dl-change-meta">Laatst gewijzigd op ' + esc(fmtTime(p.lastChangeAt || p.updatedAt)) + ' door ' + esc(p.lastChangeBy || p.updatedBy || "Onbekend") + ' · ' + esc(p.lastChangeText) + '</div>' : '') +
-          '</div>' +
-          '<div class="dl-right">' +
-          (p.priority === "Hoog" ? '<span class="prio-pill hoog">Hoog</span>' : '') +
-          '<span class="proj-status-pill"><i class="dot" style="background:' + projectStatusColor(st) + '"></i>' + esc(projectStatusLabel(st)) + '</span>' +
-          '</div>' +
-          '</div>';
-      }).join("") + '</div>'
-    : '<div style="font-size:14px;color:var(--muted);padding:6px 2px;">Geen projecten ingepland voor deze selectie.</div>';
+function statusHistoryText(p) {
+  var h = getStatusHistory(p);
+  return h.map(function (e) { return projectStatusLabel(e.status) + " (" + formatDateNl(e.date) + ")"; }).join(" → ");
+}
 
-  var legendHtml = '<div class="cal-legend">' + PROJECT_STATUSES.map(function (s) {
-    return '<span><i class="dot" style="background:' + s.barColor + '"></i>' + esc(s.label) + '</span>';
-  }).join("") + '</div>';
+/* Filters planning */
+function planFilteredProjects() {
+  var q = String(planSearch || "").trim().toLowerCase();
+  var hidden = prefs.planHidden || {};
+  return getActiveProjects().filter(function (p) {
+    if (hidden[normalizeProjectStatus(p.status)]) return false;
+    if (!q) return true;
+    return (formatProjectTitle(p) + " " + (p.contact || "")).toLowerCase().indexOf(q) !== -1;
+  });
+}
 
-  return dashHeaderBar() +
-    '<div class="p-filter-strip">' +
+function planToolbar(monthItems, monthOpenCount, years) {
+  var hidden = prefs.planHidden || {};
+  return '<div class="p-filter-strip">' +
     '<div class="p-filter-group">' +
     '<button type="button" class="btn" id="cal-prev-month">←</button>' +
     '<select id="cal-month-sel" class="p-sel">' + MAANDEN_NL.map(function (m, idx) {
@@ -3852,32 +3807,241 @@ function dashPlanning() {
     }).join("") + '</select>' +
     '<button type="button" class="btn" id="cal-next-month">→</button>' +
     '<button type="button" class="btn" id="cal-today-btn">Vandaag</button>' +
-    '<button type="button" class="btn" id="cal-export-all">Exporteer naar agenda (.ics)</button>' +
     '</div>' +
-    '<div style="display:flex;gap:14px;font-size:13.5px;font-weight:700;color:var(--muted);">' +
-    '<span>Projecten deze maand: <strong style="color:var(--ink);">' + monthItems.length + '</strong></span>' +
-    '<span>· Openstaand: <strong style="color:var(--ink);">' + monthOpenCount + '</strong></span>' +
+    '<div class="seg">' +
+    '<button type="button" class="' + (prefs.planView !== "tijdlijn" ? 'on' : '') + '" data-pref="planView" data-val="maand">Maand</button>' +
+    '<button type="button" class="' + (prefs.planView === "tijdlijn" ? 'on' : '') + '" data-pref="planView" data-val="tijdlijn">Tijdlijn</button>' +
     '</div>' +
     '</div>' +
+    '<div class="p-filter-strip plan-filter-2">' +
+    '<div class="p-filter-group">' +
+    '<input type="search" class="search-inp" id="plan-search" value="' + esc(planSearch) + '" placeholder="Filter op nummer, naam of klant…" style="min-width:200px;">' +
+    '<div class="status-chips">' + PROJECT_STATUSES.map(function (s) {
+      return '<button type="button" class="status-chip' + (hidden[s.key] ? ' off' : '') + '" data-plan-status="' + s.key + '" title="Klik om ' + esc(s.label) + ' te tonen/verbergen">' +
+        '<i class="dot" style="background:' + s.barColor + '"></i>' + esc(s.label) + '</button>';
+    }).join("") + '</div>' +
+    '</div>' +
+    '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:13.5px;font-weight:700;color:var(--muted);">' +
+    '<span>Deze maand: <strong style="color:var(--ink);">' + monthItems.length + '</strong> · open: <strong style="color:var(--ink);">' + monthOpenCount + '</strong></span>' +
+    '<button type="button" class="btn" id="cal-export-all" title="Zet de einddata van alle projecten in je agenda">Einddata naar agenda (.ics)</button>' +
+    '</div>' +
+    '</div>';
+}
 
-    '<div class="panel-card" style="margin-bottom:20px;">' +
-    '<div class="panel-title"><span>Maandoverzicht · ' + MAANDEN_NL[planMonth] + ' ' + planYear + '</span><span style="font-size:12.5px;color:var(--muted);font-family:var(--sans);">Klik op een gekleurde balk om het project te openen</span></div>' +
-    legendHtml +
-    '<div class="outlook-cal-wrap"><div class="outlook-cal">' +
+var PLAN_MAX_LANES = 3;
+
+function planMonthGrid(datedProjects, todayStr) {
+  var firstOfMonth = new Date(planYear, planMonth, 1);
+  var startOffset = (firstOfMonth.getDay() + 6) % 7;
+  var gridStart = new Date(planYear, planMonth, 1 - startOffset);
+  var maxLanes = prefs.planCompact === false ? 99 : PLAN_MAX_LANES;
+  var weeksHtml = "";
+
+  for (var w = 0; w < 6; w++) {
+    var weekDays = [];
+    for (var d = 0; d < 7; d++) {
+      var cellDate = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + (w * 7) + d);
+      weekDays.push({ date: cellDate, iso: isoFromDate(cellDate), inMonth: cellDate.getMonth() === planMonth });
+    }
+    if (w === 5 && !weekDays[0].inMonth) break;
+    var weekStartIso = weekDays[0].iso;
+    var weekEndIso = weekDays[6].iso;
+
+    var weekEvents = datedProjects.filter(function (entry) {
+      return entry.span.start <= weekEndIso && entry.span.end >= weekStartIso;
+    });
+    weekEvents.sort(function (a, b) {
+      var pa = a.proj.priority === "Hoog" ? 0 : 1;
+      var pb = b.proj.priority === "Hoog" ? 0 : 1;
+      if (pa !== pb) return pa - pb;
+      var cmp = a.span.start.localeCompare(b.span.start);
+      if (cmp !== 0) return cmp;
+      return diffDaysBetween(b.span.start, b.span.end) - diffDaysBetween(a.span.start, a.span.end);
+    });
+
+    var lanes = [];
+    var hiddenPerDay = [0, 0, 0, 0, 0, 0, 0];
+    weekEvents.forEach(function (entry) {
+      var contLeft = entry.span.start < weekStartIso;
+      var contRight = entry.span.end > weekEndIso;
+      var colStart = contLeft ? 1 : (diffDaysBetween(weekStartIso, entry.span.start) + 1);
+      var colEnd = contRight ? 7 : (diffDaysBetween(weekStartIso, entry.span.end) + 1);
+      colStart = Math.max(1, Math.min(7, colStart));
+      colEnd = Math.max(colStart, Math.min(7, colEnd));
+      var bar = { entry: entry, colStart: colStart, colEnd: colEnd, contLeft: contLeft, contRight: contRight };
+      var placed = false;
+      for (var li = 0; li < lanes.length; li++) {
+        if (lanes[li].lastCol < colStart) {
+          lanes[li].items.push(bar);
+          lanes[li].lastCol = colEnd;
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) {
+        if (lanes.length < maxLanes) lanes.push({ lastCol: colEnd, items: [bar] });
+        else for (var c = colStart; c <= colEnd; c++) hiddenPerDay[c - 1]++;
+      }
+    });
+
+    var bgCellsHtml = weekDays.map(function (wd) {
+      var cls = "outlook-bg-cell" + (!wd.inMonth ? " out" : "") + (wd.iso === todayStr ? " today" : "") + (planSelectedDate === wd.iso ? " selected" : "");
+      return '<div class="' + cls + '" data-cal-date="' + wd.iso + '"></div>';
+    }).join("");
+
+    var dayNumsHtml = weekDays.map(function (wd) {
+      return '<div class="outlook-day-num' + (!wd.inMonth ? ' out' : '') + '"><span>' + wd.date.getDate() + '</span>' +
+        (wd.iso === todayStr ? '<span class="cal-today-tag">Vandaag</span>' : '') + '</div>';
+    }).join("");
+
+    var lanesHtml = lanes.map(function (lane) {
+      return '<div class="outlook-lane">' + lane.items.map(function (bar) {
+        var p = bar.entry.proj;
+        var sp = bar.entry.span;
+        var st = normalizeProjectStatus(p.status);
+        var titleText = formatProjectTitle(p);
+        var segStart = addDaysIso(weekStartIso, bar.colStart - 1);
+        var tip = titleText + " · Nu: " + projectStatusLabel(st) +
+          " · " + formatDateNl(sp.start) + (sp.end !== sp.start ? (" t/m " + formatDateNl(sp.end)) : "") +
+          (p.contact ? (" · Contact: " + p.contact) : "") +
+          " · Verloop: " + statusHistoryText(p) + " — Klik om te openen";
+        var cls = "outlook-bar" + (bar.contLeft ? " cont-left" : "") + (bar.contRight ? " cont-right" : "");
+        return '<div class="' + cls + '" data-open-proj="' + esc(p.id) + '" title="' + esc(tip) + '"' +
+          ' style="grid-column:' + bar.colStart + ' / ' + (bar.colEnd + 1) + ';background:' + statusGradient(p, segStart, bar.colEnd - bar.colStart + 1) + ';">' +
+          (p.priority === "Hoog" ? '<span class="bar-prio">!</span>' : '') + '<span>' + esc(titleText) + '</span></div>';
+      }).join("") + '</div>';
+    }).join("");
+
+    var moreHtml = hiddenPerDay.some(function (n) { return n > 0; })
+      ? '<div class="outlook-lane outlook-more-row">' + hiddenPerDay.map(function (n, idx) {
+          return n > 0
+            ? '<button type="button" class="cal-more" style="grid-column:' + (idx + 1) + ';" data-cal-date="' + weekDays[idx].iso + '">+' + n + ' meer</button>'
+            : '';
+        }).join("") + '</div>'
+      : '';
+
+    weeksHtml += '<div class="outlook-week">' +
+      '<div class="outlook-week-bg">' + bgCellsHtml + '</div>' +
+      '<div class="outlook-day-nums">' + dayNumsHtml + '</div>' +
+      '<div class="outlook-lanes">' + lanesHtml + moreHtml + '</div>' +
+      '</div>';
+  }
+
+  return '<div class="outlook-cal-wrap"><div class="outlook-cal">' +
     '<div class="outlook-dow-row">' + ["Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"].map(function (dn) {
       return '<div class="outlook-dow-cell">' + dn + '</div>';
-    }).join("") + '</div>' +
-    weeksHtml +
-    '</div></div>' +
-    '</div>' +
+    }).join("") + '</div>' + weeksHtml + '</div></div>';
+}
 
-    '<div class="panel-card">' +
-    '<div class="panel-title">' +
-    '<span>' + esc(listHeaderTitle) + '</span>' +
-    (planSelectedDate ? '<button type="button" class="btn" id="cal-clear-day">Hele maand tonen</button>' : '') +
+function planTimeline(monthItems, todayStr) {
+  var daysInMonth = new Date(planYear, planMonth + 1, 0).getDate();
+  var monthStartIso = isoFromDate(new Date(planYear, planMonth, 1));
+  var monthEndIso = isoFromDate(new Date(planYear, planMonth, daysInMonth));
+  var cols = 'grid-template-columns:minmax(170px,240px) repeat(' + daysInMonth + ',minmax(24px,1fr));';
+
+  var dayMeta = [];
+  for (var i = 0; i < daysInMonth; i++) {
+    var iso = addDaysIso(monthStartIso, i);
+    var dow = parseIsoDate(iso).getDay();
+    dayMeta.push({ iso: iso, n: i + 1, we: dow === 0 || dow === 6, today: iso === todayStr, dow: ["zo", "ma", "di", "wo", "do", "vr", "za"][dow] });
+  }
+
+  var head = '<div class="tl-row tl-head" style="' + cols + '"><div class="tl-name tl-name-head">Project</div>' +
+    dayMeta.map(function (dm) {
+      return '<div class="tl-day' + (dm.we ? ' we' : '') + (dm.today ? ' today' : '') + '" data-cal-date="' + dm.iso + '"><span>' + dm.dow + '</span><b>' + dm.n + '</b></div>';
+    }).join("") + '</div>';
+
+  if (!monthItems.length) {
+    return '<div class="tl-wrap"><div class="tl">' + head + '</div></div>' +
+      '<div style="font-size:14px;color:var(--muted);padding:12px 2px;">Geen projecten in deze maand binnen de filters.</div>';
+  }
+
+  var rows = monthItems.map(function (entry) {
+    var p = entry.proj;
+    var s = entry.span.start < monthStartIso ? monthStartIso : entry.span.start;
+    var e = entry.span.end > monthEndIso ? monthEndIso : entry.span.end;
+    var c1 = diffDaysBetween(monthStartIso, s) + 2;
+    var c2 = diffDaysBetween(monthStartIso, e) + 3;
+    var cls = "tl-bar" + (entry.span.start < monthStartIso ? " cont-left" : "") + (entry.span.end > monthEndIso ? " cont-right" : "");
+    var cells = dayMeta.map(function (dm, idx) {
+      return '<div class="tl-cell' + (dm.we ? ' we' : '') + (dm.today ? ' today' : '') + '" style="grid-column:' + (idx + 2) + ';"></div>';
+    }).join("");
+    return '<div class="tl-row" style="' + cols + '">' +
+      '<div class="tl-name" data-open-proj="' + esc(p.id) + '" title="' + esc(formatProjectTitle(p)) + '">' +
+      '<span>' + (p.priority === "Hoog" ? '<span class="tl-prio" title="Prioriteit hoog">!</span>' : '') + esc(formatProjectTitle(p)) + '</span>' +
+      (p.contact ? '<small>' + esc(p.contact) + '</small>' : '') + '</div>' +
+      cells +
+      '<div class="' + cls + '" data-open-proj="' + esc(p.id) + '" title="' + esc(formatProjectTitle(p) + " · Verloop: " + statusHistoryText(p)) + '" style="grid-column:' + c1 + ' / ' + c2 + ';background:' + statusGradient(p, s, diffDaysBetween(s, e) + 1) + ';"></div>' +
+      '</div>';
+  }).join("");
+
+  return '<div class="tl-wrap"><div class="tl">' + head + rows + '</div></div>';
+}
+
+function dashPlanning() {
+  var years = getAvailableProjectYears(getActiveProjects());
+  var datedProjects = [];
+  planFilteredProjects().forEach(function (p) {
+    var span = getProjectSpan(p);
+    if (span) datedProjects.push({ proj: p, span: span });
+  });
+
+  var monthStartIso = isoFromDate(new Date(planYear, planMonth, 1));
+  var monthEndIso = isoFromDate(new Date(planYear, planMonth + 1, 0));
+  var todayStr = todayIso();
+
+  var monthItems = datedProjects.filter(function (entry) {
+    return entry.span.start <= monthEndIso && entry.span.end >= monthStartIso;
+  });
+  monthItems.sort(function (a, b) { return a.span.start.localeCompare(b.span.start) || formatProjectTitle(a.proj).localeCompare(formatProjectTitle(b.proj)); });
+  var monthOpenCount = monthItems.filter(function (entry) { return normalizeProjectStatus(entry.proj.status) !== "done"; }).length;
+
+  var listToShow = planSelectedDate
+    ? datedProjects.filter(function (entry) { return entry.span.start <= planSelectedDate && entry.span.end >= planSelectedDate; })
+    : monthItems;
+
+  var listHeaderTitle = planSelectedDate
+    ? ("Lopende projecten op " + formatDateNl(planSelectedDate) + " (" + getWeekdayShort(planSelectedDate) + ")")
+    : ("Alle lopende projecten in " + MAANDEN_NL[planMonth] + " " + planYear);
+
+  var listHtml = listToShow.length
+    ? '<div class="dl-list">' + listToShow.map(function (entry) {
+        var p = entry.proj;
+        var sp = entry.span;
+        var st = planSelectedDate ? statusOnDate(p, planSelectedDate) : normalizeProjectStatus(p.status);
+        return '<div class="dl-item" data-open-proj="' + esc(p.id) + '">' +
+          '<div class="dl-main">' +
+          '<div class="dl-title">' + esc(formatProjectTitle(p)) + '</div>' +
+          '<div class="dl-meta">' + formatDateNl(sp.start) + (sp.end !== sp.start ? (' t/m ' + formatDateNl(sp.end)) : '') +
+          ' (wk ' + getIsoWeek(sp.start) + (getIsoWeek(sp.end) !== getIsoWeek(sp.start) ? ('–' + getIsoWeek(sp.end)) : '') + ')' +
+          (p.contact ? (' · Contact: ' + esc(p.contact)) : '') + '</div>' +
+          '<div class="dl-change-meta">Verloop: ' + esc(statusHistoryText(p)) + '</div>' +
+          '</div>' +
+          '<div class="dl-right">' +
+          (p.priority === "Hoog" ? '<span class="prio-pill hoog">Hoog</span>' : '') +
+          '<span class="proj-status-pill"><i class="dot" style="background:' + projectStatusColor(st) + '"></i>' + esc(projectStatusLabel(st)) + (planSelectedDate ? ' op deze dag' : '') + '</span>' +
+          '</div></div>';
+      }).join("") + '</div>'
+    : '<div style="font-size:14px;color:var(--muted);padding:6px 2px;">Geen projecten voor deze selectie.</div>';
+
+  var isTimeline = prefs.planView === "tijdlijn";
+  var body = isTimeline ? planTimeline(monthItems, todayStr) : planMonthGrid(datedProjects, todayStr);
+
+  return dashHeaderBar() +
+    planToolbar(monthItems, monthOpenCount, years) +
+    '<div class="panel-card" style="margin-bottom:20px;">' +
+    '<div class="panel-title"><span>' + (isTimeline ? 'Tijdlijn' : 'Maandoverzicht') + ' · ' + MAANDEN_NL[planMonth] + ' ' + planYear + '</span>' +
+    '<span style="display:flex;gap:10px;align-items:center;font-size:12.5px;color:var(--muted);font-family:var(--sans);">' +
+    (isTimeline ? 'Eén rij per project · klik op een naam of balk om te openen' :
+      ('<button type="button" class="btn" data-pref="planCompact" data-val="' + (prefs.planCompact === false ? 'true' : 'false') + '">' + (prefs.planCompact === false ? 'Compact (max. 3 per week)' : 'Alles tonen') + '</button>')) +
+    '</span></div>' +
+    '<p class="plan-hint">De kleur van een balk volgt per dag de status die toen gold. Gaat een project van <em>Bezig</em> naar <em>Afgerond</em>, dan blijven de dagen daarvoor oranje.</p>' +
+    body +
     '</div>' +
-    listHtml +
-    '</div>';
+    '<div class="panel-card">' +
+    '<div class="panel-title"><span>' + esc(listHeaderTitle) + '</span>' +
+    (planSelectedDate ? '<button type="button" class="btn" id="cal-clear-day">Hele maand tonen</button>' : '') +
+    '</div>' + listHtml + '</div>';
 }
 
 function dash() {
@@ -4088,6 +4252,7 @@ function projecten() {
     '<div id="proj-last-change-meta" class="proj-doc-meta" style="display:' + (selected.lastChangeText ? 'block' : 'none') + ';">' +
     (selected.lastChangeText ? ('Laatste wijziging: ' + esc(selected.lastChangeText) + ' (' + esc(fmtTime(selected.lastChangeAt || selected.updatedAt)) + ')') : '') +
     '</div>' +
+    '<div class="status-history" id="proj-status-history">Statusverloop: ' + esc(statusHistoryText(selected)) + '</div>' +
     '<div id="proj-err-box" style="color:#b00020;font-size:13px;font-weight:700;display:' + (projErr ? 'block' : 'none') + ';">' + esc(projErr) + '</div>' +
     '<div id="proj-warn-container">' + (warnings.length ? '<div class="proj-warn-banner">' + warnings.map(esc).join("<br>") + '</div>' : '') + '</div>' +
 
@@ -4555,6 +4720,13 @@ document.addEventListener("focusout", function (e) {
 
 document.addEventListener("input", function (e) {
   if (e.target.id === "cmdk-input") { cmdk.q = e.target.value; cmdk.sel = 0; renderCmdk(false); }
+  if (e.target.id === "plan-search") {
+    planSearch = e.target.value || "";
+    var ps = e.target.selectionStart || planSearch.length;
+    render();
+    var pe = document.getElementById("plan-search");
+    if (pe) { pe.focus(); pe.setSelectionRange(ps, ps); }
+  }
 });
 
 document.addEventListener("keydown", function (e) {
@@ -4611,13 +4783,18 @@ document.addEventListener("click", function (e) {
     var d = t.dataset;
     if (t.id == "dash-refresh") return refreshDashboardInPlace();
     if (t.id === "open-settings") return go(view === "s" ? "d" : "s");
-    if (t.id === "open-cmdk") return openCmdk();
-    if (t.id === "sync-pill" || t.id === "sync-now") {
+        if (t.id === "sync-pill" || t.id === "sync-now") {
       flushPendingProjectAutosave();
       syncState.failCount = 0;
       save({ silentRender: true });
       if (syncState.message && syncState.status !== "ok") toast(syncState.message, { err: syncState.status === "error" || syncState.status === "warn" });
       return;
+    }
+    if (d.planStatus) {
+      prefs.planHidden = Object.assign({}, prefs.planHidden || {});
+      prefs.planHidden[d.planStatus] = !prefs.planHidden[d.planStatus];
+      savePrefs();
+      return render();
     }
     if (d.pref) return setPref(d.pref, d.val);
     if (t.id === "prefs-reset") {
