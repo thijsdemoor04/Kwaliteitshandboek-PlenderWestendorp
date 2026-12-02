@@ -1,4 +1,4 @@
-const CACHE_NAME = "kwaliteitshandboek-v55";
+const CACHE_NAME = "kwaliteitshandboek-v56";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icoon.png"];
 
 self.addEventListener("install", (event) => {
