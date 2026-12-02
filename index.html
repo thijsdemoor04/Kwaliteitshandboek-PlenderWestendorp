@@ -4,9 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kwaliteitshandboek Monumentaal Schilderwerk</title>
-<meta name="theme-color" content="#DDDDDD">
-<meta name="color-scheme" content="only light">
-<meta name="supported-color-schemes" content="light">
+<meta name="theme-color" id="meta-theme-color" content="#DDDDDD">
+<meta name="color-scheme" content="light dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Kwaliteitshandboek">
 <link rel="manifest" href="manifest.json">
@@ -18,14 +19,10 @@
 <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js" defer></script>
 <style>
 :root{
-  --paper:#DDDDDD;
-  --surface:#E5E5E5;
-  --surface-elev:#ECECEC;
-  --ink:#111;
-  --muted:rgba(17,17,17,.68);
-  --faint:rgba(17,17,17,.14);
-  --line:rgba(17,17,17,.22);
-  --hov:rgba(17,17,17,.045);
+  --muted:rgba(var(--ink-rgb),.68);
+  --faint:rgba(var(--ink-rgb),.14);
+  --line:rgba(var(--ink-rgb),.22);
+  --hov:rgba(var(--ink-rgb),.045);
   --done:#2ecc71;
   --busy:#f39c12;
   --todo:#e74c3c;
@@ -37,15 +34,13 @@
   --edge:clamp(18px,3.6vw,64px);
   --serif:'Newsreader',Georgia,serif;
   --sans:Calibri,Carlito,'Segoe UI',system-ui,sans-serif;
-  color-scheme:only light;
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);
   padding-bottom:env(safe-area-inset-bottom,0px);
 }
 html{
   scroll-padding-top:env(safe-area-inset-top,0px);
-  background:#DDDDDD !important;
-  background-image:linear-gradient(#DDDDDD,#DDDDDD) !important;
+  background:var(--paper);
 }
 *{
   box-sizing:border-box;
@@ -54,13 +49,11 @@ html{
   font-family:var(--sans);
 }
 body{
-  background:#DDDDDD !important;
-  background-image:linear-gradient(#DDDDDD,#DDDDDD) !important;
-  color:#111 !important;
+  background:var(--paper);
+  color:var(--ink);
   min-height:100vh;
   font-size:16px;
   line-height:1.5;
-  forced-color-adjust:none;
 }
 .wrap{
   max-width:1260px;
@@ -91,7 +84,7 @@ body{
   align-items:flex-end;
   gap:16px;
   flex-wrap:wrap;
-  box-shadow:0 8px 24px rgba(17,17,17,.04);
+  box-shadow:0 8px 24px rgba(var(--ink-rgb),.04);
 }
 .hd h1{
   font-family:var(--serif);
@@ -100,7 +93,7 @@ body{
   line-height:1.04;
   letter-spacing:-.015em;
   cursor:pointer;
-  color:#111;
+  color:var(--ink);
 }
 .mic{
   font-size:13px;
@@ -117,12 +110,12 @@ body{
   margin-top:8px;
   font-size:13px;
   font-weight:600;
-  color:#111;
+  color:var(--ink);
 }
 .user-link{
   background:none;
   border:0;
-  color:#111;
+  color:var(--ink);
   font-size:12px;
   font-weight:700;
   text-decoration:underline;
@@ -149,7 +142,7 @@ nav button{
   font-size:14px;
   font-weight:600;
   letter-spacing:.02em;
-  color:#111;
+  color:var(--ink);
   cursor:pointer;
   display:flex;
   align-items:center;
@@ -158,9 +151,8 @@ nav button{
 }
 nav button:hover{background:var(--hov);}
 nav button.on{
-  background:#111 !important;
-  background-image:linear-gradient(#111,#111) !important;
-  color:#DDDDDD !important;
+  background:var(--accent);
+  color:var(--on-accent);
 }
 .badge{
   font-size:11px;
@@ -176,7 +168,7 @@ nav button.on{
   font-size:clamp(22px,2.2vw,32px);
   line-height:1.12;
   letter-spacing:-.01em;
-  color:#111;
+  color:var(--ink);
 }
 
 .dash-head{
@@ -203,7 +195,7 @@ nav button.on{
   padding:8px 15px;
   font-size:13.5px;
   font-weight:700;
-  color:#111;
+  color:var(--ink);
   cursor:pointer;
   display:inline-flex;
   align-items:center;
@@ -212,15 +204,14 @@ nav button.on{
 }
 .dash-sw-btn:hover{background:var(--hov);}
 .dash-sw-btn.on{
-  background:#111 !important;
-  background-image:linear-gradient(#111,#111) !important;
-  color:#DDDDDD !important;
+  background:var(--accent);
+  color:var(--on-accent);
 }
 .dash-refresh-btn{
   background:var(--surface);
   border:1px solid var(--line);
   border-radius:9px;
-  color:#111;
+  color:var(--ink);
   font-size:13px;
   font-weight:700;
   padding:8px 15px;
@@ -230,7 +221,7 @@ nav button.on{
   gap:8px;
   transition:background .15s,border-color .15s;
 }
-.dash-refresh-btn:hover{background:var(--surface-elev);border-color:#111;}
+.dash-refresh-btn:hover{background:var(--surface-elev);border-color:var(--ink);}
 
 .sum{
   background:var(--surface);
@@ -246,10 +237,10 @@ nav button.on{
 }
 .sum-left{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap;}
 .sum-stats{display:flex;gap:clamp(20px,3.5vw,44px);flex-wrap:wrap;align-items:flex-end;}
-.big{font-family:var(--serif);font-size:clamp(46px,6.5vw,84px);line-height:.92;letter-spacing:-.02em;color:#111;}
-.sum .it b{font-family:var(--serif);font-weight:400;font-size:32px;display:block;line-height:1.05;color:#111;}
+.big{font-family:var(--serif);font-size:clamp(46px,6.5vw,84px);line-height:.92;letter-spacing:-.02em;color:var(--ink);}
+.sum .it b{font-family:var(--serif);font-weight:400;font-size:32px;display:block;line-height:1.05;color:var(--ink);}
 .sum .it span{font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:7px;color:var(--muted);}
-.dot{width:11px;height:11px;border-radius:50%;border:1px solid rgba(17,17,17,.35);display:inline-block;flex:none;}
+.dot{width:11px;height:11px;border-radius:50%;border:1px solid rgba(var(--ink-rgb),.35);display:inline-block;flex:none;}
 
 .dg{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:clamp(18px,2.2vw,28px);}
 .dc{
@@ -259,14 +250,14 @@ nav button.on{
   padding:20px 22px;
   cursor:pointer;
   text-align:left;
-  color:#111;
+  color:var(--ink);
   font:inherit;
   transition:transform .15s,background .15s,border-color .15s,box-shadow .15s;
 }
-.dc:hover{background:var(--surface-elev);border-color:var(--line);transform:translateY(-2px);box-shadow:0 10px 22px rgba(17,17,17,.06);}
+.dc:hover{background:var(--surface-elev);border-color:var(--line);transform:translateY(-2px);box-shadow:0 10px 22px rgba(var(--ink-rgb),.06);}
 .dc .row{display:flex;align-items:center;gap:20px;margin-top:16px;}
 .pie{width:80px;height:80px;border-radius:50%;border:1px solid var(--line);flex:none;}
-.lg{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:600;color:#111;}
+.lg{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:600;color:var(--ink);}
 .lg span{display:flex;align-items:center;gap:8px;}
 .go{display:block;margin-top:16px;padding-top:12px;border-top:1px solid var(--faint);font-size:13px;font-weight:700;letter-spacing:.03em;color:var(--muted);}
 
@@ -289,13 +280,13 @@ nav button.on{
   border:1px solid var(--line);
   border-radius:8px;
   background:var(--surface-elev) !important;
-  color:#111 !important;
+  color:var(--ink);
   font-size:14px;
   font-weight:700;
   cursor:pointer;
   outline:none;
 }
-.p-sel:focus{border-color:#111;}
+.p-sel:focus{border-color:var(--ink);}
 .kpi-grid-4{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:22px;}
 .kpi-card{
   background:var(--surface);
@@ -308,8 +299,8 @@ nav button.on{
 }
 .kpi-card:hover{border-color:var(--line);transform:translateY(-1px);}
 .kpi-card-top{
-  background:#111;
-  color:#DDDDDD;
+  background:var(--head-bg);
+  color:var(--on-head);
   font-size:12.5px;
   font-weight:700;
   letter-spacing:.04em;
@@ -327,9 +318,9 @@ nav button.on{
   gap:6px;
   flex:1;
 }
-.kpi-num{font-family:var(--serif);font-size:clamp(34px,4vw,48px);line-height:1;color:#111;}
+.kpi-num{font-family:var(--serif);font-size:clamp(34px,4vw,48px);line-height:1;color:var(--ink);}
 .kpi-sub{font-size:12.5px;font-weight:600;color:var(--muted);}
-.kpi-prog-track{width:100%;max-width:160px;height:6px;border-radius:999px;background:rgba(17,17,17,.12);overflow:hidden;margin-top:4px;}
+.kpi-prog-track{width:100%;max-width:160px;height:6px;border-radius:999px;background:rgba(var(--ink-rgb),.12);overflow:hidden;margin-top:4px;}
 .kpi-prog-fill{height:100%;background:var(--done);border-radius:999px;transition:width .3s ease;}
 
 .dash-split-2{display:grid;grid-template-columns:minmax(270px,360px) 1fr;gap:20px;margin-bottom:22px;}
@@ -338,7 +329,7 @@ nav button.on{
   font-family:var(--serif);
   font-size:21px;
   font-weight:400;
-  color:#111;
+  color:var(--ink);
   margin-bottom:14px;
   display:flex;
   align-items:center;
@@ -348,8 +339,8 @@ nav button.on{
 }
 .status-table{width:100%;border-collapse:collapse;border-radius:10px;overflow:hidden;border:1px solid var(--faint);}
 .status-table th{
-  background:#111;
-  color:#DDDDDD;
+  background:var(--head-bg);
+  color:var(--on-head);
   font-size:12.5px;
   font-weight:700;
   letter-spacing:.04em;
@@ -363,12 +354,12 @@ nav button.on{
   border-bottom:1px solid var(--faint);
   font-size:14.5px;
   font-weight:600;
-  color:#111;
+  color:var(--ink);
   background:var(--surface-elev);
 }
 .status-table tr:last-child td{border-bottom:0;}
 .status-table tr.clickable-row{cursor:pointer;transition:background .12s;}
-.status-table tr.clickable-row:hover td{background:#EFEFEF;}
+.status-table tr.clickable-row:hover td{background:var(--hover-surface);}
 .status-table td:last-child{text-align:right;font-family:var(--serif);font-size:19px;font-weight:400;}
 
 .bar-chart{display:flex;flex-direction:column;gap:14px;padding-top:4px;}
@@ -383,10 +374,10 @@ nav button.on{
   transition:background .12s;
 }
 .bc-row:hover{background:var(--hov);}
-.bc-label{font-size:14px;font-weight:600;color:#111;display:flex;align-items:center;gap:8px;}
+.bc-label{font-size:14px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:8px;}
 .bc-track{height:24px;background:var(--surface-elev);border:1px solid var(--faint);border-radius:7px;overflow:hidden;}
 .bc-fill{height:100%;border-radius:6px;transition:width .35s ease;}
-.bc-val{font-family:var(--serif);font-size:19px;text-align:right;color:#111;}
+.bc-val{font-family:var(--serif);font-size:19px;text-align:right;color:var(--ink);}
 
 .dl-list{display:flex;flex-direction:column;gap:9px;}
 .dl-item{
@@ -402,19 +393,19 @@ nav button.on{
   cursor:pointer;
   transition:background .12s,border-color .12s,transform .1s;
 }
-.dl-item:hover{background:#EFEFEF;border-color:var(--line);transform:translateY(-1px);}
+.dl-item:hover{background:var(--hover-surface);border-color:var(--line);transform:translateY(-1px);}
 .dl-item.overdue{border-left:4px solid var(--todo);}
 .dl-item.soon{border-left:4px solid var(--busy);}
 .dl-main{display:flex;flex-direction:column;gap:3px;min-width:200px;flex:1;}
-.dl-title{font-family:var(--serif);font-size:18.5px;line-height:1.2;color:#111;}
+.dl-title{font-family:var(--serif);font-size:18.5px;line-height:1.2;color:var(--ink);}
 .dl-meta{font-size:13px;color:var(--muted);}
 .dl-change-meta{font-size:12px;font-weight:600;color:var(--muted);margin-top:2px;}
 .dl-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
-.days-pill{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:#DDDDDD;border:1px solid var(--line);color:#111;}
-.days-pill.overdue{border-color:var(--todo);color:#b00020;}
+.days-pill{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--input-bg);border:1px solid var(--line);color:var(--ink);}
+.days-pill.overdue{border-color:var(--todo);color:var(--err);}
 .days-pill.soon{border-color:var(--busy);}
-.prio-pill{font-size:11.5px;font-weight:700;letter-spacing:.03em;padding:3px 8px;border-radius:6px;border:1px solid var(--line);background:transparent;color:#111;}
-.prio-pill.hoog{background:#111;color:#DDDDDD;border-color:#111;}
+.prio-pill{font-size:11.5px;font-weight:700;letter-spacing:.03em;padding:3px 8px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--ink);}
+.prio-pill.hoog{background:var(--ink);color:var(--paper);border-color:var(--ink);}
 
 /* Outlook-stijl Maandkalender met doorlopende balken */
 .cal-legend{
@@ -439,8 +430,8 @@ nav button.on{
 .outlook-dow-row{
   display:grid;
   grid-template-columns:repeat(7,1fr);
-  background:#111;
-  color:#DDDDDD;
+  background:var(--head-bg);
+  color:var(--on-head);
 }
 .outlook-dow-cell{
   font-size:12px;
@@ -449,7 +440,7 @@ nav button.on{
   text-transform:uppercase;
   padding:9px 10px;
   text-align:center;
-  border-right:1px solid rgba(255,255,255,.12);
+  border-right:1px solid rgba(var(--on-head-rgb),.14);
 }
 .outlook-dow-cell:last-child{border-right:0;}
 .outlook-week{
@@ -473,10 +464,10 @@ nav button.on{
   transition:background .12s;
 }
 .outlook-bg-cell:last-child{border-right:0;}
-.outlook-bg-cell:hover{background:rgba(17,17,17,.04);}
-.outlook-bg-cell.out{background:rgba(17,17,17,.055);}
+.outlook-bg-cell:hover{background:rgba(var(--ink-rgb),.04);}
+.outlook-bg-cell.out{background:rgba(var(--ink-rgb),.055);}
 .outlook-bg-cell.today{background:rgba(43,126,193,.10);}
-.outlook-bg-cell.selected{background:rgba(17,17,17,.10);box-shadow:inset 0 0 0 2px #111;}
+.outlook-bg-cell.selected{background:rgba(var(--ink-rgb),.10);box-shadow:inset 0 0 0 2px var(--ink);}
 .outlook-day-nums{
   position:relative;
   z-index:2;
@@ -491,15 +482,15 @@ nav button.on{
   align-items:center;
   font-size:13px;
   font-weight:700;
-  color:#111;
+  color:var(--ink);
 }
 .outlook-day-num.out{opacity:.42;}
 .cal-today-tag{
   font-size:10px;
   font-weight:700;
   text-transform:uppercase;
-  background:#111;
-  color:#DDDDDD;
+  background:var(--head-bg);
+  color:var(--on-head);
   padding:1px 6px;
   border-radius:999px;
 }
@@ -532,7 +523,7 @@ nav button.on{
   overflow:hidden;
   text-overflow:ellipsis;
   cursor:pointer;
-  box-shadow:0 1px 2px rgba(17,17,17,.18);
+  box-shadow:0 1px 2px rgba(var(--ink-rgb),.18);
   transition:filter .12s,transform .1s;
   display:flex;
   align-items:center;
@@ -560,21 +551,20 @@ nav button.on{
   background:none;
   border:0;
   border-radius:9px;
-  border-bottom:1px solid rgba(17,17,17,.07);
+  border-bottom:1px solid rgba(var(--ink-rgb),.07);
   padding:12px 14px;
   font-size:14px;
   font-weight:600;
   letter-spacing:.02em;
-  color:#111;
+  color:var(--ink);
   cursor:pointer;
   transition:background .15s,padding-left .15s;
 }
 .menu button:last-child{border-bottom:0;}
 .menu button:hover{background:var(--hov);padding-left:17px;}
 .menu button.on{
-  background:#111 !important;
-  background-image:linear-gradient(#111,#111) !important;
-  color:#DDDDDD !important;
+  background:var(--accent);
+  color:var(--on-accent);
   border-bottom-color:transparent;
 }
 .menu small{display:block;font-weight:400;font-size:12px;opacity:.72;margin-top:3px;}
@@ -586,14 +576,14 @@ nav button.on{
   border:1px solid var(--line);
   border-radius:9px;
   background:var(--surface-elev) !important;
-  color:#111 !important;
+  color:var(--ink);
   font-size:14px;
   min-width:220px;
   flex:1;
   max-width:420px;
   outline:none;
 }
-.search-inp:focus{border-color:#111;box-shadow:0 0 0 2px rgba(17,17,17,.08);}
+.search-inp:focus{border-color:var(--ink);box-shadow:0 0 0 2px rgba(var(--ink-rgb),.08);}
 
 /* 4. Projecten */
 .proj-shell{display:flex;flex-direction:column;gap:16px;}
@@ -629,13 +619,13 @@ nav button.on{
   padding:9px 12px;
   border:1px solid var(--line);
   border-radius:8px;
-  background:#DDDDDD !important;
-  color:#111 !important;
+  background:var(--input-bg);
+  color:var(--ink);
   font-size:14px;
   outline:none;
   width:100%;
 }
-.proj-create-inp:focus{border-color:#111;}
+.proj-create-inp:focus{border-color:var(--ink);}
 .proj-create-action{display:flex;align-items:flex-end;}
 .proj-list-vertical{display:flex;flex-direction:column;gap:10px;}
 .proj-row-btn{
@@ -650,22 +640,22 @@ nav button.on{
   border:1px solid var(--faint);
   border-radius:12px;
   padding:15px 18px;
-  color:#111;
+  color:var(--ink);
   cursor:pointer;
   transition:background .15s,border-color .15s,transform .12s;
 }
-.proj-row-btn:hover{border-color:var(--line);background:#EFEFEF;transform:translateY(-1px);}
+.proj-row-btn:hover{border-color:var(--line);background:var(--hover-surface);transform:translateY(-1px);}
 .proj-row-main{display:flex;flex-direction:column;gap:4px;min-width:220px;flex:1;}
-.proj-row-title{font-family:var(--serif);font-size:21px;line-height:1.15;color:#111;}
+.proj-row-title{font-family:var(--serif);font-size:21px;line-height:1.15;color:var(--ink);}
 .proj-num-tag{
   font-family:var(--sans);
   font-size:12px;
   font-weight:700;
   padding:2px 8px;
   border-radius:6px;
-  background:#DDDDDD;
+  background:var(--input-bg);
   border:1px solid var(--line);
-  color:#111;
+  color:var(--ink);
 }
 .proj-row-meta{font-size:13px;color:var(--muted);}
 .proj-row-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
@@ -677,9 +667,9 @@ nav button.on{
   font-weight:700;
   padding:4px 10px;
   border-radius:999px;
-  background:#DDDDDD;
+  background:var(--input-bg);
   border:1px solid var(--faint);
-  color:#111;
+  color:var(--ink);
 }
 .proj-pdf-stage{
   background:var(--surface-elev);
@@ -696,11 +686,14 @@ nav button.on{
   font-weight:700;
   padding:4px 10px;
   border-radius:999px;
-  background:#DDDDDD;
+  background:var(--input-bg);
   border:1px solid var(--faint);
-  color:#1e7e46;
+  color:var(--ok-text);
 }
 .proj-autosave-pill.saving{color:var(--muted);}
+button.proj-autosave-pill{cursor:pointer;font-family:var(--sans);}
+button.proj-autosave-pill:hover{border-color:var(--line);}
+.avatar#hd-avatar{cursor:pointer;}
 .proj-pdf-frame{width:100%;height:560px;border:1px solid var(--line);border-radius:10px;background:#FFFFFF;}
 .proj-edit-head{
   display:flex;
@@ -718,19 +711,19 @@ nav button.on{
   padding:9px 12px;
   border:1px solid var(--line);
   border-radius:8px;
-  background:#DDDDDD !important;
-  color:#111 !important;
+  background:var(--input-bg);
+  color:var(--ink);
   font-size:16px;
   font-weight:700;
   outline:none;
 }
-.proj-name-edit:focus{border-color:#111;}
+.proj-name-edit:focus{border-color:var(--ink);}
 .proj-status-sel{
   padding:8px 11px;
-  border:1.5px solid #111;
+  border:1.5px solid var(--ink);
   border-radius:8px;
-  background:#DDDDDD !important;
-  color:#111 !important;
+  background:var(--input-bg);
+  color:var(--ink);
   font-size:14px;
   font-weight:600;
   cursor:pointer;
@@ -742,12 +735,12 @@ nav button.on{
   padding:8px 11px;
   border:1px solid var(--line);
   border-radius:8px;
-  background:#DDDDDD !important;
-  color:#111 !important;
+  background:var(--input-bg);
+  color:var(--ink);
   font-size:14px;
   outline:none;
 }
-.proj-field input:focus,.proj-field select:focus,.proj-field textarea:focus{border-color:#111;box-shadow:0 0 0 2px rgba(17,17,17,.08);}
+.proj-field input:focus,.proj-field select:focus,.proj-field textarea:focus{border-color:var(--ink);box-shadow:0 0 0 2px rgba(var(--ink-rgb),.08);}
 .proj-warn-banner{
   background:rgba(243,156,18,.18);
   border:1px solid var(--busy);
@@ -755,10 +748,10 @@ nav button.on{
   padding:9px 13px;
   font-size:13.5px;
   font-weight:700;
-  color:#111;
+  color:var(--ink);
 }
 .proj-section{
-  background:#E5E5E5;
+  background:var(--surface);
   border:1px solid var(--faint);
   border-radius:10px;
   padding:14px 16px;
@@ -767,7 +760,7 @@ nav button.on{
   gap:12px;
 }
 .proj-section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;}
-.proj-section-title{font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#111;}
+.proj-section-title{font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink);}
 .doc-list{display:flex;flex-direction:column;gap:8px;}
 .doc-row{
   background:var(--surface-elev);
@@ -781,13 +774,13 @@ nav button.on{
   flex-wrap:wrap;
 }
 .doc-row-left{display:flex;flex-direction:column;gap:2px;min-width:200px;flex:1;}
-.doc-row-name{font-size:14.5px;font-weight:700;color:#111;word-break:break-word;}
+.doc-row-name{font-size:14.5px;font-weight:700;color:var(--ink);word-break:break-word;}
 .doc-row-sub{font-size:12.5px;color:var(--muted);}
 .doc-row-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .proj-pdf-fields-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;}
 .proj-pdf-field{display:flex;flex-direction:column;gap:4px;background:var(--surface-elev);border:1px solid var(--faint);border-radius:8px;padding:9px 11px;}
 .proj-pdf-field label{font-size:12px;font-weight:700;color:var(--muted);}
-.proj-pdf-field input[type="text"]{padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:#DDDDDD !important;color:#111 !important;font-size:14px;}
+.proj-pdf-field input[type="text"]{padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--input-bg);color:var(--ink);font-size:14px;}
 .btn-danger{
   background:none;
   border:1px solid var(--line);
@@ -806,10 +799,10 @@ nav button.on{
 .ci:hover{background:var(--hov);}
 .ci select{
   padding:6px 10px;
-  border:1.5px solid #111;
+  border:1.5px solid var(--ink);
   border-radius:8px;
   background:var(--surface-elev) !important;
-  color:#111 !important;
+  color:var(--ink);
   font-size:14px;
   font-weight:600;
   cursor:pointer;
@@ -819,7 +812,7 @@ nav button.on{
 .ci.done .tx{text-decoration:line-through;opacity:.5;}
 .ci-content{flex:1;min-width:220px;}
 .ci .no{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:2px;}
-.ci .tx{font-size:15px;color:#111;}
+.ci .tx{font-size:15px;color:var(--ink);}
 
 .note-box{
   margin-top:12px;
@@ -832,27 +825,27 @@ nav button.on{
   gap:8px;
   max-width:620px;
 }
-.note-label{font-size:13px;font-weight:700;color:#111;}
+.note-label{font-size:13px;font-weight:700;color:var(--ink);}
 .note-textarea{
   width:100%;
   min-height:76px;
   padding:9px 12px;
   border:1px solid var(--line);
   border-radius:8px;
-  background:#DDDDDD !important;
-  color:#111 !important;
+  background:var(--input-bg);
+  color:var(--ink);
   font-size:14.5px;
   line-height:1.45;
   resize:vertical;
   outline:none;
 }
-.note-textarea:focus{border-color:#111;box-shadow:0 0 0 2px rgba(17,17,17,.08);}
+.note-textarea:focus{border-color:var(--ink);box-shadow:0 0 0 2px rgba(var(--ink-rgb),.08);}
 .note-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
 
 /* Kenniscentrum & ERM */
 .bl{background:var(--surface-elev);border:1px solid var(--faint);border-radius:12px;padding:16px 18px;margin-bottom:12px;transition:background .15s,border-color .15s;cursor:pointer;}
 .bl:hover{border-color:var(--line);}
-.bl.unread{border-left:4px solid #111;background:#EFEFEF;}
+.bl.unread{border-left:4px solid var(--ink);background:var(--hover-surface);}
 .bl.read{opacity:.74;}
 .tag{
   display:inline-block;
@@ -865,11 +858,11 @@ nav button.on{
   border:1px solid var(--line);
   margin-bottom:8px;
   margin-right:6px;
-  color:#111;
+  color:var(--ink);
   background:transparent;
 }
-.bl.e .tag,.tag.inv{background:#111 !important;background-image:linear-gradient(#111,#111) !important;border-color:#111;color:#DDDDDD !important;}
-.tag.new{background:var(--busy) !important;color:#111 !important;border-color:rgba(17,17,17,.35);}
+.bl.e .tag,.tag.inv{background:var(--accent);border-color:var(--ink);color:var(--on-accent);}
+.tag.new{background:var(--busy) !important;color:var(--ink);border-color:rgba(var(--ink-rgb),.35);}
 .item-badge-new{
   display:inline-block;
   font-size:10px;
@@ -878,14 +871,14 @@ nav button.on{
   text-transform:uppercase;
   padding:2px 7px;
   border-radius:999px;
-  background:#111;
-  color:#DDDDDD;
+  background:var(--head-bg);
+  color:var(--on-head);
   margin-right:8px;
   vertical-align:middle;
 }
-.bl h4{font-family:var(--serif);font-weight:400;font-size:21px;line-height:1.18;margin-bottom:6px;color:#111;}
-.bl p{font-size:15.5px;max-width:72ch;color:#111;}
-.bl a{color:#111;font-size:14px;font-weight:700;display:inline-block;margin-top:10px;text-decoration:none;border-bottom:1px solid #111;padding-bottom:1px;}
+.bl h4{font-family:var(--serif);font-weight:400;font-size:21px;line-height:1.18;margin-bottom:6px;color:var(--ink);}
+.bl p{font-size:15.5px;max-width:72ch;color:var(--ink);}
+.bl a{color:var(--ink);font-size:14px;font-weight:700;display:inline-block;margin-top:10px;text-decoration:none;border-bottom:1px solid var(--ink);padding-bottom:1px;}
 .bl a:hover{opacity:.72;}
 .bar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:18px;}
 .bar .h2{margin-bottom:0;}
@@ -894,7 +887,7 @@ nav button.on{
   background:var(--surface-elev);
   border:1px solid var(--line);
   border-radius:8px;
-  color:#111;
+  color:var(--ink);
   font-size:13px;
   font-weight:600;
   padding:7px 13px;
@@ -902,13 +895,12 @@ nav button.on{
   transition:background .15s,color .15s;
 }
 .btn:hover{background:var(--hov);}
-.btn.on{background:#111 !important;background-image:linear-gradient(#111,#111) !important;border-color:#111;color:#DDDDDD !important;}
+.btn.on{background:var(--accent);border-color:var(--ink);color:var(--on-accent);}
 .btn-dark{
-  background:#111 !important;
-  background-image:linear-gradient(#111,#111) !important;
-  border:1px solid #111;
+  background:var(--accent);
+  border:1px solid var(--ink);
   border-radius:8px;
-  color:#DDDDDD !important;
+  color:var(--on-accent);
   font-size:13px;
   font-weight:700;
   padding:8px 14px;
@@ -922,7 +914,7 @@ nav button.on{
   background:var(--surface-elev);
   border:1px solid var(--line);
   border-radius:8px;
-  color:#111;
+  color:var(--ink);
   font-size:13px;
   font-weight:700;
   padding:7px 13px;
@@ -932,16 +924,16 @@ nav button.on{
   gap:8px;
 }
 .live-btn:hover{background:var(--hov);}
-.live-lamp{width:10px;height:10px;border-radius:50%;border:1px solid rgba(17,17,17,.35);display:inline-block;background:var(--busy);}
+.live-lamp{width:10px;height:10px;border-radius:50%;border:1px solid rgba(var(--ink-rgb),.35);display:inline-block;background:var(--busy);}
 .live-lamp.is-live{background:var(--done);box-shadow:0 0 0 3px rgba(46,204,113,.24);}
 .live-lamp.is-err{background:var(--todo);}
 .rg{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-bottom:24px;}
 .rc{background:var(--surface-elev);border:1px solid var(--faint);border-radius:12px;padding:16px 18px;}
-.rc h4{font-family:var(--serif);font-weight:400;font-size:20px;margin:6px 0 4px;color:#111;}
+.rc h4{font-family:var(--serif);font-weight:400;font-size:20px;margin:6px 0 4px;color:var(--ink);}
 .rc .meta{font-size:13.5px;font-weight:600;color:var(--muted);}
-.rc a{color:#111;font-size:13px;font-weight:700;display:inline-block;margin-top:10px;text-decoration:none;border-bottom:1px solid #111;padding-bottom:1px;}
+.rc a{color:var(--ink);font-size:13px;font-weight:700;display:inline-block;margin-top:10px;text-decoration:none;border-bottom:1px solid var(--ink);padding-bottom:1px;}
 .sec{font-size:12.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;margin:22px 0 12px;color:var(--muted);}
-.back{margin-top:16px;background:var(--surface-elev);border:1px solid var(--line);border-radius:8px;color:#111;font-size:13px;font-weight:600;padding:7px 14px;cursor:pointer;}
+.back{margin-top:16px;background:var(--surface-elev);border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:13px;font-weight:600;padding:7px 14px;cursor:pointer;}
 .back:hover{background:var(--hov);}
 .dash-tools{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:36px;}
 .rs{background:none;border:0;font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline;}
@@ -955,25 +947,25 @@ nav button.on{
   border:1px solid var(--faint);
   border-radius:16px;
   padding:32px;
-  box-shadow:0 12px 30px rgba(17,17,17,.05);
+  box-shadow:0 12px 30px rgba(var(--ink-rgb),.05);
 }
 .login-logo{width:92px;height:92px;margin-bottom:18px;}
-.login-wrap h2{font-family:var(--serif);font-weight:400;font-size:clamp(26px,3.2vw,36px);line-height:1.12;margin-bottom:18px;color:#111;}
+.login-wrap h2{font-family:var(--serif);font-weight:400;font-size:clamp(26px,3.2vw,36px);line-height:1.12;margin-bottom:18px;color:var(--ink);}
 .login-modes{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;}
-.login-modes button{background:var(--surface-elev);border:1px solid var(--line);border-radius:8px;color:#111;font-size:13px;font-weight:700;padding:7px 13px;cursor:pointer;}
-.login-modes button.on{background:#111 !important;background-image:linear-gradient(#111,#111) !important;border-color:#111;color:#DDDDDD !important;}
+.login-modes button{background:var(--surface-elev);border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:13px;font-weight:700;padding:7px 13px;cursor:pointer;}
+.login-modes button.on{background:var(--accent);border-color:var(--ink);color:var(--on-accent);}
 .login-form{display:flex;flex-direction:column;gap:14px;}
-.login-form label{font-size:12.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#111;}
+.login-form label{font-size:12.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink);}
 .login-form input[type="text"],.login-form input[type="password"]{
   padding:11px 14px;
   border:1px solid var(--line);
   border-radius:9px;
   background:var(--surface-elev) !important;
-  color:#111 !important;
+  color:var(--ink);
   font-size:16px;
   outline:none;
 }
-.login-form input[type="text"]:focus,.login-form input[type="password"]:focus{border-color:#111;box-shadow:0 0 0 2px rgba(17,17,17,.08);}
+.login-form input[type="text"]:focus,.login-form input[type="password"]:focus{border-color:var(--ink);box-shadow:0 0 0 2px rgba(var(--ink-rgb),.08);}
 .totp-box{display:none;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--surface-elev);}
 .totp-panel{display:flex;flex-direction:column;gap:12px;}
 .totp-qr-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
@@ -981,13 +973,12 @@ nav button.on{
 #totp-qr-canvas{display:block;width:184px;height:184px;image-rendering:pixelated;}
 .totp-side{display:flex;flex-direction:column;gap:8px;flex:1;min-width:160px;}
 .totp-secret{font-size:13px;word-break:break-all;background:#fff;padding:8px 10px;border-radius:7px;border:1px solid var(--faint);}
-.login-err{color:#b00020;font-size:14px;font-weight:700;min-height:20px;}
+.login-err{color:var(--err);font-size:14px;font-weight:700;min-height:20px;}
 .login-submit{
   align-self:flex-start;
-  background:#111 !important;
-  background-image:linear-gradient(#111,#111) !important;
-  color:#DDDDDD !important;
-  border:1px solid #111;
+  background:var(--accent);
+  color:var(--on-accent);
+  border:1px solid var(--ink);
   border-radius:9px;
   padding:10px 22px;
   font-size:14px;
@@ -1012,7 +1003,7 @@ nav button.on{
   transition:background .15s,border-color .15s;
 }
 .log-item:hover{border-color:var(--line);}
-.log-item.unread{border-left:4px solid #111;background:#EFEFEF;}
+.log-item.unread{border-left:4px solid var(--ink);background:var(--hover-surface);}
 .log-item.read{opacity:.72;}
 .log-badge-new{
   display:inline-block;
@@ -1022,8 +1013,8 @@ nav button.on{
   text-transform:uppercase;
   padding:2px 7px;
   border-radius:999px;
-  background:#111;
-  color:#DDDDDD;
+  background:var(--head-bg);
+  color:var(--on-head);
   margin-right:8px;
 }
 .log-cat-pill{
@@ -1035,20 +1026,20 @@ nav button.on{
   padding:2px 8px;
   border-radius:6px;
   border:1px solid var(--line);
-  background:#DDDDDD;
-  color:#111;
+  background:var(--input-bg);
+  color:var(--ink);
   margin-right:8px;
 }
 .log-cat-pill.proj{
   background:rgba(43,126,193,.15);
   border-color:var(--plan);
 }
-.log-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;font-size:13px;font-weight:700;color:#111;}
+.log-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;font-size:13px;font-weight:700;color:var(--ink);}
 .log-date{font-size:12px;color:var(--muted);font-weight:600;}
-.log-desc{font-size:15px;color:#111;}
+.log-desc{font-size:15px;color:var(--ink);}
 .log-note-block{margin-top:6px;padding-top:8px;border-top:1px solid var(--faint);display:flex;flex-direction:column;gap:4px;}
 .log-note-title{font-size:12.5px;font-weight:700;color:var(--muted);}
-.log-note-text{font-size:14.5px;color:#111;white-space:pre-wrap;}
+.log-note-text{font-size:14.5px;color:var(--ink);white-space:pre-wrap;}
 .log-edit-bar{margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
 .log-edit-box{margin-top:6px;display:flex;flex-direction:column;gap:8px;}
 
@@ -1061,6 +1052,162 @@ nav button.on{
   .main{width:100%;padding:18px}
   .ci{flex-wrap:wrap}
   .bc-row{grid-template-columns:120px 1fr 38px}
+}
+
+/* ================= Thema's & instellingen ================= */
+:root,:root[data-theme="klassiek"]{
+  --paper:#DDDDDD;--surface:#E5E5E5;--surface-elev:#ECECEC;--hover-surface:#EFEFEF;
+  --ink:#111;--ink-rgb:17,17,17;--input-bg:#DDDDDD;
+  --head-bg:#111;--on-head:#DDDDDD;--on-head-rgb:221,221,221;
+  --err:#b00020;--ok-text:#1e7e46;
+  --accent:var(--ink);--on-accent:var(--paper);
+  --zoom:1;
+  color-scheme:light;
+}
+:root[data-theme="papier"]{
+  --paper:#EAE4D9;--surface:#F3EEE5;--surface-elev:#F8F4EC;--hover-surface:#FFFCF6;
+  --ink:#1f1b16;--ink-rgb:31,27,22;--input-bg:#EAE4D9;
+  --head-bg:#1f1b16;--on-head:#F3EEE5;--on-head-rgb:243,238,229;
+}
+:root[data-theme="licht"]{
+  --paper:#F2F3F5;--surface:#FFFFFF;--surface-elev:#F8F9FA;--hover-surface:#EEF0F3;
+  --ink:#15181d;--ink-rgb:21,24,29;--input-bg:#F2F3F5;
+  --head-bg:#15181d;--on-head:#F2F3F5;--on-head-rgb:242,243,245;
+}
+:root[data-theme="donker"]{
+  --paper:#111316;--surface:#1a1d21;--surface-elev:#22262b;--hover-surface:#2a2f35;
+  --ink:#E7E8EA;--ink-rgb:231,232,234;--input-bg:#15181b;
+  --head-bg:#2a2f35;--on-head:#E7E8EA;--on-head-rgb:231,232,234;
+  --err:#ff7b88;--ok-text:#5ee08f;
+  color-scheme:dark;
+}
+:root[data-theme="donker"] .pw-logo-fade{mix-blend-mode:screen;filter:invert(1) grayscale(1);}
+:root[data-accent="blauw"]{--accent:#2563a8;--on-accent:#fff;}
+:root[data-accent="groen"]{--accent:#1f7a4d;--on-accent:#fff;}
+:root[data-accent="terracotta"]{--accent:#b4532f;--on-accent:#fff;}
+:root[data-accent="paars"]{--accent:#6a45a6;--on-accent:#fff;}
+:root[data-theme="donker"][data-accent="inkt"],:root[data-theme="donker"]:not([data-accent]){--accent:#E7E8EA;--on-accent:#111316;}
+.wrap{zoom:var(--zoom);}
+:root[data-motion="off"] *{transition:none !important;animation:none !important;}
+body{transition:background .25s,color .25s;}
+input,select,textarea,button{color:inherit;}
+.proj-pdf-frame,.totp-qr-only,.totp-secret{background:#fff;color:#111;}
+
+/* Header acties */
+.hd{align-items:center;}
+.hd-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.icon-btn{
+  background:var(--surface-elev);border:1px solid var(--line);border-radius:10px;
+  height:38px;min-width:38px;padding:0 11px;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  font-size:13px;font-weight:700;color:var(--ink);cursor:pointer;transition:background .15s,border-color .15s,transform .1s;
+}
+.icon-btn:hover{background:var(--hover-surface);border-color:var(--ink);}
+.icon-btn:active{transform:scale(.97);}
+.icon-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+.icon-btn.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent);}
+.kbd{font-size:11px;font-weight:700;padding:1px 6px;border:1px solid var(--line);border-radius:5px;color:var(--muted);}
+.avatar{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700;color:#fff;flex:none;letter-spacing:.02em;}
+.sync-pill{
+  display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 12px;border-radius:999px;
+  border:1px solid var(--line);background:var(--surface-elev);font-size:12.5px;font-weight:700;color:var(--ink);cursor:pointer;white-space:nowrap;
+}
+.sync-dot{width:9px;height:9px;border-radius:50%;background:var(--done);flex:none;}
+.sync-pill.saving .sync-dot{background:var(--busy);animation:pulse 1s infinite;}
+.sync-pill.error .sync-dot{background:var(--todo);}
+.sync-pill.error{border-color:var(--todo);}
+.sync-pill.offline .sync-dot{background:var(--hold);}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* Weergave-overgang */
+#v.view-enter{animation:viewIn .22s ease;}
+@keyframes viewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* Toasts */
+.toast-stack{position:fixed;right:18px;bottom:18px;z-index:9999;display:flex;flex-direction:column;gap:8px;max-width:min(380px,calc(100vw - 36px));}
+.toast{
+  background:var(--head-bg);color:var(--on-head);border-radius:11px;padding:11px 14px;font-size:14px;font-weight:600;
+  box-shadow:0 10px 30px rgba(0,0,0,.22);display:flex;gap:10px;align-items:center;justify-content:space-between;animation:toastIn .2s ease;
+}
+.toast.err{background:#9b1c2c;color:#fff;}
+.toast button{background:none;border:1px solid rgba(var(--on-head-rgb),.4);color:inherit;border-radius:7px;padding:3px 9px;font-size:12.5px;font-weight:700;cursor:pointer;}
+@keyframes toastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* Snel zoeken (Ctrl+K) */
+.cmdk-back{position:fixed;inset:0;background:rgba(0,0,0,.38);z-index:9000;display:flex;align-items:flex-start;justify-content:center;padding:12vh 16px 16px;animation:toastIn .15s ease;}
+.cmdk{width:min(620px,100%);background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.3);overflow:hidden;}
+.cmdk input{width:100%;border:0;border-bottom:1px solid var(--faint);background:transparent;padding:17px 20px;font-size:17px;outline:none;color:var(--ink);}
+.cmdk-list{max-height:52vh;overflow:auto;padding:6px;}
+.cmdk-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px;border-radius:9px;cursor:pointer;font-size:14.5px;}
+.cmdk-item small{color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;}
+.cmdk-item.sel,.cmdk-item:hover{background:var(--hover-surface);}
+.cmdk-empty{padding:18px;color:var(--muted);font-size:14px;}
+
+/* Instellingen */
+.set-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px;}
+.set-card{background:var(--surface);border:1px solid var(--faint);border-radius:14px;padding:20px 22px;display:flex;flex-direction:column;gap:14px;}
+.set-card h3{font-family:var(--serif);font-weight:400;font-size:22px;}
+.set-card p.hint{font-size:13.5px;color:var(--muted);}
+.set-row{display:flex;flex-direction:column;gap:7px;}
+.set-row > label,.set-label{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);}
+.seg{display:flex;gap:4px;flex-wrap:wrap;background:var(--surface-elev);border:1px solid var(--faint);border-radius:10px;padding:4px;}
+.seg button{background:none;border:0;border-radius:7px;padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer;color:var(--ink);}
+.seg button:hover{background:var(--hov);}
+.seg button.on{background:var(--accent);color:var(--on-accent);}
+.swatches{display:flex;gap:10px;flex-wrap:wrap;}
+.swatch{width:34px;height:34px;border-radius:50%;border:2px solid transparent;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(var(--ink-rgb),.25);transition:transform .12s;}
+.swatch:hover{transform:scale(1.08);}
+.swatch.on{border-color:var(--ink);box-shadow:0 0 0 3px var(--surface) inset;}
+.theme-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+.theme-tile{border:2px solid var(--faint);border-radius:11px;padding:8px;cursor:pointer;text-align:center;font-size:12.5px;font-weight:700;background:var(--surface-elev);color:var(--ink);}
+.theme-tile.on{border-color:var(--accent);}
+.theme-tile .prev{height:38px;border-radius:7px;margin-bottom:6px;display:flex;gap:4px;padding:5px;}
+.theme-tile .prev i{flex:1;border-radius:4px;}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;font-size:14.5px;font-weight:600;cursor:pointer;}
+.toggle input{appearance:none;-webkit-appearance:none;width:42px;height:24px;border-radius:999px;background:rgba(var(--ink-rgb),.2);position:relative;cursor:pointer;transition:background .15s;flex:none;}
+.toggle input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.25);}
+.toggle input:checked{background:var(--accent);}
+.toggle input:checked::after{left:21px;}
+.acct-head{display:flex;align-items:center;gap:14px;}
+.acct-head .avatar{width:52px;height:52px;font-size:19px;}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;}
+.note-mini{font-size:12.5px;color:var(--muted);border-left:3px solid var(--line);padding-left:10px;}
+
+/* Agenda-knoppen in project */
+.cal-links{display:flex;gap:8px;flex-wrap:wrap;}
+.cal-links a,.cal-links button{text-decoration:none;}
+
+/* Projectentabel dashboard */
+.ptable-wrap{overflow-x:auto;}
+.ptable{width:100%;border-collapse:collapse;min-width:720px;}
+.ptable th{text-align:left;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line);}
+.ptable td{padding:10px;border-bottom:1px solid var(--faint);font-size:14px;}
+.ptable tr{cursor:pointer;transition:background .12s;}
+.ptable tbody tr:hover td{background:var(--hover-surface);}
+
+/* PDF-status */
+.pdf-info{font-size:13.5px;color:var(--muted);background:var(--surface-elev);border:1px dashed var(--line);border-radius:9px;padding:10px 13px;}
+
+/* Login: ingelogd blijven */
+.login-remember{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;text-transform:none !important;letter-spacing:0 !important;cursor:pointer;}
+
+/* Mobiele app-navigatie */
+.bottom-nav{display:none;}
+@media(max-width:760px){
+  nav#nav{display:none;}
+  .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px));}
+  .bottom-nav{
+    display:flex;position:fixed;left:0;right:0;bottom:0;z-index:800;background:var(--surface);
+    border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));justify-content:space-around;
+    box-shadow:0 -6px 20px rgba(0,0,0,.08);
+  }
+  .bottom-nav button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;font-weight:700;color:var(--muted);padding:5px 6px;border-radius:9px;cursor:pointer;position:relative;min-width:52px;}
+  .bottom-nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  .bottom-nav button.on{color:var(--ink);background:var(--hov);}
+  .bottom-nav .bn-badge{position:absolute;top:1px;right:8px;background:var(--todo);color:#fff;font-size:10px;border-radius:999px;padding:0 5px;}
+  .hd{padding:14px 16px;}
+  .hd-actions .hide-sm{display:none;}
+  .toast-stack{bottom:calc(84px + env(safe-area-inset-bottom,0px));right:12px;left:12px;max-width:none;}
+  .theme-tiles{grid-template-columns:repeat(2,1fr);}
 }
 </style>
 </head>
@@ -1076,6 +1223,12 @@ nav button.on{
         <button type="button" class="user-link" id="change-user">Uitloggen</button>
       </div>
     </div>
+  </div>
+  <div class="hd-actions" id="hd-actions" style="display:none">
+    <button type="button" class="sync-pill" id="sync-pill" title="Synchronisatiestatus · klik om nu te synchroniseren"><i class="sync-dot"></i><span id="sync-text">Gesynchroniseerd</span></button>
+    <button type="button" class="icon-btn" id="open-cmdk" title="Snel zoeken (Ctrl+K)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span class="hide-sm">Zoeken</span><span class="kbd hide-sm">Ctrl K</span></button>
+    <button type="button" class="icon-btn" id="open-settings" title="Instellingen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="hide-sm">Instellingen</span></button>
+    <span class="avatar" id="hd-avatar" title=""></span>
   </div>
 </div>
 
@@ -1100,7 +1253,7 @@ nav button.on{
       </div>
 
       <div id="register-totp-section" class="totp-box" style="display:none;">
-        <div style="font-size:13.5px;font-weight:700;color:#111;">
+        <div style="font-size:13.5px;font-weight:700;color:var(--ink);">
           Authenticator verplicht (Google Authenticator / iPhone / Samsung)
         </div>
         <div id="totp-setup-panel" class="totp-panel" style="display:flex;">
@@ -1122,6 +1275,7 @@ nav button.on{
         </div>
       </div>
 
+      <label class="login-remember" for="remember-input"><input type="checkbox" id="remember-input"> Ingelogd blijven op dit apparaat</label>
       <div class="login-err" id="login-error"></div>
       <button type="submit" class="login-submit" id="login-submit-btn">Inloggen</button>
     </form>
@@ -1133,6 +1287,9 @@ nav button.on{
   <div id="v"></div>
 </div>
 </div>
+<div class="bottom-nav" id="bottom-nav" style="display:none"></div>
+<div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+<div id="cmdk-root"></div>
 <script>
 var HANDBOOK_WORKER_API = "https://kwaliteit-account-data.thijsdemoor.workers.dev";
 var AUTH_API = "https://kwaliteit-auth-code.thijsdemoor.workers.dev";
@@ -1324,6 +1481,473 @@ var editingLogId = "";
 var editingLogDraft = "";
 
 var ermState = { loading: false, error: null, data: null, offline: false, newCount: 0, changedCodes: {} };
+
+/* ================= App-configuratie (hergebruik voor andere werkvelden) ================= */
+var APP_CONFIG = {
+  title: "Kwaliteitshandboek",
+  subtitle: "Monumentaal schilderwerk",
+  version: "2.0.0",
+  calendarName: "Projecten · Kwaliteitshandboek"
+};
+var PREFS_KEY = "cobalt_kwaliteit_prefs_v1";
+var SESSION_KEY = "cobalt_kwaliteit_session_v1";
+var PROJ_FIELDS = ["name", "projectNumber", "contact", "startDate", "endDate", "priority", "status", "note", "documents", "items", "pdfFields", "deleted"];
+var DEFAULT_PREFS = {
+  theme: "klassiek",
+  accent: "inkt",
+  zoom: 1,
+  motion: true,
+  avatarColor: "#2563a8",
+  startView: "d",
+  calIncludeDone: false,
+  modules: { a: true, k: true, w: true, p: true }
+};
+var prefs = loadPrefs();
+var WARN_SERVER_MSG = "De server bewaart projectwijzigingen niet (of geeft oude gegevens terug). De Cloudflare-worker moet worden bijgewerkt.";
+var syncState = { status: "ok", message: "", lastOkAt: "", failCount: 0, serverMiss: 0 };
+var lastStamp = 0;
+var mergeLocalNewer = false;
+var lastAutoPushAt = 0;
+var retryTimer = null;
+var deferredInstallPrompt = null;
+var swRegistration = null;
+var cmdk = { open: false, q: "", sel: 0, items: [] };
+var clearArmed = false;
+var pdfLoadState = "idle";
+
+function loadPrefs() {
+  var out = JSON.parse(JSON.stringify(DEFAULT_PREFS));
+  try {
+    var raw = JSON.parse(localStorage.getItem(PREFS_KEY));
+    if (raw && typeof raw === "object") {
+      Object.keys(raw).forEach(function (k) { if (k !== "modules") out[k] = raw[k]; });
+      if (raw.modules && typeof raw.modules === "object") Object.assign(out.modules, raw.modules);
+    }
+  } catch (e) {}
+  return out;
+}
+
+function savePrefs() {
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) {}
+  applyPrefs();
+}
+
+function applyPrefs() {
+  var root = document.documentElement;
+  root.setAttribute("data-theme", prefs.theme || "klassiek");
+  root.setAttribute("data-accent", prefs.accent || "inkt");
+  root.setAttribute("data-motion", prefs.motion ? "on" : "off");
+  root.style.setProperty("--zoom", String(prefs.zoom || 1));
+  var meta = document.getElementById("meta-theme-color");
+  if (meta) {
+    var paper = getComputedStyle(root).getPropertyValue("--paper").trim();
+    if (paper) meta.setAttribute("content", paper);
+  }
+  var av = document.getElementById("hd-avatar");
+  if (av) {
+    av.style.background = prefs.avatarColor || "#2563a8";
+    av.textContent = initials(currentUser);
+    av.title = currentUser ? ("Ingelogd als " + currentUser) : "";
+  }
+}
+
+function initials(name) {
+  var parts = String(name || "").trim().split(/[\s._-]+/).filter(Boolean);
+  if (!parts.length) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function moduleOn(v) {
+  if (v === "d" || v === "s") return true;
+  return !prefs.modules || prefs.modules[v] !== false;
+}
+
+/* Monotone tijdstempel per wijziging (per veld), zodat gelijktijdige wijzigingen niet verloren gaan */
+function stampNow() {
+  var n = Date.now();
+  lastStamp = n > lastStamp ? n : lastStamp + 1;
+  return lastStamp;
+}
+
+function fieldTime(p, f) {
+  if (p && p.ft && p.ft[f]) return +p.ft[f] || 0;
+  return Date.parse((p && (p.updatedAt || p.createdAt)) || 0) || 0;
+}
+
+function mergeTwoProjects(a, b, bIsLocal) {
+  var out = Object.assign({}, a, b);
+  out.ft = {};
+  PROJ_FIELDS.forEach(function (f) {
+    var ta = fieldTime(a, f);
+    var tb = fieldTime(b, f);
+    var src, other;
+    if (tb > ta) { src = b; other = a; if (bIsLocal) mergeLocalNewer = true; }
+    else if (ta > tb) { src = a; other = b; }
+    else if (f === "deleted") { src = (b.deleted && !a.deleted) ? b : a; other = src === a ? b : a; }
+    else { src = a; other = b; }
+    out[f] = src[f] !== undefined ? src[f] : other[f];
+    out.ft[f] = Math.max(ta, tb);
+  });
+  var ua = Date.parse(a.updatedAt || 0) || 0;
+  var ub = Date.parse(b.updatedAt || 0) || 0;
+  var newer = ub > ua ? b : a;
+  ["updatedAt", "updatedBy", "lastChangeText", "lastChangeAt", "lastChangeBy"].forEach(function (k) {
+    if (newer[k] !== undefined) out[k] = newer[k];
+  });
+  out.createdAt = a.createdAt || b.createdAt;
+  out.createdBy = a.createdBy || b.createdBy;
+  out.rev = Math.max(+a.rev || 0, +b.rev || 0);
+  return out;
+}
+
+/* Meldingen */
+function toast(msg, opts) {
+  opts = opts || {};
+  var stack = document.getElementById("toast-stack");
+  if (!stack) return;
+  var el = document.createElement("div");
+  el.className = "toast" + (opts.err ? " err" : "");
+  var span = document.createElement("span");
+  span.textContent = msg;
+  el.appendChild(span);
+  if (opts.action) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = opts.action.label;
+    b.addEventListener("click", function () { el.remove(); opts.action.fn(); });
+    el.appendChild(b);
+  }
+  stack.appendChild(el);
+  setTimeout(function () { el.remove(); }, opts.ms || (opts.action ? 12000 : 3800));
+}
+
+/* Synchronisatiestatus */
+function setSync(status, message) {
+  syncState.status = status;
+  syncState.message = message || "";
+  if (status === "ok") {
+    syncState.lastOkAt = new Date().toISOString();
+    syncState.failCount = 0;
+  }
+  renderSyncPill();
+  if (view === "p" && activeProjId) updateProjectDynamicUi(activeProjId);
+}
+
+function renderSyncPill() {
+  var pill = document.getElementById("sync-pill");
+  var txt = document.getElementById("sync-text");
+  if (!pill || !txt) return;
+  var st = syncState.status;
+  if (!hasSync()) st = "local";
+  var labels = {
+    ok: "Gesynchroniseerd",
+    saving: "Synchroniseren…",
+    error: "Sync mislukt",
+    offline: "Offline",
+    warn: "Server-update nodig",
+    local: "Alleen lokaal"
+  };
+  pill.className = "sync-pill " + (st === "warn" ? "error" : st);
+  txt.textContent = labels[st] || st;
+  pill.title = (syncState.message ? syncState.message + " · " : "") +
+    (syncState.lastOkAt ? ("Laatst gesynchroniseerd: " + fmtTime(syncState.lastOkAt)) : "Nog niet gesynchroniseerd") +
+    " · Klik om nu te synchroniseren";
+}
+
+function scheduleRetry() {
+  clearTimeout(retryTimer);
+  var wait = Math.min(60000, 2500 * Math.pow(2, Math.min(syncState.failCount, 5)));
+  retryTimer = setTimeout(function () {
+    if (currentUser && navigator.onLine !== false) save({ silentRender: true });
+  }, wait);
+}
+
+/* Agenda (.ics, Google, Outlook) */
+function addDaysIso(iso, n) {
+  var d = parseIsoDate(iso);
+  if (!d) return iso;
+  d.setDate(d.getDate() + n);
+  return isoFromDate(d);
+}
+
+function icsEsc(t) {
+  return String(t || "").replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/([,;])/g, "\\$1");
+}
+
+function icsFold(line) {
+  var out = [];
+  while (line.length > 74) { out.push(line.slice(0, 74)); line = " " + line.slice(74); }
+  out.push(line);
+  return out.join("\r\n");
+}
+
+function projectCalDetails(p) {
+  var parts = ["Status: " + projectStatusLabel(p.status)];
+  if (p.projectNumber) parts.push("Projectnummer: " + p.projectNumber);
+  if (p.contact) parts.push("Contactpersoon: " + p.contact);
+  if (p.priority) parts.push("Prioriteit: " + p.priority);
+  if (p.note) parts.push("Notities: " + p.note);
+  return parts.join("\n");
+}
+
+function buildIcs(list) {
+  var stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  var lines = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//PlenderWestendorp//Kwaliteitshandboek//NL",
+    "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:" + icsEsc(APP_CONFIG.calendarName)
+  ];
+  list.forEach(function (p) {
+    var span = getProjectSpan(p);
+    if (!span) return;
+    lines.push("BEGIN:VEVENT");
+    lines.push("UID:" + p.id + "@kwaliteitshandboek");
+    lines.push("DTSTAMP:" + stamp);
+    lines.push("DTSTART;VALUE=DATE:" + span.start.replace(/-/g, ""));
+    lines.push("DTEND;VALUE=DATE:" + addDaysIso(span.end, 1).replace(/-/g, ""));
+    lines.push("SUMMARY:" + icsEsc(formatProjectTitle(p)));
+    lines.push("DESCRIPTION:" + icsEsc(projectCalDetails(p)));
+    lines.push("TRANSP:TRANSPARENT");
+    lines.push("END:VEVENT");
+  });
+  lines.push("END:VCALENDAR");
+  return lines.map(icsFold).join("\r\n") + "\r\n";
+}
+
+function downloadBlob(content, filename, type) {
+  var url = URL.createObjectURL(new Blob([content], { type: type }));
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+}
+
+function exportCalendar(list, filename) {
+  var dated = list.filter(function (p) { return !!getProjectSpan(p); });
+  if (!dated.length) { toast("Geen projecten met een begin- of einddatum om te exporteren.", { err: true }); return; }
+  downloadBlob(buildIcs(dated), filename || "projecten.ics", "text/calendar;charset=utf-8");
+  toast(dated.length + (dated.length === 1 ? " project" : " projecten") + " geëxporteerd. Open het bestand om het aan je agenda toe te voegen.");
+}
+
+function googleCalUrl(p) {
+  var span = getProjectSpan(p);
+  if (!span) return "";
+  return "https://calendar.google.com/calendar/render?action=TEMPLATE" +
+    "&text=" + encodeURIComponent(formatProjectTitle(p)) +
+    "&dates=" + span.start.replace(/-/g, "") + "/" + addDaysIso(span.end, 1).replace(/-/g, "") +
+    "&details=" + encodeURIComponent(projectCalDetails(p));
+}
+
+function outlookCalUrl(p) {
+  var span = getProjectSpan(p);
+  if (!span) return "";
+  return "https://outlook.office.com/calendar/0/action/compose?allday=true" +
+    "&subject=" + encodeURIComponent(formatProjectTitle(p)) +
+    "&startdt=" + span.start +
+    "&enddt=" + addDaysIso(span.end, 1) +
+    "&body=" + encodeURIComponent(projectCalDetails(p));
+}
+
+/* Back-up */
+function exportBackup() {
+  var data = {
+    app: APP_CONFIG.title, version: APP_CONFIG.version, exportedAt: new Date().toISOString(), exportedBy: currentUser,
+    statuses: S, projects: P, logs: L, readByUser: readByUser
+  };
+  downloadBlob(JSON.stringify(data, null, 2), "kwaliteitshandboek-backup-" + todayIso() + ".json", "application/json");
+  toast("Back-up gedownload.");
+}
+
+/* ================= Instellingen ================= */
+var THEMES = [
+  { key: "klassiek", label: "Klassiek", c: ["#DDDDDD", "#E5E5E5", "#111"] },
+  { key: "papier", label: "Warm papier", c: ["#EAE4D9", "#F3EEE5", "#1f1b16"] },
+  { key: "licht", label: "Licht", c: ["#F2F3F5", "#FFFFFF", "#15181d"] },
+  { key: "donker", label: "Donker", c: ["#111316", "#1a1d21", "#E7E8EA"] }
+];
+var ACCENTS = [
+  { key: "inkt", label: "Inkt", c: "#111" },
+  { key: "blauw", label: "Blauw", c: "#2563a8" },
+  { key: "groen", label: "Groen", c: "#1f7a4d" },
+  { key: "terracotta", label: "Terracotta", c: "#b4532f" },
+  { key: "paars", label: "Paars", c: "#6a45a6" }
+];
+var AVATAR_COLORS = ["#2563a8", "#1f7a4d", "#b4532f", "#6a45a6", "#c2410c", "#0f766e", "#334155"];
+var MODULE_LABELS = { a: "1 · Afvinklijst", k: "2 · Kenniscentrum", w: "3 · Wijzigingen", p: "4 · Projecten" };
+
+function isStandalone() {
+  return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+}
+
+function settingsView() {
+  var remembered = false;
+  try { remembered = !!localStorage.getItem(SESSION_KEY); } catch (e) {}
+  var isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+  var weergave = '<div class="set-card"><h3>Weergave</h3>' +
+    '<div class="set-row"><span class="set-label">Thema</span><div class="theme-tiles">' +
+    THEMES.map(function (t) {
+      return '<button type="button" class="theme-tile' + (prefs.theme === t.key ? ' on' : '') + '" data-pref="theme" data-val="' + t.key + '">' +
+        '<div class="prev" style="background:' + t.c[0] + '"><i style="background:' + t.c[1] + '"></i><i style="background:' + t.c[2] + ';flex:.35"></i></div>' + esc(t.label) + '</button>';
+    }).join("") + '</div></div>' +
+    '<div class="set-row"><span class="set-label">Accentkleur (knoppen &amp; actieve tabbladen)</span><div class="swatches">' +
+    ACCENTS.map(function (a) {
+      return '<button type="button" class="swatch' + (prefs.accent === a.key ? ' on' : '') + '" title="' + esc(a.label) + '" data-pref="accent" data-val="' + a.key + '" style="background:' + a.c + '"></button>';
+    }).join("") + '</div></div>' +
+    '<div class="set-row"><span class="set-label">Tekstgrootte</span><div class="seg">' +
+    [[0.9, "Compact"], [1, "Normaal"], [1.1, "Groot"], [1.25, "Extra groot"]].map(function (z) {
+      return '<button type="button" class="' + (+prefs.zoom === z[0] ? 'on' : '') + '" data-pref="zoom" data-val="' + z[0] + '">' + z[1] + '</button>';
+    }).join("") + '</div></div>' +
+    '<label class="toggle">Animaties en overgangen<input type="checkbox" data-pref-toggle="motion"' + (prefs.motion ? ' checked' : '') + '></label>' +
+    '<div class="btn-row"><button type="button" class="btn" id="prefs-reset">Standaardweergave herstellen</button></div>' +
+    '<p class="hint">Weergave-instellingen gelden voor dit apparaat.</p></div>';
+
+  var account = '<div class="set-card"><h3>Account</h3>' +
+    '<div class="acct-head"><span class="avatar" style="background:' + esc(prefs.avatarColor) + '">' + esc(initials(currentUser)) + '</span>' +
+    '<div><div style="font-size:18px;font-weight:700;">' + esc(currentUser) + '</div><div style="font-size:13px;color:var(--muted);">Beveiligd met wachtwoord en authenticator</div></div></div>' +
+    '<div class="set-row"><span class="set-label">Kleur profielicoon</span><div class="swatches">' +
+    AVATAR_COLORS.map(function (c) {
+      return '<button type="button" class="swatch' + (prefs.avatarColor === c ? ' on' : '') + '" data-pref="avatarColor" data-val="' + c + '" style="background:' + c + '"></button>';
+    }).join("") + '</div></div>' +
+    '<label class="toggle">Ingelogd blijven op dit apparaat<input type="checkbox" id="remember-toggle"' + (remembered ? ' checked' : '') + '></label>' +
+    '<div class="btn-row"><button type="button" class="btn" id="settings-logout">Uitloggen</button></div>' +
+    '<p class="note-mini">Wachtwoord wijzigen of de authenticator opnieuw koppelen kan pas als de auth-worker daar een functie voor krijgt.</p></div>';
+
+  var agenda = '<div class="set-card"><h3>Agenda koppelen</h3>' +
+    '<p class="hint">Exporteer de projectplanning naar Outlook, Google Agenda of Apple Agenda. Per project kun je ook een losse afspraak toevoegen (knoppen bij de data in het project).</p>' +
+    '<label class="toggle">Afgeronde projecten meenemen<input type="checkbox" data-pref-toggle="calIncludeDone"' + (prefs.calIncludeDone ? ' checked' : '') + '></label>' +
+    '<div class="btn-row"><button type="button" class="btn-dark" id="cal-export-all">Alle projecten exporteren (.ics)</button></div>' +
+    '<p class="note-mini">Dit is een momentopname. Voor een agenda die vanzelf meebeweegt (abonnement) is een extra route in de Cloudflare-worker nodig.</p></div>';
+
+  var app = '<div class="set-card"><h3>App</h3>' +
+    (isStandalone()
+      ? '<p class="hint">Je gebruikt het handboek als geïnstalleerde app.</p>'
+      : (deferredInstallPrompt
+        ? '<p class="hint">Installeer het handboek als app: eigen icoon, opent in een eigen venster en werkt sneller.</p><div class="btn-row"><button type="button" class="btn-dark" id="install-app">Installeren als app</button></div>'
+        : '<p class="hint">' + (isIos
+          ? 'Op iPhone/iPad: tik in Safari op <strong>Deel</strong> en kies <strong>Zet op beginscherm</strong>.'
+          : 'Installeren kan via het browsermenu (bijv. Chrome/Edge: <strong>Installeren</strong> of <strong>App installeren</strong>).') + '</p>')) +
+    '<div class="btn-row"><button type="button" class="btn" id="check-update">Controleren op updates</button></div>' +
+    '<p class="hint">Versie ' + esc(APP_CONFIG.version) + '</p>' +
+    '<div class="set-row"><span class="set-label">Openen met</span><div class="seg">' +
+    [["d", "Dashboard"], ["a", "Afvinklijst"], ["p", "Projecten"], ["planning", "Planning"]].map(function (o) {
+      return '<button type="button" class="' + (prefs.startView === o[0] ? 'on' : '') + '" data-pref="startView" data-val="' + o[0] + '">' + o[1] + '</button>';
+    }).join("") + '</div></div></div>';
+
+  var modules = '<div class="set-card"><h3>Onderdelen</h3>' +
+    '<p class="hint">Verberg onderdelen die je op dit apparaat niet gebruikt. Gegevens blijven bewaard.</p>' +
+    Object.keys(MODULE_LABELS).map(function (k) {
+      return '<label class="toggle">' + MODULE_LABELS[k] + '<input type="checkbox" data-module="' + k + '"' + (moduleOn(k) ? ' checked' : '') + '></label>';
+    }).join("") + '</div>';
+
+  var data = '<div class="set-card"><h3>Gegevens &amp; synchronisatie</h3>' +
+    '<p class="hint">Status: <strong>' + esc(document.getElementById("sync-text") ? document.getElementById("sync-text").textContent : "") + '</strong>' +
+    (syncState.message ? ' · ' + esc(syncState.message) : '') +
+    (syncState.lastOkAt ? '<br>Laatst gesynchroniseerd: ' + esc(fmtTime(syncState.lastOkAt)) : '') + '</p>' +
+    '<div class="btn-row"><button type="button" class="btn" id="sync-now">Nu synchroniseren</button>' +
+    '<button type="button" class="btn" id="export-backup">Back-up downloaden (.json)</button></div>' +
+    '<div class="btn-row"><button type="button" class="btn-danger' + (clearArmed ? ' armed' : '') + '" id="clear-local">' + (clearArmed ? 'Klik nogmaals: lokale kopie wissen' : 'Lokale kopie op dit apparaat wissen') + '</button></div>' +
+    '<p class="note-mini">Wissen verwijdert alleen de kopie op dit apparaat; de gedeelde gegevens in de cloud blijven staan en worden opnieuw geladen.</p></div>';
+
+  return '<div class="bar"><h2 class="h2">Instellingen</h2></div><div class="set-grid">' +
+    weergave + account + agenda + app + modules + data + '</div>';
+}
+
+function setPref(key, val) {
+  if (key === "zoom") val = +val;
+  prefs[key] = val;
+  savePrefs();
+  render();
+}
+
+/* ================= Snel zoeken (Ctrl+K) ================= */
+function buildCmdkItems(q) {
+  var items = [];
+  var views = [["d", "Dashboard"], ["a", "Afvinklijst"], ["k", "Kenniscentrum"], ["w", "Wijzigingen"], ["p", "Projecten"], ["s", "Instellingen"]];
+  views.forEach(function (v) {
+    if (moduleOn(v[0])) items.push({ label: v[1], kind: "Ga naar", run: function () { go(v[0]); } });
+  });
+  items.push({ label: "Planning (kalender)", kind: "Ga naar", run: function () { dashSubView = "planning"; go("d"); } });
+  items.push({ label: "Nieuw project aanmaken", kind: "Actie", run: function () { go("p"); setTimeout(function () { var el = document.getElementById("new-project-name"); if (el) el.focus(); }, 30); } });
+  items.push({ label: "Planning exporteren naar agenda (.ics)", kind: "Actie", run: function () { exportCalendar(calendarProjects(), "projecten.ics"); } });
+  items.push({ label: "Donker thema aan/uit", kind: "Actie", run: function () { setPref("theme", prefs.theme === "donker" ? "klassiek" : "donker"); } });
+  getActiveProjects().forEach(function (p) {
+    items.push({
+      label: formatProjectTitle(p) + (p.contact ? " · " + p.contact : ""),
+      kind: "Project · " + projectStatusLabel(p.status),
+      run: function () { openProjectById(p.id); }
+    });
+  });
+  D.forEach(function (d, i) {
+    d.t.forEach(function (t, j) {
+      items.push({ label: t, kind: "Handboek · " + statusLabel(S[sid(i, j)] || "todo"), run: function () { ch = i; go("a"); } });
+    });
+  });
+  var qq = String(q || "").trim().toLowerCase();
+  if (!qq) return items.slice(0, 12);
+  return items.filter(function (it) { return (it.label + " " + it.kind).toLowerCase().indexOf(qq) !== -1; }).slice(0, 30);
+}
+
+function openCmdk() {
+  if (!currentUser) return;
+  cmdk.open = true;
+  cmdk.q = "";
+  cmdk.sel = 0;
+  renderCmdk(true);
+}
+
+function closeCmdk() {
+  cmdk.open = false;
+  document.getElementById("cmdk-root").innerHTML = "";
+}
+
+function renderCmdk(focus) {
+  var root = document.getElementById("cmdk-root");
+  if (!cmdk.open) { root.innerHTML = ""; return; }
+  cmdk.items = buildCmdkItems(cmdk.q);
+  if (cmdk.sel >= cmdk.items.length) cmdk.sel = Math.max(0, cmdk.items.length - 1);
+  var listHtml = cmdk.items.length
+    ? cmdk.items.map(function (it, idx) {
+        return '<div class="cmdk-item' + (idx === cmdk.sel ? ' sel' : '') + '" data-cmdk-idx="' + idx + '"><span>' + esc(it.label) + '</span><small>' + esc(it.kind) + '</small></div>';
+      }).join("")
+    : '<div class="cmdk-empty">Niets gevonden.</div>';
+  if (focus || !root.querySelector(".cmdk")) {
+    root.innerHTML = '<div class="cmdk-back" id="cmdk-back"><div class="cmdk" role="dialog" aria-label="Snel zoeken">' +
+      '<input id="cmdk-input" type="text" autocomplete="off" placeholder="Zoek project, taak, onderdeel of actie…" value="' + esc(cmdk.q) + '">' +
+      '<div class="cmdk-list" id="cmdk-list">' + listHtml + '</div></div></div>';
+    var inp = document.getElementById("cmdk-input");
+    if (inp) inp.focus();
+  } else {
+    document.getElementById("cmdk-list").innerHTML = listHtml;
+    var selEl = root.querySelector(".cmdk-item.sel");
+    if (selEl) selEl.scrollIntoView({ block: "nearest" });
+  }
+}
+
+function runCmdk(idx) {
+  var it = cmdk.items[idx];
+  closeCmdk();
+  if (it) it.run();
+}
+
+function calendarProjects() {
+  return getActiveProjects().filter(function (p) {
+    return prefs.calIncludeDone || normalizeProjectStatus(p.status) !== "done";
+  });
+}
+
+var NAV_ICONS = {
+  d: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>',
+  a: '<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5"/></svg>',
+  k: '<svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7"/></svg>',
+  w: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  p: '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  s: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>'
+};
+
 
 try { localStorage.removeItem(USER_KEY); } catch (e) {}
 try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
@@ -1670,7 +2294,7 @@ function updateProjectDynamicUi(projId) {
       statusEl.textContent = "Opslaan…";
     } else if (projSaveMsg.id === projId && projSaveMsg.text) {
       statusEl.className = "proj-autosave-pill";
-      statusEl.textContent = projSaveMsg.text;
+      statusEl.textContent = projSaveMsg.text + ((syncState.status === "error" || syncState.status === "offline" || syncState.status === "warn") ? " · alleen op dit apparaat" : "");
     } else {
       statusEl.className = "proj-autosave-pill";
       statusEl.textContent = "Autosave actief";
@@ -1688,6 +2312,12 @@ function updateProjectDynamicUi(projId) {
   var fname = buildProjectPdfFilename(draft.name || item.name);
   if (pdfTitleEl) pdfTitleEl.textContent = fname;
   if (pdfDlEl) pdfDlEl.setAttribute("download", fname);
+}
+
+function refreshCalRow(projId) {
+  var row = document.getElementById("proj-cal-row");
+  var item = P.find(function (x) { return x.id === projId && !x.deleted; });
+  if (row && item) row.outerHTML = projectCalendarRow(item);
 }
 
 function scheduleProjectAutosave(projId, delayMs, fieldKey) {
@@ -1803,7 +2433,17 @@ function commitProjectAutosave(projId, opts) {
     return;
   }
 
-  var nowIso = new Date().toISOString();
+  var st = stampNow();
+  var nowIso = new Date(st).toISOString();
+  var nextItemsJson = JSON.stringify(Array.isArray(draft.items) ? draft.items : []);
+  item.ft = Object.assign({}, item.ft || {});
+  [
+    ["name", prevName !== cleanName], ["projectNumber", prevNum !== nextNum], ["contact", prevContact !== nextContact],
+    ["startDate", prevStart !== nextStart], ["endDate", prevEnd !== nextEnd], ["priority", prevPrio !== nextPrio],
+    ["status", prevStatus !== nextStatus], ["note", prevNote !== nextNote], ["pdfFields", pdfChanged],
+    ["documents", docsChanged], ["items", nextItemsJson !== JSON.stringify(item.items || [])]
+  ].forEach(function (pair) { if (pair[1]) item.ft[pair[0]] = st; });
+  item.rev = (+item.rev || 0) + 1;
   item.name = cleanName;
   item.projectNumber = nextNum;
   item.contact = nextContact;
@@ -1886,46 +2526,106 @@ function commitProjectAutosave(projId, opts) {
   }
 }
 
+function projectCalendarRow(proj) {
+  var span = getProjectSpan(proj);
+  if (!span) {
+    return '<div class="proj-doc-meta" id="proj-cal-row">Vul een begin- of einddatum in om dit project in de planning en je agenda te zetten.</div>';
+  }
+  return '<div class="cal-links" id="proj-cal-row">' +
+    '<span class="proj-doc-meta" style="align-self:center;">In agenda zetten:</span>' +
+    '<a class="btn" href="' + esc(outlookCalUrl(proj)) + '" target="_blank" rel="noopener">Outlook</a>' +
+    '<a class="btn" href="' + esc(googleCalUrl(proj)) + '" target="_blank" rel="noopener">Google Agenda</a>' +
+    '<button type="button" class="btn" data-ics-proj="' + esc(proj.id) + '">.ics (Apple/overig)</button>' +
+    '</div>';
+}
+
+function pdfInfoHtml() {
+  if (pdfLoadState === "loading" || pdfLoadState === "idle") return '<div class="pdf-info">PDF-sjabloon laden…</div>';
+  if (pdfLoadState === "nolib") return '<div class="pdf-info">De PDF-bibliotheek kon niet laden (geen internet?). De PDF is wel te bekijken, maar invullen lukt pas als de bibliotheek geladen is.</div>';
+  if (pdfLoadState === "error") return '<div class="pdf-info">Het bestand “' + esc(TEMPLATE_DOC_FILE) + '” is niet gevonden naast index.html. Zet de PDF in dezelfde map op de server.</div>';
+  if (pdfLoadState === "nofields") return '<div class="pdf-info">Deze PDF bevat geen invulvelden (formuliervelden). Maak in Adobe Acrobat via <strong>Formulier voorbereiden</strong> velden aan; daarna verschijnen ze hieronder automatisch en wordt per project een ingevulde PDF gemaakt.</div>';
+  return '<div class="pdf-info">Vul de velden hieronder in: per project wordt automatisch een ingevulde kopie van de PDF gemaakt (bekijken en downloaden via de knoppen hierboven). Het originele sjabloon blijft ongewijzigd.</div>';
+}
+
 function buildProjectPdfFilename(projName) {
   var safe = String(projName || "Project").replace(/[\\/:*?"<>|]/g, "-").trim();
   return "Checklists URL 4009 - " + (safe || "Project") + ".pdf";
 }
 
+function pdfFieldLabel(name) {
+  return String(name || "").replace(/[_]+/g, " ").replace(/\.(?=\S)/g, " · ").trim();
+}
+
+function waitForPdfLib(maxMs) {
+  return new Promise(function (resolve) {
+    var start = Date.now();
+    (function check() {
+      if (window.PDFLib) return resolve(true);
+      if (Date.now() - start > maxMs) return resolve(false);
+      setTimeout(check, 150);
+    })();
+  });
+}
+
+function refreshPdfInfo() {
+  if (view === "p" && activeProjId && !isTypingInProjectEditor()) render();
+}
+
 function loadPdfTemplateFields() {
-  if (pdfFieldsLoaded || !window.PDFLib) return Promise.resolve();
-  return fetch(TEMPLATE_DOC_PATH, { cache: "no-store" })
-    .then(function (res) {
-      if (!res.ok) throw new Error("PDF niet gevonden");
-      return res.arrayBuffer();
-    })
-    .then(function (buf) {
-      pdfTemplateBytes = buf;
-      return window.PDFLib.PDFDocument.load(buf, { ignoreEncryption: true });
-    })
-    .then(function (pdfDoc) {
-      pdfFieldsLoaded = true;
-      var defs = [];
-      try {
-        var form = pdfDoc.getForm();
-        form.getFields().forEach(function (f) {
-          var ctor = f.constructor ? f.constructor.name : "";
-          var type = "text";
-          if (ctor.indexOf("CheckBox") !== -1) type = "checkbox";
-          else if (ctor.indexOf("Dropdown") !== -1 || ctor.indexOf("OptionList") !== -1) type = "dropdown";
-          defs.push({
-            name: f.getName(),
-            type: type,
-            options: type === "dropdown" && typeof f.getOptions === "function" ? f.getOptions() : []
+  if (pdfFieldsLoaded) return Promise.resolve();
+  if (loadPdfTemplateFields.pending) return loadPdfTemplateFields.pending;
+  pdfLoadState = "loading";
+  loadPdfTemplateFields.pending = waitForPdfLib(8000).then(function (hasLib) {
+    if (!hasLib) {
+      pdfLoadState = "nolib";
+      loadPdfTemplateFields.pending = null;
+      refreshPdfInfo();
+      return;
+    }
+    return fetch(TEMPLATE_DOC_PATH, { cache: "no-store" })
+      .then(function (res) {
+        if (!res.ok) throw new Error("PDF niet gevonden");
+        return res.arrayBuffer();
+      })
+      .then(function (buf) {
+        pdfTemplateBytes = buf;
+        return window.PDFLib.PDFDocument.load(buf, { ignoreEncryption: true });
+      })
+      .then(function (pdfDoc) {
+        pdfFieldsLoaded = true;
+        var defs = [];
+        try {
+          var form = pdfDoc.getForm();
+          form.getFields().forEach(function (f) {
+            var ctor = f.constructor ? f.constructor.name : "";
+            var type = "text";
+            if (ctor.indexOf("CheckBox") !== -1) type = "checkbox";
+            else if (ctor.indexOf("Dropdown") !== -1 || ctor.indexOf("OptionList") !== -1) type = "dropdown";
+            else if (ctor.indexOf("Button") !== -1 || ctor.indexOf("Signature") !== -1 || ctor.indexOf("RadioGroup") !== -1) return;
+            defs.push({
+              name: f.getName(),
+              type: type,
+              options: type === "dropdown" && typeof f.getOptions === "function" ? f.getOptions() : []
+            });
           });
-        });
-      } catch (e) {}
-      pdfFieldDefs = defs;
-      if (defs.length > 0 && view === "p" && activeProjId) {
-        var sel = getActiveProjects().find(function (x) { return x.id === activeProjId; });
-        if (sel) rebuildProjectPdfBlob(sel);
-      }
-    })
-    .catch(function () { pdfFieldsLoaded = true; });
+        } catch (e) {}
+        pdfFieldDefs = defs;
+        pdfLoadState = defs.length ? "ok" : "nofields";
+        loadPdfTemplateFields.pending = null;
+        if (defs.length > 0 && view === "p" && activeProjId) {
+          var sel = getActiveProjects().find(function (x) { return x.id === activeProjId; });
+          if (sel) rebuildProjectPdfBlob(sel);
+        }
+        refreshPdfInfo();
+      })
+      .catch(function () {
+        pdfFieldsLoaded = true;
+        pdfLoadState = "error";
+        loadPdfTemplateFields.pending = null;
+        refreshPdfInfo();
+      });
+  });
+  return loadPdfTemplateFields.pending;
 }
 
 function rebuildProjectPdfBlob(proj) {
@@ -2013,8 +2713,13 @@ function createProjectFolder(rawName) {
     items: [],
     pdfFields: {},
     note: "",
-    deleted: false
+    deleted: false,
+    rev: 1,
+    ft: {}
   };
+  var createStamp = stampNow();
+  PROJ_FIELDS.forEach(function (f) { folder.ft[f] = createStamp; });
+  folder.createdAt = folder.updatedAt = folder.lastChangeAt = new Date(createStamp).toISOString();
   P.unshift(folder);
   activeProjId = id;
   projNameDraft = "";
@@ -2030,6 +2735,7 @@ function createProjectFolder(rawName) {
   if (cleanStart) noteParts.push("Geschatte begindatum: " + formatDateNl(cleanStart));
   if (cleanEnd) noteParts.push("Geschatte einddatum: " + formatDateNl(cleanEnd));
   addChangeLog("Nieuw project aangemaakt: " + formatProjectTitle(folder), noteParts.join("\n"), "", "project");
+  toast("Project “" + formatProjectTitle(folder) + "” aangemaakt.");
 
   save();
   render();
@@ -2107,37 +2813,40 @@ function deleteProject(projId) {
   projAutosaveTimer = null;
   projAutosaveId = "";
   item.deleted = true;
+  item.ft = Object.assign({}, item.ft || {});
+  item.ft.deleted = stampNow();
+  item.rev = (+item.rev || 0) + 1;
   item.updatedBy = currentUser || "Onbekend";
-  item.updatedAt = new Date().toISOString();
+  item.updatedAt = new Date(item.ft.deleted).toISOString();
   delete projDrafts[projId];
   projDelArmedId = "";
   clearTimeout(projDelTimer);
   activeProjId = "";
   addChangeLog("Project verwijderd: " + formatProjectTitle(item), "", "", "project");
+  toast("Project “" + formatProjectTitle(item) + "” verwijderd.");
   save();
   render();
 }
 
-function mergeProjects(listA, listB) {
+function mergeProjects(remoteList, localList) {
   var map = {};
-  var merged = [];
-  [].concat(Array.isArray(listA) ? listA : [], Array.isArray(listB) ? listB : []).forEach(function (item) {
+  var order = [];
+  (Array.isArray(remoteList) ? remoteList : []).forEach(function (item) {
+    if (!item || !item.id) return;
+    if (!map[item.id]) order.push(item.id);
+    map[item.id] = map[item.id] ? mergeTwoProjects(map[item.id], item, false) : Object.assign({}, item);
+  });
+  (Array.isArray(localList) ? localList : []).forEach(function (item) {
     if (!item || !item.id) return;
     if (!map[item.id]) {
+      order.push(item.id);
       map[item.id] = Object.assign({}, item);
-      merged.push(map[item.id]);
+      mergeLocalNewer = true;
     } else {
-      var prev = map[item.id];
-      var prevUpd = prev.updatedAt ? Date.parse(prev.updatedAt) : (prev.createdAt ? Date.parse(prev.createdAt) : 0);
-      var nextUpd = item.updatedAt ? Date.parse(item.updatedAt) : (item.createdAt ? Date.parse(item.createdAt) : 0);
-      if (nextUpd > prevUpd || (nextUpd === prevUpd && item.deleted && !prev.deleted)) {
-        var idx = merged.indexOf(prev);
-        var updatedObj = Object.assign({}, prev, item);
-        map[item.id] = updatedObj;
-        if (idx !== -1) merged[idx] = updatedObj;
-      }
+      map[item.id] = mergeTwoProjects(map[item.id], item, true);
     }
   });
+  var merged = order.map(function (id) { return map[id]; });
   merged.sort(function (a, b) {
     return (Date.parse(b.createdAt || 0) || 0) - (Date.parse(a.createdAt || 0) || 0);
   });
@@ -2248,7 +2957,12 @@ function saveLocal() {
     localStorage.setItem(PROJECTS_KEY, JSON.stringify(P));
     localStorage.setItem(READ_MAP_KEY, JSON.stringify(readByUser));
     if (lastUpdatedAt) localStorage.setItem(META_KEY, lastUpdatedAt);
-  } catch (e) {}
+  } catch (e) {
+    if (!saveLocal.warned) {
+      saveLocal.warned = true;
+      toast("De opslag op dit apparaat is vol (meestal door grote bijlagen). Wijzigingen worden wel naar de cloud gestuurd.", { err: true, ms: 9000 });
+    }
+  }
 }
 
 function hasSync() {
@@ -2275,6 +2989,8 @@ function save(opts) {
     return;
   }
   savingInFlight = true;
+  clearTimeout(retryTimer);
+  setSync("saving");
   var sentPatch = Object.assign({}, pendingStatusPatch);
 
   fetch(ACCOUNT_DATA_API.trim(), {
@@ -2297,16 +3013,31 @@ function save(opts) {
     })
   })
     .then(function (res) {
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      return res.json();
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) {
+          var msg = (data && data.error) || ("HTTP " + res.status);
+          if (res.status === 401 || res.status === 403) msg = "Sessie verlopen of geen toegang — log opnieuw in. (" + msg + ")";
+          if (res.status === 413) msg = "Gegevens te groot voor de server (vaak door bijlagen). (" + msg + ")";
+          var err = new Error(msg);
+          err.status = res.status;
+          throw err;
+        }
+        if (data && data.ok === false) throw new Error(data.error || "Server weigerde de wijziging.");
+        return data;
+      });
     })
     .then(function (resp) {
       saveRetryCount = 0;
+      lastAutoPushAt = Date.now();
+      if (syncState.serverMiss >= 3) setSync("warn", WARN_SERVER_MSG); else setSync("ok");
       Object.keys(sentPatch).forEach(function (k) {
         if (pendingStatusPatch[k] === sentPatch[k]) delete pendingStatusPatch[k];
       });
       if (resp && resp.ok) {
-        if (Array.isArray(resp.projects)) P = mergeProjects(resp.projects, P);
+        if (Array.isArray(resp.projects)) {
+          mergeLocalNewer = false;
+          P = mergeProjects(resp.projects, P);
+        }
         if (resp.statuses && typeof resp.statuses === "object") {
           S = isReset ? Object.assign({}, resp.statuses) : Object.assign({}, resp.statuses, pendingStatusPatch);
         }
@@ -2336,18 +3067,22 @@ function save(opts) {
         updateProjectDynamicUi(activeProjId);
       }
     })
-    .catch(function () {
+    .catch(function (err) {
       savingInFlight = false;
+      syncState.failCount++;
+      var offline = navigator.onLine === false;
+      setSync(offline ? "offline" : "error", offline ? "Geen internet — wijzigingen staan veilig op dit apparaat." : ((err && err.message) || "Onbekende fout"));
+      if (!offline && syncState.failCount === 2) {
+        toast("Synchroniseren mislukt: " + syncState.message, { err: true, action: { label: "Opnieuw", fn: function () { save(); } } });
+      }
       if (saveQueued) {
         var nextReset = saveQueuedReset;
         saveQueued = false;
         saveQueuedReset = false;
         save({ reset: nextReset, silentRender: isSilent });
-      } else if (saveRetryCount < 3) {
-        saveRetryCount++;
-        setTimeout(function () {
-          if (currentUser) save({ reset: isReset, silentRender: isSilent });
-        }, 2500);
+      } else if (!(err && (err.status === 401 || err.status === 403))) {
+        saveQueuedReset = saveQueuedReset || isReset;
+        scheduleRetry();
       }
     });
 }
@@ -2381,13 +3116,33 @@ function loadAccountData(forceRender) {
       var prevR = JSON.stringify(readByUser);
 
       S = Object.assign({}, remoteStatuses, pendingStatusPatch);
-      if (remoteProjects.length > 0) {
+      mergeLocalNewer = false;
+      var localProjCount = P.length;
+      if (remoteProjects.length > 0 || localProjCount > 0) {
         P = mergeProjects(remoteProjects, P);
         Object.keys(projDrafts).forEach(function (pid) {
           if (projDrafts[pid] && !projDrafts[pid].dirty) delete projDrafts[pid];
         });
       }
+      var remoteLogIds = {};
+      remoteLogs.forEach(function (x) { if (x && x.id) remoteLogIds[x.id] = true; });
+      var localLogsMissing = L.some(function (x) { return x && x.id && !remoteLogIds[x.id]; });
       if (remoteLogs.length > 0) L = mergeLogs(remoteLogs, L);
+      if (syncState.status !== "error" && syncState.status !== "offline") setSync(syncState.serverMiss >= 3 ? "warn" : "ok", syncState.serverMiss >= 3 ? WARN_SERVER_MSG : "");
+      var needsPush = mergeLocalNewer || Object.keys(pendingStatusPatch).length > 0 || (localLogsMissing && remoteLogs.length > 0);
+      if (needsPush) {
+        if (lastAutoPushAt && (Date.now() - lastAutoPushAt) < 60000 && mergeLocalNewer) {
+          syncState.serverMiss++;
+          if (syncState.serverMiss >= 3) setSync("warn", WARN_SERVER_MSG);
+        }
+        if (!lastAutoPushAt || (Date.now() - lastAutoPushAt) > 20000) {
+          lastAutoPushAt = Date.now();
+          setTimeout(function () { save({ silentRender: true }); }, 50);
+        }
+      } else {
+        syncState.serverMiss = 0;
+        if (syncState.status === "warn") setSync("ok");
+      }
       if (payload.readByUser && typeof payload.readByUser === "object") {
         readByUser = mergeReadByUser(payload.readByUser, readByUser);
       } else if (Array.isArray(payload.readIds) && currentUser) {
@@ -2564,16 +3319,23 @@ function syncLoginState() {
   var appEl = document.getElementById("app-shell");
   var userBar = document.getElementById("user-bar");
   var loggedUserEl = document.getElementById("logged-user");
+  var actions = document.getElementById("hd-actions");
+  var bottomNav = document.getElementById("bottom-nav");
   if (!currentUser) {
     loginEl.style.display = "block";
     appEl.style.display = "none";
     userBar.style.display = "none";
+    if (actions) actions.style.display = "none";
+    if (bottomNav) bottomNav.style.display = "none";
   } else {
     loginEl.style.display = "none";
     appEl.style.display = "block";
     userBar.style.display = "flex";
     loggedUserEl.textContent = currentUser;
+    if (actions) actions.style.display = "flex";
+    if (bottomNav) bottomNav.style.display = "";
   }
+  applyPrefs();
 }
 
 function setUserName(name) {
@@ -2581,6 +3343,8 @@ function setUserName(name) {
   if (!clean) return;
   currentUser = clean;
   getUserReadIds(currentUser);
+  if (prefs.startView === "planning") { view = "d"; dashSubView = "planning"; }
+  else if (prefs.startView && moduleOn(prefs.startView)) view = prefs.startView;
   syncLoginState();
   render();
   loadAccountData(true);
@@ -2681,15 +3445,25 @@ function nav() {
   var nb = unreadKc > 0 ? '<span class="badge">' + unreadKc + '</span>' : "";
   var unread = getUnreadCount();
   var lb = unread > 0 ? '<span class="badge">' + unread + '</span>' : "";
-  document.getElementById("nav").innerHTML = [
-    ["d", "Dashboard"],
-    ["a", "1 · Afvinklijst"],
-    ["k", "2 · Kenniscentrum" + nb],
-    ["w", "3 · Wijzigingen" + lb],
-    ["p", "4 · Projecten"]
-  ].map(function (x) {
+  var entries = [
+    ["d", "Dashboard", "Dashboard", 0],
+    ["a", "1 · Afvinklijst", "Afvinklijst", 0],
+    ["k", "2 · Kenniscentrum" + nb, "Kennis", unreadKc],
+    ["w", "3 · Wijzigingen" + lb, "Wijzigingen", unread],
+    ["p", "4 · Projecten", "Projecten", 0]
+  ].filter(function (x) { return moduleOn(x[0]); });
+  document.getElementById("nav").innerHTML = entries.map(function (x) {
     return '<button data-v="' + x[0] + '" class="' + (view == x[0] ? "on" : "") + '">' + x[1] + '</button>';
   }).join("");
+  var bn = document.getElementById("bottom-nav");
+  if (bn) {
+    bn.innerHTML = entries.concat([["s", "", "Instellingen", 0]]).map(function (x) {
+      return '<button type="button" data-v="' + x[0] + '" class="' + (view == x[0] ? "on" : "") + '">' + NAV_ICONS[x[0]] +
+        (x[3] > 0 ? '<span class="bn-badge">' + x[3] + '</span>' : '') + '<span>' + x[2] + '</span></button>';
+    }).join("");
+  }
+  var sb = document.getElementById("open-settings");
+  if (sb) sb.classList.toggle("on", view === "s");
 }
 
 function dashHeaderBar() {
@@ -2881,6 +3655,29 @@ function dashProjecten() {
     '<div class="panel-title"><span>Verlopen deadlines</span></div>' +
     renderDeadlineRows(overdueList, true) +
     '</div>' +
+    '</div>' +
+
+    '<div class="panel-card" style="margin-top:22px;">' +
+    '<div class="panel-title"><span>Alle projecten' + (projDashYear === "all" ? '' : (' · ' + esc(projDashYear))) + '</span><span style="font-size:12.5px;color:var(--muted);font-family:var(--sans);">Klik op een rij om het project te openen</span></div>' +
+    (filtered.length
+      ? '<div class="ptable-wrap"><table class="ptable"><thead><tr><th>Nr.</th><th>Project</th><th>Klant / contact</th><th>Begin</th><th>Eind</th><th>Prioriteit</th><th>Status</th></tr></thead><tbody>' +
+        filtered.slice().sort(function (a, b) {
+          var sa = (getProjectSpan(a) || {}).start || "9999";
+          var sb = (getProjectSpan(b) || {}).start || "9999";
+          return sa.localeCompare(sb);
+        }).map(function (p) {
+          var st = normalizeProjectStatus(p.status);
+          return '<tr data-open-proj="' + esc(p.id) + '">' +
+            '<td>' + esc(p.projectNumber || "—") + '</td>' +
+            '<td><strong>' + esc(p.name) + '</strong></td>' +
+            '<td>' + esc(p.contact || "—") + '</td>' +
+            '<td>' + (parseIsoDate(p.startDate) ? formatDateNl(p.startDate) : "—") + '</td>' +
+            '<td>' + (parseIsoDate(p.endDate) ? formatDateNl(p.endDate) : "—") + '</td>' +
+            '<td>' + (p.priority === "Hoog" ? '<span class="prio-pill hoog">Hoog</span>' : esc(p.priority || "Normaal")) + '</td>' +
+            '<td><span class="proj-status-pill"><i class="dot" style="background:' + projectStatusColor(st) + '"></i>' + esc(projectStatusLabel(st)) + '</span></td>' +
+            '</tr>';
+        }).join("") + '</tbody></table></div>'
+      : '<div style="font-size:14px;color:var(--muted);">Nog geen projecten.</div>') +
     '</div>';
 }
 
@@ -3055,10 +3852,11 @@ function dashPlanning() {
     }).join("") + '</select>' +
     '<button type="button" class="btn" id="cal-next-month">→</button>' +
     '<button type="button" class="btn" id="cal-today-btn">Vandaag</button>' +
+    '<button type="button" class="btn" id="cal-export-all">Exporteer naar agenda (.ics)</button>' +
     '</div>' +
     '<div style="display:flex;gap:14px;font-size:13.5px;font-weight:700;color:var(--muted);">' +
-    '<span>Projecten deze maand: <strong style="color:#111;">' + monthItems.length + '</strong></span>' +
-    '<span>· Openstaand: <strong style="color:#111;">' + monthOpenCount + '</strong></span>' +
+    '<span>Projecten deze maand: <strong style="color:var(--ink);">' + monthItems.length + '</strong></span>' +
+    '<span>· Openstaand: <strong style="color:var(--ink);">' + monthOpenCount + '</strong></span>' +
     '</div>' +
     '</div>' +
 
@@ -3098,7 +3896,7 @@ function chk() {
     var itemSid = sid(ch, j);
     var isPending = pendingTaskNote && pendingTaskNote.sid === itemSid;
     var s = isPending ? pendingTaskNote.nextStatus : (S[itemSid] || "todo");
-    var borderCol = s == "done" ? "var(--done)" : (s == "busy" ? "var(--busy)" : "#111");
+    var borderCol = s == "done" ? "var(--done)" : (s == "busy" ? "var(--busy)" : "var(--ink)");
     var currentDraft = isPending ? (draftNotes[itemSid] || "") : "";
     var noteHtml = isPending
       ? '<div class="note-box">' +
@@ -3245,17 +4043,17 @@ function projecten() {
         if (def.type === "checkbox") {
           return '<label class="proj-pdf-field" style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;">' +
             '<input type="checkbox" data-pdf-field="' + esc(def.name) + '"' + (val ? ' checked' : '') + '>' +
-            '<span style="font-size:13.5px;font-weight:600;color:#111;">' + esc(def.name) + '</span></label>';
+            '<span style="font-size:13.5px;font-weight:600;color:var(--ink);">' + esc(pdfFieldLabel(def.name)) + '</span></label>';
         }
         if (def.type === "dropdown" && def.options && def.options.length) {
-          return '<div class="proj-pdf-field"><label>' + esc(def.name) + '</label>' +
+          return '<div class="proj-pdf-field"><label>' + esc(pdfFieldLabel(def.name)) + '</label>' +
             '<select class="proj-create-inp" data-pdf-field="' + esc(def.name) + '">' +
             '<option value="">— Kies —</option>' +
             def.options.map(function (opt) {
               return '<option value="' + esc(opt) + '"' + (String(val || "") === String(opt) ? ' selected' : '') + '>' + esc(opt) + '</option>';
             }).join("") + '</select></div>';
         }
-        return '<div class="proj-pdf-field"><label>' + esc(def.name) + '</label>' +
+        return '<div class="proj-pdf-field"><label>' + esc(pdfFieldLabel(def.name)) + '</label>' +
           '<input type="text" data-pdf-field="' + esc(def.name) + '" value="' + esc(val || "") + '" placeholder="Vul in…"></div>';
       }).join("") +
       '</div></div>';
@@ -3268,8 +4066,7 @@ function projecten() {
     '<button type="button" class="btn" id="proj-jump-planning">Bekijk in planning →</button>' +
     '</div>' +
     '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">' +
-    '<span id="proj-autosave-status" class="' + autosaveCls + '">' + esc(autosaveTxt) + '</span>' +
-    '<button type="button" class="btn-dark" id="proj-save-now">Opslaan</button>' +
+    '<button type="button" id="proj-autosave-status" class="' + autosaveCls + '" title="Wijzigingen worden automatisch opgeslagen. Klik om direct op te slaan (of Ctrl+S).">' + esc(autosaveTxt) + '</button>' +
     '<span class="proj-doc-meta">Aangemaakt op ' + esc(fmtTime(selected.createdAt)) + ' door ' + esc(selected.createdBy || "Onbekend") + '</span>' +
     '</div>' +
     '</div>' +
@@ -3306,6 +4103,7 @@ function projecten() {
     }).join("") +
     '</select></div>' +
     '</div>' +
+    projectCalendarRow(selected) +
 
     '<div class="proj-field">' +
     '<label for="proj-edit-note">Notities</label>' +
@@ -3330,6 +4128,7 @@ function projecten() {
     '<a class="btn" id="proj-pdf-open-link" style="text-decoration:none;display:inline-flex;align-items:center;" href="' + esc(activePdfUrl) + '" target="_blank" rel="noopener">Open PDF →</a>' +
     '<a class="btn" id="proj-pdf-dl-link" style="text-decoration:none;display:inline-flex;align-items:center;" href="' + esc(activePdfUrl) + '" download="' + esc(docDownloadName) + '">Download</a>' +
     '</div></div>' +
+    pdfInfoHtml() +
     (projShowPdf ? '<iframe class="proj-pdf-frame" id="proj-pdf-iframe" src="' + esc(activePdfUrl) + '#view=FitH" title="' + esc(docDownloadName) + '"></iframe>' : '') +
     '</div>' +
 
@@ -3500,7 +4299,9 @@ function render() {
   else if (view == "a") document.getElementById("v").innerHTML = chk();
   else if (view == "w") document.getElementById("v").innerHTML = wijzigingen();
   else if (view == "p") document.getElementById("v").innerHTML = projecten();
+  else if (view == "s") document.getElementById("v").innerHTML = settingsView();
   else document.getElementById("v").innerHTML = kc();
+  renderSyncPill();
 
   if (pendingTaskNote) {
     var noteEl = document.querySelector('[data-note-input="' + pendingTaskNote.sid + '"]');
@@ -3522,11 +4323,22 @@ function go(v) {
     activeProjId = "";
     loadPdfTemplateFields();
   }
+  if (!moduleOn(v)) v = "d";
+  if (v !== "s") clearArmed = false;
   view = v;
   if (v == "k" && ar === 0) markErmSeen();
   render();
+  animateView();
   loadAccountData(false);
   window.scrollTo(0, 0);
+}
+
+function animateView() {
+  var el = document.getElementById("v");
+  if (!el || !prefs.motion) return;
+  el.classList.remove("view-enter");
+  void el.offsetWidth;
+  el.classList.add("view-enter");
 }
 
 function openProjectById(projId) {
@@ -3609,6 +4421,12 @@ document.getElementById("login-form").addEventListener("submit", function (e) {
       }
       sessionToken = result.data.sessionToken || "";
       totpChallenge = null;
+      var rememberEl = document.getElementById("remember-input");
+      try {
+        if (rememberEl && rememberEl.checked) localStorage.setItem(SESSION_KEY, JSON.stringify({ user: result.data.username, token: sessionToken }));
+        else localStorage.removeItem(SESSION_KEY);
+      } catch (e) {}
+      syncState.failCount = 0;
       passInp.value = "";
       regTotpInp.value = "";
       loginTotpInp.value = "";
@@ -3621,8 +4439,12 @@ document.getElementById("login-form").addEventListener("submit", function (e) {
     });
 });
 
-document.getElementById("change-user").addEventListener("click", function () {
+document.getElementById("change-user").addEventListener("click", function () { logout(); });
+
+function logout() {
   flushPendingProjectAutosave();
+  try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+  view = "d";
   currentUser = "";
   sessionToken = "";
   totpChallenge = null;
@@ -3641,7 +4463,7 @@ document.getElementById("change-user").addEventListener("click", function () {
   document.getElementById("login-error").textContent = "";
   setAuthMode("login");
   setTimeout(function () { document.getElementById("username-input").focus(); }, 20);
-});
+}
 
 document.addEventListener("input", function (e) {
   if (e.target.id === "erm-search") {
@@ -3731,7 +4553,31 @@ document.addEventListener("focusout", function (e) {
   }
 });
 
+document.addEventListener("input", function (e) {
+  if (e.target.id === "cmdk-input") { cmdk.q = e.target.value; cmdk.sel = 0; renderCmdk(false); }
+});
+
 document.addEventListener("keydown", function (e) {
+  var mod = e.ctrlKey || e.metaKey;
+  if (mod && (e.key === "k" || e.key === "K")) {
+    e.preventDefault();
+    if (cmdk.open) closeCmdk(); else openCmdk();
+    return;
+  }
+  if (mod && (e.key === "s" || e.key === "S") && currentUser) {
+    e.preventDefault();
+    flushPendingProjectAutosave();
+    save({ silentRender: true });
+    toast("Opgeslagen.");
+    return;
+  }
+  if (cmdk.open) {
+    if (e.key === "Escape") { e.preventDefault(); return closeCmdk(); }
+    if (e.key === "ArrowDown") { e.preventDefault(); cmdk.sel = Math.min(cmdk.items.length - 1, cmdk.sel + 1); return renderCmdk(false); }
+    if (e.key === "ArrowUp") { e.preventDefault(); cmdk.sel = Math.max(0, cmdk.sel - 1); return renderCmdk(false); }
+    if (e.key === "Enter") { e.preventDefault(); return runCmdk(cmdk.sel); }
+    return;
+  }
   if (e.target && e.target.id === "new-project-name" && e.key === "Enter") {
     e.preventDefault();
     createProjectFolder(e.target.value);
@@ -3755,10 +4601,79 @@ document.addEventListener("click", function (e) {
     return render();
   }
 
+  if (e.target.id === "hd-avatar") return go("s");
+  var cmdkItem = e.target.closest("[data-cmdk-idx]");
+  if (cmdkItem) return runCmdk(+cmdkItem.dataset.cmdkIdx);
+  if (e.target.id === "cmdk-back") return closeCmdk();
+
   var t = e.target.closest("button");
   if (t) {
     var d = t.dataset;
     if (t.id == "dash-refresh") return refreshDashboardInPlace();
+    if (t.id === "open-settings") return go(view === "s" ? "d" : "s");
+    if (t.id === "open-cmdk") return openCmdk();
+    if (t.id === "sync-pill" || t.id === "sync-now") {
+      flushPendingProjectAutosave();
+      syncState.failCount = 0;
+      save({ silentRender: true });
+      if (syncState.message && syncState.status !== "ok") toast(syncState.message, { err: syncState.status === "error" || syncState.status === "warn" });
+      return;
+    }
+    if (d.pref) return setPref(d.pref, d.val);
+    if (t.id === "prefs-reset") {
+      var keepModules = prefs.modules;
+      prefs = JSON.parse(JSON.stringify(DEFAULT_PREFS));
+      prefs.modules = keepModules;
+      savePrefs();
+      return render();
+    }
+    if (t.id === "settings-logout") return logout();
+    if (t.id === "cal-export-all") return exportCalendar(calendarProjects(), "projecten.ics");
+    if (d.icsProj) {
+      var icsP = getActiveProjects().find(function (x) { return x.id === d.icsProj; });
+      if (icsP) exportCalendar([icsP], buildProjectPdfFilename(icsP.name).replace(/^Checklists URL 4009 - /, "").replace(/\.pdf$/, ".ics"));
+      return;
+    }
+    if (t.id === "export-backup") return exportBackup();
+    if (t.id === "install-app" && deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      deferredInstallPrompt.userChoice.finally(function () { deferredInstallPrompt = null; render(); });
+      return;
+    }
+    if (t.id === "check-update") {
+      if (swRegistration) {
+        swRegistration.update().then(function () {
+          if (swRegistration.waiting) showUpdateToast();
+          else toast("Je gebruikt de nieuwste versie.");
+        }).catch(function () { toast("Controleren mislukt.", { err: true }); });
+      } else {
+        location.reload();
+      }
+      return;
+    }
+    if (t.id === "clear-local") {
+      if (!clearArmed) {
+        clearArmed = true;
+        setTimeout(function () { clearArmed = false; if (view === "s") render(); }, 5000);
+        return render();
+      }
+      clearArmed = false;
+      [KEY, LOG_KEY, PROJECTS_KEY, READ_MAP_KEY, META_KEY].forEach(function (k) { try { localStorage.removeItem(k); } catch (err2) {} });
+      S = {}; L = []; P = []; projDrafts = {}; pendingStatusPatch = {};
+      toast("Lokale kopie gewist. Gegevens worden opnieuw uit de cloud geladen.");
+      render();
+      return loadAccountData(true);
+    }
+    if (t.id == "proj-autosave-status" && activeProjId) {
+      clearTimeout(projAutosaveTimer);
+      projAutosaveTimer = null;
+      projAutosaveId = "";
+      var curDraft = projDrafts[activeProjId];
+      if (curDraft) curDraft.dirty = true;
+      commitProjectAutosave(activeProjId, { silentRender: true, noCoalesce: true });
+      save({ silentRender: true });
+      return;
+    }
     if (d.dsub) {
       flushPendingProjectAutosave();
       dashSubView = d.dsub;
@@ -3787,12 +4702,6 @@ document.addEventListener("click", function (e) {
     }
     if (t.id === "cal-clear-day") { planSelectedDate = ""; return render(); }
     if (d.pstatFilter) { projStatusFilter = d.pstatFilter; return render(); }
-    if (t.id == "proj-save-now" && activeProjId) {
-      clearTimeout(projAutosaveTimer);
-      projAutosaveTimer = null;
-      projAutosaveId = "";
-      return commitProjectAutosave(activeProjId, { silentRender: true, noCoalesce: true });
-    }
     if (t.id == "proj-back-list") {
       flushPendingProjectAutosave();
       activeProjId = "";
@@ -3873,6 +4782,24 @@ document.getElementById("home").addEventListener("click", function () {
 });
 
 document.addEventListener("change", function (e) {
+  if (e.target.dataset && e.target.dataset.prefToggle) {
+    prefs[e.target.dataset.prefToggle] = !!e.target.checked;
+    savePrefs();
+    return render();
+  }
+  if (e.target.dataset && e.target.dataset.module) {
+    prefs.modules[e.target.dataset.module] = !!e.target.checked;
+    savePrefs();
+    return render();
+  }
+  if (e.target.id === "remember-toggle") {
+    try {
+      if (e.target.checked && sessionToken) localStorage.setItem(SESSION_KEY, JSON.stringify({ user: currentUser, token: sessionToken }));
+      else localStorage.removeItem(SESSION_KEY);
+    } catch (err) {}
+    toast(e.target.checked ? "Je blijft ingelogd op dit apparaat." : "Je wordt na het sluiten uitgelogd.");
+    return;
+  }
   if (e.target.id === "proj-dash-year") { projDashYear = e.target.value; return render(); }
   if (e.target.id === "cal-month-sel") { planMonth = +e.target.value; planSelectedDate = ""; return render(); }
   if (e.target.id === "cal-year-sel") { planYear = +e.target.value; planSelectedDate = ""; return render(); }
@@ -3923,6 +4850,7 @@ document.addEventListener("change", function (e) {
         projAutosaveTimer = null;
         projAutosaveId = "";
         commitProjectAutosave(selProj.id, { silentRender: true, noCoalesce: true });
+        refreshCalRow(selProj.id);
       }
       return;
     }
@@ -3934,6 +4862,7 @@ document.addEventListener("change", function (e) {
         projAutosaveTimer = null;
         projAutosaveId = "";
         commitProjectAutosave(selProj.id, { silentRender: true, noCoalesce: true });
+        refreshCalRow(selProj.id);
       }
       return;
     }
@@ -3971,9 +4900,57 @@ document.addEventListener("change", function (e) {
 
 window.addEventListener("beforeunload", function () { flushPendingProjectAutosave(); });
 
+document.getElementById("home").innerHTML = esc(APP_CONFIG.title) + "<br>" + esc(APP_CONFIG.subtitle);
+document.title = APP_CONFIG.title + " " + APP_CONFIG.subtitle;
+applyPrefs();
 setAuthMode("login");
-syncLoginState();
+(function restoreSession() {
+  try {
+    var sess = JSON.parse(localStorage.getItem(SESSION_KEY));
+    if (sess && sess.user) {
+      sessionToken = sess.token || "";
+      var rememberEl = document.getElementById("remember-input");
+      if (rememberEl) rememberEl.checked = true;
+      setUserName(sess.user);
+      return;
+    }
+  } catch (e) {}
+  syncLoginState();
+})();
 loadErm(false);
+
+window.addEventListener("online", function () {
+  if (!currentUser) return;
+  toast("Weer online — synchroniseren…");
+  syncState.failCount = 0;
+  save({ silentRender: true });
+});
+window.addEventListener("offline", function () {
+  if (currentUser) setSync("offline", "Geen internet — wijzigingen staan veilig op dit apparaat.");
+});
+window.addEventListener("beforeinstallprompt", function (e) {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  if (view === "s") render();
+});
+window.addEventListener("appinstalled", function () {
+  deferredInstallPrompt = null;
+  toast("Geïnstalleerd als app.");
+});
+
+function showUpdateToast() {
+  toast("Er is een nieuwe versie van het handboek beschikbaar.", {
+    action: {
+      label: "Vernieuwen",
+      fn: function () {
+        flushPendingProjectAutosave();
+        if (swRegistration && swRegistration.waiting) swRegistration.waiting.postMessage({ type: "SKIP_WAITING" });
+        setTimeout(function () { location.reload(); }, 600);
+      }
+    },
+    ms: 30000
+  });
+}
 
 if (hasSync()) {
   setInterval(function () {
@@ -3995,7 +4972,25 @@ if (isConfigured()) {
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", function () {
-    navigator.serviceWorker.register("./sw.js").catch(function () {});
+    navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(function (reg) {
+      swRegistration = reg;
+      if (reg.waiting && navigator.serviceWorker.controller) showUpdateToast();
+      reg.addEventListener("updatefound", function () {
+        var nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener("statechange", function () {
+          if (nw.state === "installed" && navigator.serviceWorker.controller) showUpdateToast();
+        });
+      });
+      setInterval(function () { reg.update().catch(function () {}); }, 30 * 60 * 1000);
+    }).catch(function () {});
+    var reloading = false;
+    var hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (reloading || !hadController) return;
+      reloading = true;
+      location.reload();
+    });
   });
 }
 </script>
