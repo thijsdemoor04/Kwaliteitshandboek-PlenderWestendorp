@@ -1248,6 +1248,30 @@ input,select,textarea,button{color:inherit;}
 .status-history{font-size:12.5px;color:var(--muted);}
 .tl-prio{display:inline-block;background:var(--ink);color:var(--paper);border-radius:4px;font-size:10.5px;padding:0 5px;margin-right:6px;line-height:16px;}
 .tl-name{padding:3px 10px;}
+
+/* v3: dossier, rollen, functies */
+.dossier-pill{display:inline-flex;align-items:center;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--surface-elev);color:var(--ink);white-space:nowrap;}
+.dossier-pill.ready{background:rgba(46,204,113,.18);border-color:var(--done);color:var(--ok-text);}
+.step-list{display:flex;flex-direction:column;gap:6px;}
+.step-row{display:grid;grid-template-columns:118px minmax(180px,1fr) minmax(200px,1.3fr);gap:10px;align-items:center;background:var(--surface-elev);border:1px solid var(--faint);border-left:4px solid var(--line);border-radius:9px;padding:8px 10px;}
+.step-row.st-done{border-left-color:var(--done);}
+.step-row.st-busy{border-left-color:var(--busy);}
+.step-row.st-nvt{opacity:.6;}
+.step-row select{padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--input-bg);font-size:13.5px;font-weight:600;}
+.step-title{font-size:14.5px;font-weight:700;}
+.step-ref{font-size:12px;color:var(--muted);}
+.step-note{padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--input-bg);font-size:13.5px;outline:none;width:100%;}
+.step-note:focus{border-color:var(--ink);}
+.user-list{display:flex;flex-direction:column;gap:8px;}
+.user-row{display:flex;align-items:center;gap:10px;}
+.user-row .user-name{flex:1;font-weight:700;font-size:14.5px;}
+.user-row small{color:var(--muted);font-weight:600;}
+.feat-list{display:flex;flex-direction:column;gap:6px;}
+.feat-row{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;}
+.feat-row span{flex:1;}
+.feat-row small{color:var(--muted);font-size:12.5px;}
+.role-banner{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--plan);border-radius:10px;padding:10px 14px;font-size:14px;font-weight:600;margin-bottom:16px;}
+@media(max-width:760px){.step-row{grid-template-columns:1fr;}}
 </style>
 </head>
 <body>
@@ -1524,7 +1548,7 @@ var ermState = { loading: false, error: null, data: null, offline: false, newCou
 var APP_CONFIG = {
   title: "Kwaliteitshandboek",
   subtitle: "Monumentaal schilderwerk",
-  version: "2.0.0",
+  version: "3.0.0",
   calendarName: "Projecten · Kwaliteitshandboek"
 };
 var PREFS_KEY = "cobalt_kwaliteit_prefs_v1";
@@ -1541,6 +1565,9 @@ var DEFAULT_PREFS = {
   planView: "maand",
   planCompact: true,
   planHidden: {},
+  remind: true,
+  remindDays: 7,
+  remindPush: false,
   modules: { a: true, k: true, w: true, p: true }
 };
 var prefs = loadPrefs();
@@ -1850,7 +1877,7 @@ function settingsView() {
 
   var account = '<div class="set-card"><h3>Account</h3>' +
     '<div class="acct-head"><span class="avatar" style="background:' + esc(prefs.avatarColor) + '">' + esc(initials(currentUser)) + '</span>' +
-    '<div><div style="font-size:18px;font-weight:700;">' + esc(currentUser) + '</div><div style="font-size:13px;color:var(--muted);">Beveiligd met wachtwoord en authenticator</div></div></div>' +
+    '<div><div style="font-size:18px;font-weight:700;">' + esc(currentUser) + '</div><div style="font-size:13px;color:var(--muted);">Rol: <strong>' + esc(ROLE_LABELS[myRole] || myRole) + '</strong> · ' + esc(ROLE_INFO[myRole] || "") + '</div></div></div>' +
     '<div class="set-row"><span class="set-label">Kleur profielicoon</span><div class="swatches">' +
     AVATAR_COLORS.map(function (c) {
       return '<button type="button" class="swatch' + (prefs.avatarColor === c ? ' on' : '') + '" data-pref="avatarColor" data-val="' + c + '" style="background:' + c + '"></button>';
@@ -1863,7 +1890,9 @@ function settingsView() {
     '<p class="hint">Zet de <strong>einddatum</strong> van elk project als hele-dag-afspraak in Outlook, Google Agenda of Apple Agenda. Per project kan dat ook los (knoppen bij de data in het project).</p>' +
     '<label class="toggle">Afgeronde projecten meenemen<input type="checkbox" data-pref-toggle="calIncludeDone"' + (prefs.calIncludeDone ? ' checked' : '') + '></label>' +
     '<div class="btn-row"><button type="button" class="btn-dark" id="cal-export-all">Einddata exporteren (.ics)</button></div>' +
-    '<p class="note-mini">Dit is een momentopname. Voor een agenda die vanzelf meebeweegt (abonnement) is een extra route in de Cloudflare-worker nodig.</p></div>';
+    (FEATURES.calendar
+      ? '<p class="note-mini">Agenda-abonnement staat aan. Abonneer je in Outlook via <em>Agenda toevoegen → Abonneren via internet</em> op:<br><code style="word-break:break-all;">' + esc(dataUrl("/calendar.ics")) + '?key=JOUW_CALENDAR_KEY</code><br>Die agenda werkt zichzelf bij.</p>'
+      : '<p class="note-mini">Het .ics-bestand is een momentopname. Stel CALENDAR_KEY in bij de worker voor een agenda die vanzelf meebeweegt.</p>') + '</div>';
 
   var app = '<div class="set-card"><h3>App</h3>' +
     (isStandalone()
@@ -1890,17 +1919,18 @@ function settingsView() {
     '<p class="hint">Status: <strong>' + esc(document.getElementById("sync-text") ? document.getElementById("sync-text").textContent : "") + '</strong>' +
     (syncState.message ? ' · ' + esc(syncState.message) : '') +
     (syncState.lastOkAt ? '<br>Laatst gesynchroniseerd: ' + esc(fmtTime(syncState.lastOkAt)) : '') + '</p>' +
+    serverStatusHtml() +
     '<div class="btn-row"><button type="button" class="btn" id="sync-now">Nu synchroniseren</button>' +
     '<button type="button" class="btn" id="export-backup">Back-up downloaden (.json)</button></div>' +
     '<div class="btn-row"><button type="button" class="btn-danger' + (clearArmed ? ' armed' : '') + '" id="clear-local">' + (clearArmed ? 'Klik nogmaals: lokale kopie wissen' : 'Lokale kopie op dit apparaat wissen') + '</button></div>' +
     '<p class="note-mini">Wissen verwijdert alleen de kopie op dit apparaat; de gedeelde gegevens in de cloud blijven staan en worden opnieuw geladen.</p></div>';
 
   return '<div class="bar"><h2 class="h2">Instellingen</h2></div><div class="set-grid">' +
-    weergave + account + agenda + app + modules + data + '</div>';
+    weergave + account + usersCard() + remindersCard() + agenda + app + modules + data + '</div>';
 }
 
 function setPref(key, val) {
-  if (key === "zoom") val = +val;
+  if (key === "zoom" || key === "remindDays") val = +val;
   if (val === "true") val = true;
   if (val === "false") val = false;
   prefs[key] = val;
@@ -2425,6 +2455,11 @@ function syncDomFieldsIntoDraft(projId) {
 function commitProjectAutosave(projId, opts) {
   var item = P.find(function (x) { return x.id === projId && !x.deleted; });
   if (!item) return;
+  if (!canEdit()) {
+    if (projDrafts[projId]) delete projDrafts[projId];
+    toast("Je hebt alleen leesrechten.", { err: true });
+    return;
+  }
   syncDomFieldsIntoDraft(projId);
   var draft = getProjectDraft(item);
   var cleanName = String(draft.name || "").trim();
@@ -2459,7 +2494,8 @@ function commitProjectAutosave(projId, opts) {
 
   var pdfChanged = JSON.stringify(nextPdfFields) !== prevPdfJson;
   var docsChanged = JSON.stringify(nextDocs) !== prevDocsJson;
-  var changed = prevName !== cleanName ||
+  var itemsChangedEarly = JSON.stringify(Array.isArray(draft.items) ? draft.items : []) !== JSON.stringify(item.items || []);
+  var changed = itemsChangedEarly || prevName !== cleanName ||
     prevNum !== nextNum ||
     prevContact !== nextContact ||
     prevStart !== nextStart ||
@@ -2538,6 +2574,10 @@ function commitProjectAutosave(projId, opts) {
   }
   if (pdfChanged) {
     summaryParts.push("PDF-checklist bijgewerkt");
+  }
+  if (itemsChangedEarly) {
+    var prMsg = projectProgress({ items: draft.items });
+    summaryParts.push("Projectdossier bijgewerkt (" + prMsg.done + "/" + prMsg.total + ")");
   }
   if (opts && opts.customLogNote) {
     summaryParts.push(opts.customLogNote);
@@ -2725,6 +2765,7 @@ function createProjectFolder(rawName) {
   var inpStart = document.getElementById("new-project-start");
   var inpEnd = document.getElementById("new-project-end");
 
+  if (!canEdit()) { toast("Je hebt alleen leesrechten.", { err: true }); return; }
   var cleanName = String(inpName ? inpName.value : (rawName || projNameDraft)).trim();
   if (!cleanName) {
     projErr = "Vul een projectnaam in om een project aan te maken.";
@@ -2803,16 +2844,51 @@ function handleFinancialFileUpload(projId, fileList) {
   var accepted = [];
 
   files.forEach(function (f) {
-    if (f.size > maxBytes) rejected.push(f.name);
+    if (f.size > maxBytes && !FEATURES.files) rejected.push(f.name);
     else accepted.push(f);
   });
 
-  docUploadErr = rejected.length ? ("Te groot (max. 1,5 MB per bestand): " + rejected.join(", ")) : "";
+  docUploadErr = rejected.length ? ("Te groot (max. 1,5 MB per bestand zonder R2-opslag): " + rejected.join(", ")) : "";
   if (!accepted.length) { render(); return; }
 
   var draft = getProjectDraft(item);
   var remaining = accepted.length;
   var addedNames = [];
+
+  if (FEATURES.files) {
+    var bigLimit = 20 * 1024 * 1024;
+    var tooBig = files.filter(function (f) { return f.size > bigLimit; }).map(function (f) { return f.name; });
+    var okFiles = files.filter(function (f) { return f.size <= bigLimit; });
+    docUploadErr = tooBig.length ? ("Te groot (max. 20 MB per bestand): " + tooBig.join(", ")) : "";
+    if (!okFiles.length) { render(); return; }
+    toast("Uploaden: " + okFiles.length + (okFiles.length === 1 ? " bestand" : " bestanden") + "…");
+    Promise.all(okFiles.map(function (file) {
+      var docId = "doc-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6);
+      return uploadFileToR2(projId, docId, file).then(function (res) {
+        draft.documents.unshift({
+          id: docId,
+          fileName: file.name,
+          r2Key: res.key,
+          mimeType: file.type || "",
+          size: file.size || 0,
+          addedBy: currentUser || "Onbekend",
+          addedAt: new Date().toISOString()
+        });
+        addedNames.push(file.name);
+      }).catch(function (err) {
+        docUploadErr = (docUploadErr ? docUploadErr + " · " : "") + file.name + ": " + err.message;
+      });
+    })).then(function () {
+      if (addedNames.length) {
+        draft.dirty = true;
+        commitProjectAutosave(projId, { silentRender: false, noCoalesce: true, customLogNote: "Financieel bestand toegevoegd: " + addedNames.join(", ") });
+        toast(addedNames.length + (addedNames.length === 1 ? " bestand" : " bestanden") + " veilig opgeslagen.");
+      } else {
+        render();
+      }
+    });
+    return;
+  }
 
   accepted.forEach(function (file) {
     var reader = new FileReader();
@@ -3048,7 +3124,7 @@ function save(opts) {
   fetch(ACCOUNT_DATA_API.trim(), {
     method: "POST",
     cache: "no-store",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({
       scope: SHARED_SCOPE,
       user: currentUser,
@@ -3068,6 +3144,10 @@ function save(opts) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (!res.ok) {
           var msg = (data && data.error) || ("HTTP " + res.status);
+          if (res.status === 401) {
+            savingInFlight = false;
+            sessionExpired();
+          }
           if (res.status === 401 || res.status === 403) msg = "Sessie verlopen of geen toegang — log opnieuw in. (" + msg + ")";
           if (res.status === 413) msg = "Gegevens te groot voor de server (vaak door bijlagen). (" + msg + ")";
           var err = new Error(msg);
@@ -3086,6 +3166,7 @@ function save(opts) {
         if (pendingStatusPatch[k] === sentPatch[k]) delete pendingStatusPatch[k];
       });
       if (resp && resp.ok) {
+        applyServerMeta(resp);
         if (Array.isArray(resp.projects)) {
           mergeLocalNewer = false;
           P = mergeProjects(resp.projects, P);
@@ -3150,12 +3231,14 @@ function loadAccountData(forceRender) {
     "&actor=" + encodeURIComponent(currentUser) +
     "&_t=" + Date.now();
 
-  return fetch(url, { cache: "no-store" })
+  return fetch(url, { cache: "no-store", headers: authHeaders() })
     .then(function (res) {
+      if (res.status === 401) { sessionExpired(); throw new Error("401"); }
       if (!res.ok) throw new Error("HTTP " + res.status);
       return res.json();
     })
     .then(function (payload) {
+      if (payload && payload.ok) applyServerMeta(payload);
       if (savingInFlight || saveQueued || projAutosaveTimer || hasAnyDirtyProjectDraft() || !payload || !payload.ok) return;
       var remoteStatuses = (payload.statuses && typeof payload.statuses === "object") ? payload.statuses : {};
       var remoteLogs = Array.isArray(payload.logs) ? payload.logs : [];
@@ -3400,6 +3483,11 @@ function setUserName(name) {
   syncLoginState();
   render();
   loadAccountData(true);
+  fetchHealth().then(function () {
+    if (view === "s") render();
+    setTimeout(migrateInlineDocs, 4000);
+  });
+  setTimeout(function () { checkReminders(false); }, 2500);
 }
 
 function checkUpdates(data) {
@@ -3550,7 +3638,7 @@ function dashHandboek() {
       return '<button class="dc" data-c="' + i + '"><h3 class="h2">' + d.c + '</h3><div class="row"><div class="pie" style="background:' + pie(r, m) + '"></div><div class="lg">' + lg(r) + '</div></div><span class="go">Naar afvinklijst →</span></button>';
     }).join("") + '</div>' +
     '<div class="dash-tools">' +
-    '<button class="rs' + (rsArmed ? ' armed' : '') + '" id="rs">' + (rsArmed ? 'Zeker weten? Klik nogmaals om alles te resetten' : 'Alle statussen terugzetten') + '</button></div>';
+    (isAdmin() ? '<button class="rs' + (rsArmed ? ' armed' : '') + '" id="rs">' + (rsArmed ? 'Zeker weten? Klik nogmaals om alles te resetten' : 'Alle statussen terugzetten') + '</button>' : '') + '</div>';
 }
 
 function getAvailableProjectYears(projects) {
@@ -3712,7 +3800,7 @@ function dashProjecten() {
     '<div class="panel-card" style="margin-top:22px;">' +
     '<div class="panel-title"><span>Alle projecten' + (projDashYear === "all" ? '' : (' · ' + esc(projDashYear))) + '</span><span style="font-size:12.5px;color:var(--muted);font-family:var(--sans);">Klik op een rij om het project te openen</span></div>' +
     (filtered.length
-      ? '<div class="ptable-wrap"><table class="ptable"><thead><tr><th>Nr.</th><th>Project</th><th>Klant / contact</th><th>Begin</th><th>Eind</th><th>Prioriteit</th><th>Status</th></tr></thead><tbody>' +
+      ? '<div class="ptable-wrap"><table class="ptable"><thead><tr><th>Nr.</th><th>Project</th><th>Klant / contact</th><th>Begin</th><th>Eind</th><th>Prioriteit</th><th>Dossier</th><th>Status</th></tr></thead><tbody>' +
         filtered.slice().sort(function (a, b) {
           var sa = (getProjectSpan(a) || {}).start || "9999";
           var sb = (getProjectSpan(b) || {}).start || "9999";
@@ -3726,11 +3814,440 @@ function dashProjecten() {
             '<td>' + (parseIsoDate(p.startDate) ? formatDateNl(p.startDate) : "—") + '</td>' +
             '<td>' + (parseIsoDate(p.endDate) ? formatDateNl(p.endDate) : "—") + '</td>' +
             '<td>' + (p.priority === "Hoog" ? '<span class="prio-pill hoog">Hoog</span>' : esc(p.priority || "Normaal")) + '</td>' +
+            '<td>' + progressPill(p) + '</td>' +
             '<td><span class="proj-status-pill"><i class="dot" style="background:' + projectStatusColor(st) + '"></i>' + esc(projectStatusLabel(st)) + '</span></td>' +
             '</tr>';
         }).join("") + '</tbody></table></div>'
       : '<div style="font-size:14px;color:var(--muted);">Nog geen projecten.</div>') +
     '</div>';
+}
+
+
+/* ================= v3: beveiliging, rollen, R2-bijlagen, projectdossier, herinneringen ================= */
+var FEATURES = {};
+var WORKER_VER = "";
+var myRole = "medewerker";
+var knownUsersList = [];
+var tokenSource = "";
+var migratingDocs = false;
+var REMIND_SEEN_KEY = "cobalt_kwaliteit_remind_seen_v1";
+
+var ROLE_LABELS = { beheerder: "Beheerder", medewerker: "Medewerker", lezer: "Alleen lezen" };
+var ROLE_INFO = {
+  beheerder: "Alles, inclusief projecten verwijderen, statussen resetten en rollen beheren.",
+  medewerker: "Projecten aanmaken en bijwerken, afvinken en bijlagen toevoegen. Niet verwijderen of resetten.",
+  lezer: "Alles bekijken, niets wijzigen."
+};
+
+/* Projectdossier: vaste stappen volgens het restauratieproces (hoofdstuk 4 / URL 4009) */
+var PROJECT_STEPS = [
+  { id: "s-opname", title: "Bouwtechnische opname", ref: "4.2.1 · Opnameformulier", ch: 3 },
+  { id: "s-vergunning", title: "Vergunningen gecontroleerd", ref: "4.2.2", ch: 3 },
+  { id: "s-contract", title: "Contractvorming", ref: "4.2.3 · Checklist contractvorming", ch: 3 },
+  { id: "s-onderaanneming", title: "Onderaannemers beoordeeld", ref: "4.2.4 · Beoordeling leveranciers", ch: 3 },
+  { id: "s-werkvoorbereiding", title: "Werkvoorbereiding", ref: "4.2.5 · Checklist werkvoorbereiding", ch: 3 },
+  { id: "s-uitvoering", title: "Uitvoering volgens URL 4009", ref: "4.2.6 · PDF-checklist URL 4009", ch: 3 },
+  { id: "s-goedkeur", title: "Goedkeurmomenten vastgelegd", ref: "4.3", ch: 3 },
+  { id: "s-oplevering", title: "Oplevering", ref: "4.2.7 · Opleverformulier", ch: 3 },
+  { id: "s-evaluatie", title: "Nazorg & projectevaluatie", ref: "4.2.7 · Projectevaluatie formulier", ch: 3 }
+];
+var STEP_STATUSES = [
+  { key: "todo", label: "Te doen" },
+  { key: "busy", label: "Bezig" },
+  { key: "done", label: "Afgerond" },
+  { key: "nvt", label: "N.v.t." }
+];
+
+function isAdmin() { return myRole === "beheerder"; }
+function canEdit() { return myRole !== "lezer"; }
+
+function authHeaders(extra) {
+  var h = Object.assign({}, extra || {});
+  if (sessionToken) h.Authorization = "Bearer " + sessionToken;
+  return h;
+}
+
+function dataUrl(path) {
+  return ACCOUNT_DATA_API.trim().replace(/\/+$/, "") + path;
+}
+
+function applyServerMeta(resp) {
+  if (!resp || typeof resp !== "object") return;
+  if (resp.features && typeof resp.features === "object") FEATURES = resp.features;
+  if (resp.version) WORKER_VER = resp.version;
+  if (Array.isArray(resp.users)) knownUsersList = resp.users;
+  if (resp.me && resp.me.role && resp.me.role !== myRole) {
+    myRole = resp.me.role;
+    if (!isTypingInProjectEditor()) render();
+  }
+  if (Array.isArray(resp.warnings) && resp.warnings.length) {
+    resp.warnings.forEach(function (w) {
+      if (applyServerMeta.lastWarn === w && Date.now() - (applyServerMeta.lastAt || 0) < 30000) return;
+      applyServerMeta.lastWarn = w;
+      applyServerMeta.lastAt = Date.now();
+      toast(w, { err: true, ms: 7000 });
+    });
+  }
+}
+
+function sessionExpired(msg) {
+  if (!currentUser) return;
+  var text = msg || "Je sessie is verlopen. Log opnieuw in.";
+  if (tokenSource === "direct") {
+    text = "De server vraagt om beveiligd inloggen, maar de koppeling met de auth-worker werkt nog niet. Controleer de service binding AUTH_SERVICE in Cloudflare.";
+  }
+  logout();
+  document.getElementById("login-error").textContent = text;
+  toast(text, { err: true, ms: 9000 });
+}
+
+function fetchHealth() {
+  if (!hasSync()) return Promise.resolve();
+  return fetch(dataUrl("/?health=1&_t=" + Date.now()), { cache: "no-store" })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (d && d.features) FEATURES = d.features;
+      if (d && d.version) WORKER_VER = d.version;
+    })
+    .catch(function () {});
+}
+
+/* ---------- Bijlagen in R2 ---------- */
+function uploadFileToR2(projId, docId, file) {
+  var url = dataUrl("/files?project=" + encodeURIComponent(projId) + "&doc=" + encodeURIComponent(docId) + "&name=" + encodeURIComponent(file.name || "bestand"));
+  return fetch(url, {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": file.type || "application/octet-stream" }),
+    body: file
+  }).then(function (res) {
+    return res.json().catch(function () { return {}; }).then(function (data) {
+      if (res.status === 401) { sessionExpired(); throw new Error("Niet ingelogd"); }
+      if (!res.ok || !data.ok) throw new Error((data && data.error) || ("HTTP " + res.status));
+      return data;
+    });
+  });
+}
+
+function dataUrlToBlob(dataUrlStr) {
+  var parts = String(dataUrlStr).split(",");
+  var mime = (/data:([^;]+)/.exec(parts[0]) || [])[1] || "application/octet-stream";
+  var bin = atob(parts[1] || "");
+  var arr = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: mime });
+}
+
+function fetchDocBlob(doc) {
+  return fetch(dataUrl("/files/" + encodeURIComponent(doc.r2Key)), { headers: authHeaders(), cache: "no-store" })
+    .then(function (res) {
+      if (res.status === 401) { sessionExpired(); throw new Error("Niet ingelogd"); }
+      if (!res.ok) throw new Error("Bestand kon niet worden geladen (HTTP " + res.status + ")");
+      return res.blob();
+    });
+}
+
+function findDoc(projId, docId) {
+  var item = P.find(function (x) { return x.id === projId && !x.deleted; });
+  if (!item) return null;
+  var draft = getProjectDraft(item);
+  return (draft.documents || []).find(function (d) { return d.id === docId; }) || null;
+}
+
+function openOrDownloadDoc(projId, docId, download) {
+  var doc = findDoc(projId, docId);
+  if (!doc || !doc.r2Key) return;
+  var win = download ? null : window.open("", "_blank");
+  fetchDocBlob(doc).then(function (blob) {
+    var url = URL.createObjectURL(blob);
+    if (download) {
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = doc.fileName || "bestand";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } else if (win) {
+      win.location.href = url;
+    }
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }).catch(function (err) {
+    if (win) win.close();
+    toast(err.message || "Openen mislukt.", { err: true });
+  });
+}
+
+/* Bestaande bijlagen (opgeslagen in de gedeelde gegevens) eenmalig naar R2 verhuizen */
+function migrateInlineDocs() {
+  if (migratingDocs || !FEATURES.files || !canEdit() || !currentUser) return;
+  var jobs = [];
+  getActiveProjects().forEach(function (p) {
+    (p.documents || []).forEach(function (d) {
+      if (d && d.fileData && !d.r2Key) jobs.push({ proj: p, doc: d });
+    });
+  });
+  if (!jobs.length) return;
+  migratingDocs = true;
+  var done = 0;
+  var chain = Promise.resolve();
+  jobs.forEach(function (job) {
+    chain = chain.then(function () {
+      var blob = dataUrlToBlob(job.doc.fileData);
+      var file = new File([blob], job.doc.fileName || "bestand", { type: blob.type });
+      return uploadFileToR2(job.proj.id, job.doc.id, file).then(function (res) {
+        var live = P.find(function (x) { return x.id === job.proj.id; });
+        if (!live) return;
+        live.documents = (live.documents || []).map(function (d) {
+          if (d.id !== job.doc.id) return d;
+          var copy = Object.assign({}, d, { r2Key: res.key, mimeType: blob.type, size: res.size || d.size });
+          delete copy.fileData;
+          return copy;
+        });
+        live.ft = Object.assign({}, live.ft || {});
+        live.ft.documents = stampNow();
+        live.updatedAt = new Date(live.ft.documents).toISOString();
+        if (projDrafts[live.id] && !projDrafts[live.id].dirty) delete projDrafts[live.id];
+        done++;
+      }).catch(function () {});
+    });
+  });
+  chain.then(function () {
+    migratingDocs = false;
+    if (done) {
+      save({ silentRender: true });
+      toast(done + (done === 1 ? " bijlage" : " bijlagen") + " verplaatst naar de beveiligde cloudopslag (R2).");
+    }
+  });
+}
+
+/* ---------- Projectdossier ---------- */
+function ensureSteps(items) {
+  var list = Array.isArray(items) ? items.map(function (it) { return Object.assign({}, it); }) : [];
+  PROJECT_STEPS.forEach(function (st) {
+    if (!list.some(function (it) { return it.id === st.id; })) list.push({ id: st.id, title: st.title, status: "todo", note: "" });
+  });
+  return list;
+}
+
+function projectProgress(p) {
+  var items = ensureSteps(p && p.items);
+  var relevant = items.filter(function (it) { return it.status !== "nvt"; });
+  var done = relevant.filter(function (it) { return it.status === "done"; }).length;
+  var total = relevant.length;
+  return { done: done, total: total, pct: total ? Math.round(done / total * 100) : 0, ready: total > 0 && done === total };
+}
+
+function progressPill(p) {
+  var pr = projectProgress(p);
+  return '<span class="dossier-pill' + (pr.ready ? ' ready' : '') + '" title="Projectdossier: ' + pr.done + ' van ' + pr.total + ' stappen afgerond">' +
+    (pr.ready ? 'Audit-gereed' : ('Dossier ' + pr.pct + '%')) + '</span>';
+}
+
+function dossierSectionHtml(draft, selected) {
+  var items = ensureSteps(draft.items);
+  var pr = projectProgress({ items: items });
+  var ro = !canEdit();
+  return '<div class="proj-section" id="proj-dossier">' +
+    '<div class="proj-section-head">' +
+    '<span class="proj-section-title">Projectdossier · restauratieproces (' + pr.done + '/' + pr.total + ')</span>' +
+    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
+    (pr.ready ? '<span class="dossier-pill ready">Audit-gereed</span>' : '') +
+    '<button type="button" class="btn" data-audit-print="' + esc(selected.id) + '">Auditoverzicht (PDF)</button>' +
+    '</div></div>' +
+    '<div class="kpi-prog-track" style="max-width:none;height:8px;"><div class="kpi-prog-fill" style="width:' + pr.pct + '%"></div></div>' +
+    '<div class="step-list">' + items.map(function (it) {
+      var tpl = PROJECT_STEPS.find(function (s) { return s.id === it.id; }) || {};
+      return '<div class="step-row st-' + esc(it.status) + '">' +
+        '<select data-step-status="' + esc(it.id) + '"' + (ro ? ' disabled' : '') + '>' + STEP_STATUSES.map(function (s) {
+          return '<option value="' + s.key + '"' + (it.status === s.key ? ' selected' : '') + '>' + s.label + '</option>';
+        }).join("") + '</select>' +
+        '<div class="step-main"><div class="step-title">' + esc(it.title || tpl.title || "") + '</div>' +
+        (tpl.ref ? '<div class="step-ref">Handboek ' + esc(tpl.ref) + '</div>' : '') + '</div>' +
+        '<input type="text" class="step-note" data-step-note="' + esc(it.id) + '" value="' + esc(it.note || "") + '" placeholder="Notitie / bewijs (bijv. datum, wie, waar opgeslagen)"' + (ro ? ' disabled' : '') + '>' +
+        '</div>';
+    }).join("") + '</div>' +
+    '</div>';
+}
+
+function refreshDossierUi(projId) {
+  var el = document.getElementById("proj-dossier");
+  var item = P.find(function (x) { return x.id === projId && !x.deleted; });
+  if (el && item) el.outerHTML = dossierSectionHtml(getProjectDraft(item), item);
+}
+
+function openAuditPrint(projId) {
+  var p = getActiveProjects().find(function (x) { return x.id === projId; });
+  if (!p) return;
+  var items = ensureSteps(p.items);
+  var pr = projectProgress(p);
+  var label = function (k) { var s = STEP_STATUSES.find(function (x) { return x.key === k; }); return s ? s.label : k; };
+  var pdfRows = Object.keys(p.pdfFields || {}).filter(function (k) { return p.pdfFields[k] !== "" && p.pdfFields[k] !== false; });
+  var logs = L.filter(function (l) { return String(l.desc || "").indexOf(formatProjectTitle(p)) !== -1; }).slice(0, 30);
+  var html = '<!DOCTYPE html><html lang="nl"><head><meta charset="UTF-8"><title>Auditoverzicht ' + esc(formatProjectTitle(p)) + '</title>' +
+    '<style>body{font-family:Calibri,Carlito,"Segoe UI",sans-serif;color:#111;margin:32px;font-size:13px}h1{font-family:Georgia,serif;font-weight:400;font-size:26px;margin:0 0 4px}h2{font-size:14px;text-transform:uppercase;letter-spacing:.05em;margin:22px 0 8px;border-bottom:1px solid #ccc;padding-bottom:4px}' +
+    'table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px 8px;text-align:left;vertical-align:top}th{background:#eee}.meta{color:#555}.ok{color:#1e7e46;font-weight:700}@media print{button{display:none}}</style></head><body>' +
+    '<button onclick="window.print()" style="float:right;padding:8px 14px;">Afdrukken / opslaan als PDF</button>' +
+    '<h1>Auditoverzicht · ' + esc(formatProjectTitle(p)) + '</h1>' +
+    '<div class="meta">Kwaliteitshandboek monumentaal schilderwerk · gegenereerd op ' + esc(fmtTime(new Date().toISOString())) + ' door ' + esc(currentUser) + '</div>' +
+    '<h2>Projectgegevens</h2><table>' +
+    '<tr><th>Projectnummer</th><td>' + esc(p.projectNumber || "—") + '</td><th>Status</th><td>' + esc(projectStatusLabel(p.status)) + '</td></tr>' +
+    '<tr><th>Contactpersoon / klant</th><td>' + esc(p.contact || "—") + '</td><th>Prioriteit</th><td>' + esc(p.priority || "Normaal") + '</td></tr>' +
+    '<tr><th>Geschatte begindatum</th><td>' + esc(formatDateNl(p.startDate) || "—") + '</td><th>Geschatte einddatum</th><td>' + esc(formatDateNl(p.endDate) || "—") + '</td></tr>' +
+    '<tr><th>Statusverloop</th><td colspan="3">' + esc(statusHistoryText(p)) + '</td></tr>' +
+    (p.note ? '<tr><th>Notities</th><td colspan="3">' + esc(p.note).replace(/\n/g, "<br>") + '</td></tr>' : '') +
+    '</table>' +
+    '<h2>Projectdossier (' + pr.done + '/' + pr.total + (pr.ready ? ' · <span class="ok">audit-gereed</span>' : '') + ')</h2><table><tr><th>Stap</th><th>Handboek</th><th>Status</th><th>Notitie / bewijs</th></tr>' +
+    items.map(function (it) {
+      var tpl = PROJECT_STEPS.find(function (s) { return s.id === it.id; }) || {};
+      return '<tr><td>' + esc(it.title) + '</td><td>' + esc(tpl.ref || "") + '</td><td>' + esc(label(it.status)) + '</td><td>' + esc(it.note || "") + '</td></tr>';
+    }).join("") + '</table>' +
+    '<h2>Bijlagen</h2>' + ((p.documents || []).length
+      ? '<table><tr><th>Bestand</th><th>Toegevoegd door</th><th>Datum</th></tr>' + p.documents.map(function (d) {
+          return '<tr><td>' + esc(d.fileName || d.title || "Bestand") + '</td><td>' + esc(d.addedBy || "") + '</td><td>' + esc(fmtTime(d.addedAt)) + '</td></tr>';
+        }).join("") + '</table>'
+      : '<p class="meta">Geen bijlagen.</p>') +
+    (pdfRows.length ? '<h2>Ingevulde velden checklist URL 4009</h2><table>' + pdfRows.map(function (k) {
+      var v = p.pdfFields[k];
+      return '<tr><th style="width:45%">' + esc(pdfFieldLabel(k)) + '</th><td>' + esc(v === true ? "✓" : v) + '</td></tr>';
+    }).join("") + '</table>' : '') +
+    (logs.length ? '<h2>Wijzigingen (laatste ' + logs.length + ')</h2><table><tr><th>Datum</th><th>Door</th><th>Wijziging</th></tr>' + logs.map(function (l) {
+      return '<tr><td>' + esc(fmtTime(l.at)) + '</td><td>' + esc(l.user) + '</td><td>' + esc(l.desc) + (l.note ? '<br><span class="meta">' + esc(l.note).replace(/\n/g, "<br>") + '</span>' : '') + '</td></tr>';
+    }).join("") + '</table>' : '') +
+    '</body></html>';
+  var w = window.open("", "_blank");
+  if (!w) { toast("Sta pop-ups toe om het auditoverzicht te openen.", { err: true }); return; }
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+}
+
+/* ---------- Herinneringen ---------- */
+function dueProjects() {
+  var days = +prefs.remindDays || 7;
+  return getActiveProjects().filter(function (p) {
+    if (normalizeProjectStatus(p.status) === "done" || !parseIsoDate(p.endDate)) return false;
+    var diff = diffDaysFromToday(p.endDate);
+    return diff !== null && diff <= days;
+  }).sort(function (a, b) { return a.endDate.localeCompare(b.endDate); });
+}
+
+function dueText(p) {
+  var diff = diffDaysFromToday(p.endDate);
+  if (diff < 0) return Math.abs(diff) + (Math.abs(diff) === 1 ? " dag" : " dagen") + " over de einddatum";
+  if (diff === 0) return "einddatum is vandaag";
+  return "einddatum over " + diff + (diff === 1 ? " dag" : " dagen");
+}
+
+function checkReminders(force) {
+  if (!currentUser || !prefs.remind) return;
+  var list = dueProjects();
+  if (!list.length) return;
+  if (force || !checkReminders.shownFor || checkReminders.shownFor !== currentUser + todayIso()) {
+    checkReminders.shownFor = currentUser + todayIso();
+    var overdue = list.filter(function (p) { return diffDaysFromToday(p.endDate) < 0; }).length;
+    toast(list.length + (list.length === 1 ? " project nadert" : " projecten naderen") + " de einddatum" + (overdue ? (" (" + overdue + " verlopen)") : "") + ".", {
+      action: { label: "Bekijken", fn: function () { dashSubView = "projecten"; go("d"); } },
+      ms: 15000
+    });
+  }
+  if (prefs.remindPush && "Notification" in window && Notification.permission === "granted") {
+    var seen = {};
+    try { seen = JSON.parse(localStorage.getItem(REMIND_SEEN_KEY)) || {}; } catch (e) {}
+    var today = todayIso();
+    list.forEach(function (p) {
+      if (seen[p.id] === today) return;
+      seen[p.id] = today;
+      try {
+        var n = new Notification("Einddatum nadert · " + formatProjectTitle(p), {
+          body: dueText(p) + " (" + formatDateNl(p.endDate) + ") · status: " + projectStatusLabel(p.status),
+          tag: "kh-" + p.id,
+          icon: "PlenderWestendorp_app-icoon_512.png"
+        });
+        n.onclick = function () { window.focus(); openProjectById(p.id); };
+      } catch (e) {}
+    });
+    try { localStorage.setItem(REMIND_SEEN_KEY, JSON.stringify(seen)); } catch (e) {}
+  }
+}
+
+/* ---------- Instellingen: extra kaarten ---------- */
+function remindersCard() {
+  var perm = ("Notification" in window) ? Notification.permission : "unsupported";
+  var due = dueProjects();
+  return '<div class="set-card"><h3>Herinneringen</h3>' +
+    '<p class="hint">Melding als de einddatum van een niet-afgerond project nadert of verstreken is.</p>' +
+    '<label class="toggle">Herinneringen in de app<input type="checkbox" data-pref-toggle="remind"' + (prefs.remind ? ' checked' : '') + '></label>' +
+    '<div class="set-row"><span class="set-label">Waarschuw vanaf</span><div class="seg">' +
+    [3, 7, 14, 30].map(function (d) {
+      return '<button type="button" class="' + (+prefs.remindDays === d ? 'on' : '') + '" data-pref="remindDays" data-val="' + d + '">' + d + ' dagen</button>';
+    }).join("") + '</div></div>' +
+    (perm === "unsupported"
+      ? '<p class="note-mini">Deze browser ondersteunt geen systeemmeldingen.</p>'
+      : '<label class="toggle">Systeemmeldingen (ook als het venster op de achtergrond staat)<input type="checkbox" id="remind-push-toggle"' + (prefs.remindPush && perm === "granted" ? ' checked' : '') + '></label>' +
+        (perm === "denied" ? '<p class="note-mini">Meldingen zijn geblokkeerd in de browser. Sta ze toe via het slotje naast het adres.</p>' : '')) +
+    '<p class="hint">Nu: <strong>' + due.length + '</strong> ' + (due.length === 1 ? 'project' : 'projecten') + ' binnen ' + (+prefs.remindDays || 7) + ' dagen of verlopen.</p>' +
+    '<p class="note-mini">Meldingen werken zolang de app open staat (ook geïnstalleerd op de achtergrond). Een dagelijkse e-mail kan later via een geplande taak in de worker.</p>' +
+    '</div>';
+}
+
+function usersCard() {
+  if (!isAdmin()) return '';
+  var list = knownUsersList.length ? knownUsersList : [{ user: currentUser, role: myRole, fixed: true }];
+  return '<div class="set-card"><h3>Gebruikers &amp; rollen</h3>' +
+    '<p class="hint">' + Object.keys(ROLE_LABELS).map(function (k) { return '<strong>' + ROLE_LABELS[k] + ':</strong> ' + esc(ROLE_INFO[k]); }).join('<br>') + '</p>' +
+    '<div class="user-list">' + list.map(function (u) {
+      return '<div class="user-row"><span class="avatar" style="background:#64748b;width:28px;height:28px;font-size:11px;">' + esc(initials(u.user)) + '</span>' +
+        '<span class="user-name">' + esc(u.user) + (u.user === currentUser ? ' <small>(jij)</small>' : '') + (u.lastLogin ? '<br><small>Laatst ingelogd ' + esc(fmtTime(u.lastLogin)) + '</small>' : '') + '</span>' +
+        (u.fixed
+          ? '<span class="dossier-pill ready" title="Vastgelegd in ADMIN_USERS van de worker">Beheerder (vast)</span>'
+          : '<select class="p-sel" data-role-user="' + esc(u.user) + '">' + Object.keys(ROLE_LABELS).map(function (k) {
+              return '<option value="' + k + '"' + (u.role === k ? ' selected' : '') + '>' + ROLE_LABELS[k] + '</option>';
+            }).join("") + '</select>') +
+        '</div>';
+    }).join("") + '</div>' +
+    (!FEATURES.auth ? '<p class="note-mini">Let op: zolang SESSION_SECRET niet is ingesteld in de worker, is de toegang niet beveiligd en zijn rollen te omzeilen.</p>' : '') +
+    '<p class="note-mini">Nieuwe collega\'s verschijnen hier zodra ze een keer zijn ingelogd. Standaardrol: Medewerker.</p>' +
+    '</div>';
+}
+
+function serverStatusHtml() {
+  var f = FEATURES || {};
+  var row = function (on, label, offText) {
+    return '<div class="feat-row"><i class="dot" style="background:' + (on ? 'var(--done)' : 'var(--hold)') + '"></i><span>' + label + '</span><small>' + (on ? 'aan' : offText) + '</small></div>';
+  };
+  return '<div class="feat-list">' +
+    row(f.auth, "Beveiligde toegang (sessiecode)", "uit · stel SESSION_SECRET in") +
+    row(f.files, "Bijlagen in R2-cloudopslag", "uit · koppel R2-bucket FILES") +
+    row(f.lock, "Gelijktijdig opslaan via Durable Object", "uit · optioneel (Wrangler)") +
+    row(f.calendar, "Agenda-abonnement", "uit · stel CALENDAR_KEY in") +
+    '</div>' + (WORKER_VER ? '<p class="hint">Worker versie ' + esc(WORKER_VER) + '</p>' : '');
+}
+
+function setUserRole(target, role) {
+  fetch(ACCOUNT_DATA_API.trim(), {
+    method: "POST",
+    cache: "no-store",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ action: "set_role", target: target, role: role, actor: currentUser })
+  }).then(function (res) {
+    return res.json().catch(function () { return {}; }).then(function (d) {
+      if (res.status === 401) return sessionExpired();
+      if (!res.ok || !d.ok) throw new Error((d && d.error) || ("HTTP " + res.status));
+      applyServerMeta(d);
+      toast("Rol van " + target + " is nu: " + ROLE_LABELS[role] + ".");
+      if (view === "s") render();
+    });
+  }).catch(function (err) {
+    toast("Rol wijzigen mislukt: " + err.message, { err: true });
+    if (view === "s") render();
+  });
+}
+
+function applyReadOnly() {
+  if (canEdit()) return;
+  var root = document.getElementById("v");
+  if (!root) return;
+  root.querySelectorAll(".proj-pdf-stage input, .proj-pdf-stage select, .proj-pdf-stage textarea, .ci select, #doc-new-file").forEach(function (el) { el.disabled = true; });
+  root.querySelectorAll('label[for="doc-new-file"], .proj-create-panel, [data-del-doc], [data-del-proj], #rs').forEach(function (el) { el.style.display = "none"; });
 }
 
 /* ===== Statusverloop: per dag de status die toen gold ===== */
@@ -4122,6 +4639,7 @@ function projecten() {
             '</div>' +
             '<div class="proj-row-right">' +
             (item.priority === "Hoog" ? '<span class="prio-pill hoog">Hoog</span>' : '') +
+            progressPill(item) +
             '<span class="proj-status-pill"><i class="dot" style="background:' + projectStatusColor(st) + '"></i>' + esc(projectStatusLabel(st)) + '</span>' +
             '<span style="font-size:13px;font-weight:700;color:var(--muted);">Openen →</span>' +
             '</div></button>';
@@ -4179,9 +4697,10 @@ function projecten() {
   var docsListHtml = docs.length
     ? '<div class="doc-list">' + docs.map(function (doc) {
         var displayName = doc.fileName || doc.title || "Financieel bestand";
-        var openHref = doc.fileData ? doc.fileData : (doc.link ? safeUrl(doc.link) : "");
+        var openHref = doc.r2Key ? "" : (doc.fileData ? doc.fileData : (doc.link ? safeUrl(doc.link) : ""));
         var metaBits = [];
         if (doc.size) metaBits.push(formatFileSize(doc.size));
+        if (doc.r2Key) metaBits.push("cloudopslag");
         if (doc.addedBy) metaBits.push("Toegevoegd door " + doc.addedBy);
         if (doc.addedAt) metaBits.push(fmtTime(doc.addedAt));
         return '<div class="doc-row">' +
@@ -4191,7 +4710,8 @@ function projecten() {
           '</div>' +
           '<div class="doc-row-right">' +
           (openHref ? '<a class="btn" style="text-decoration:none;" href="' + esc(openHref) + '"' + (doc.fileData ? (' download="' + esc(displayName) + '"') : ' target="_blank" rel="noopener"') + '>' + (doc.fileData ? 'Download' : 'Openen →') + '</a>' : '') +
-          '<button type="button" class="btn-danger" data-del-doc="' + esc(doc.id) + '">Verwijder</button>' +
+          (doc.r2Key ? ('<button type="button" class="btn" data-open-doc="' + esc(doc.id) + '">Openen</button><button type="button" class="btn" data-dl-doc="' + esc(doc.id) + '">Download</button>') : '') +
+          (canEdit() ? '<button type="button" class="btn-danger" data-del-doc="' + esc(doc.id) + '">Verwijder</button>' : '') +
           '</div>' +
           '</div>';
       }).join("") + '</div>'
@@ -4246,7 +4766,7 @@ function projecten() {
     '</select>' +
     '</div>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
-    '<button type="button" class="btn-danger' + (isDelArmed ? ' armed' : '') + '" data-del-proj="' + esc(selected.id) + '">' + (isDelArmed ? 'Klik nogmaals om te verwijderen' : 'Verwijderen') + '</button>' +
+    (isAdmin() ? '<button type="button" class="btn-danger' + (isDelArmed ? ' armed' : '') + '" data-del-proj="' + esc(selected.id) + '">' + (isDelArmed ? 'Klik nogmaals om te verwijderen' : 'Verwijderen') + '</button>' : '') +
     '</div></div>' +
 
     '<div id="proj-last-change-meta" class="proj-doc-meta" style="display:' + (selected.lastChangeText ? 'block' : 'none') + ';">' +
@@ -4274,6 +4794,7 @@ function projecten() {
     '<label for="proj-edit-note">Notities</label>' +
     '<textarea id="proj-edit-note" rows="3" placeholder="Afspraken, aandachtspunten of bijzonderheden voor dit project…">' + esc(draft.note) + '</textarea>' +
     '</div>' +
+    dossierSectionHtml(draft, selected) +
 
     '<div class="proj-section">' +
     '<div class="proj-section-head">' +
@@ -4466,6 +4987,10 @@ function render() {
   else if (view == "p") document.getElementById("v").innerHTML = projecten();
   else if (view == "s") document.getElementById("v").innerHTML = settingsView();
   else document.getElementById("v").innerHTML = kc();
+  if (!canEdit()) {
+    document.getElementById("v").insertAdjacentHTML("afterbegin", '<div class="role-banner">Je hebt <strong>leesrechten</strong>: je kunt alles bekijken, maar niets wijzigen. Vraag een beheerder om meer rechten.</div>');
+    applyReadOnly();
+  }
   renderSyncPill();
 
   if (pendingTaskNote) {
@@ -4564,16 +5089,36 @@ document.getElementById("login-form").addEventListener("submit", function (e) {
     ? { mode: "register", action: "register", username: username, password: password, enableTotp: true, challengeId: totpChallenge.challengeId, totpCode: regTotpCode }
     : { mode: "login", action: "login", username: username, password: password, totpCode: loginTotpCode };
 
-  fetch(AUTH_API, {
-    method: "POST",
-    cache: "no-store",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
-  })
-    .then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (data) { return { ok: res.ok, data: data }; });
+  var rememberEl = document.getElementById("remember-input");
+  var remember = !!(rememberEl && rememberEl.checked);
+
+  function postJson(target, body) {
+    return fetch(target, {
+      method: "POST",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) { return { ok: res.ok, status: res.status, data: data }; });
+    });
+  }
+
+  // 1) Inloggen via de data-worker (die controleert bij de auth-worker en geeft een beveiligde sessiecode uit)
+  // 2) Terugval: rechtstreeks bij de auth-worker (oude werkwijze), bijv. als de data-worker nog niet is bijgewerkt
+  var viaProxy = hasSync()
+    ? postJson(ACCOUNT_DATA_API.trim(), { action: "auth", payload: payload, remember: remember })
+    : Promise.resolve({ ok: false, status: 0, data: { proxyUnavailable: true } });
+
+  viaProxy
+    .catch(function () { return { ok: false, status: 0, data: { proxyUnavailable: true } }; })
+    .then(function (r) {
+      var d = r.data || {};
+      var proxyWorked = d.username || (d.error && !d.proxyUnavailable && r.status !== 404 && r.status !== 405 && r.status !== 400);
+      if (proxyWorked) return { result: r, source: "proxy" };
+      return postJson(AUTH_API, payload).then(function (r2) { return { result: r2, source: "direct" }; });
     })
-    .then(function (result) {
+    .then(function (wrap) {
+      var result = wrap.result;
       btn.disabled = false;
       setAuthMode(authMode);
       if (!result.ok || !result.data || !result.data.ok) {
@@ -4584,11 +5129,13 @@ document.getElementById("login-form").addEventListener("submit", function (e) {
         errEl.textContent = (result.data && result.data.error) || "Inloggen mislukt.";
         return;
       }
-      sessionToken = result.data.sessionToken || "";
+      tokenSource = wrap.source;
+      sessionToken = result.data.dataToken || result.data.sessionToken || "";
+      myRole = result.data.role || "medewerker";
+      if (result.data.features) FEATURES = result.data.features;
       totpChallenge = null;
-      var rememberEl = document.getElementById("remember-input");
       try {
-        if (rememberEl && rememberEl.checked) localStorage.setItem(SESSION_KEY, JSON.stringify({ user: result.data.username, token: sessionToken }));
+        if (remember) localStorage.setItem(SESSION_KEY, JSON.stringify({ user: result.data.username, token: sessionToken, role: myRole, source: tokenSource }));
         else localStorage.removeItem(SESSION_KEY);
       } catch (e) {}
       syncState.failCount = 0;
@@ -4612,6 +5159,8 @@ function logout() {
   view = "d";
   currentUser = "";
   sessionToken = "";
+  myRole = "medewerker";
+  knownUsersList = [];
   totpChallenge = null;
   pendingTaskNote = null;
   editingLogId = "";
@@ -4694,6 +5243,14 @@ document.addEventListener("input", function (e) {
       draft.note = e.target.value;
       draft.dirty = true;
       scheduleProjectAutosave(selProj.id, 500, "note");
+      return;
+    }
+    if (e.target.dataset.stepNote) {
+      draft.items = ensureSteps(draft.items);
+      var noteIt = draft.items.find(function (it) { return it.id === e.target.dataset.stepNote; });
+      if (noteIt) noteIt.note = e.target.value;
+      draft.dirty = true;
+      scheduleProjectAutosave(selProj.id, 600, "steps");
       return;
     }
     if (e.target.dataset.pdfField !== undefined && e.target.type !== "checkbox") {
@@ -4790,6 +5347,9 @@ document.addEventListener("click", function (e) {
       if (syncState.message && syncState.status !== "ok") toast(syncState.message, { err: syncState.status === "error" || syncState.status === "warn" });
       return;
     }
+    if (d.auditPrint) return openAuditPrint(d.auditPrint);
+    if (d.openDoc && activeProjId) return openOrDownloadDoc(activeProjId, d.openDoc, false);
+    if (d.dlDoc && activeProjId) return openOrDownloadDoc(activeProjId, d.dlDoc, true);
     if (d.planStatus) {
       prefs.planHidden = Object.assign({}, prefs.planHidden || {});
       prefs.planHidden[d.planStatus] = !prefs.planHidden[d.planStatus];
@@ -4910,6 +5470,7 @@ document.addEventListener("click", function (e) {
     }
     if (d.delDoc && activeProjId) return removeDocumentFromProject(activeProjId, d.delDoc);
     if (d.proj) return openProjectById(d.proj);
+    if (d.delProj && !isAdmin()) return toast("Alleen een beheerder kan projecten verwijderen.", { err: true });
     if (d.delProj) {
       if (projDelArmedId === d.delProj) return deleteProject(d.delProj);
       projDelArmedId = d.delProj;
@@ -4969,9 +5530,44 @@ document.addEventListener("change", function (e) {
     savePrefs();
     return render();
   }
+  if (e.target.dataset && e.target.dataset.roleUser) {
+    setUserRole(e.target.dataset.roleUser, e.target.value);
+    return;
+  }
+  if (e.target.id === "remind-push-toggle") {
+    if (e.target.checked && "Notification" in window && Notification.permission !== "granted") {
+      Notification.requestPermission().then(function (perm) {
+        prefs.remindPush = perm === "granted";
+        savePrefs();
+        if (perm === "granted") { toast("Systeemmeldingen staan aan."); checkReminders(false); }
+        else toast("Meldingen zijn niet toegestaan in de browser.", { err: true });
+        render();
+      });
+      return;
+    }
+    prefs.remindPush = !!e.target.checked;
+    savePrefs();
+    return render();
+  }
+  if (e.target.dataset && e.target.dataset.stepStatus && activeProjId) {
+    var spItem = P.find(function (x) { return x.id === activeProjId && !x.deleted; });
+    if (spItem) {
+      var spDraft = getProjectDraft(spItem);
+      spDraft.items = ensureSteps(spDraft.items);
+      var stepIt = spDraft.items.find(function (it) { return it.id === e.target.dataset.stepStatus; });
+      if (stepIt) stepIt.status = e.target.value;
+      spDraft.dirty = true;
+      clearTimeout(projAutosaveTimer);
+      projAutosaveTimer = null;
+      projAutosaveId = "";
+      commitProjectAutosave(spItem.id, { silentRender: true, noCoalesce: true });
+      refreshDossierUi(spItem.id);
+    }
+    return;
+  }
   if (e.target.id === "remember-toggle") {
     try {
-      if (e.target.checked && sessionToken) localStorage.setItem(SESSION_KEY, JSON.stringify({ user: currentUser, token: sessionToken }));
+      if (e.target.checked && sessionToken) localStorage.setItem(SESSION_KEY, JSON.stringify({ user: currentUser, token: sessionToken, role: myRole, source: tokenSource }));
       else localStorage.removeItem(SESSION_KEY);
     } catch (err) {}
     toast(e.target.checked ? "Je blijft ingelogd op dit apparaat." : "Je wordt na het sluiten uitgelogd.");
@@ -5086,6 +5682,8 @@ setAuthMode("login");
     var sess = JSON.parse(localStorage.getItem(SESSION_KEY));
     if (sess && sess.user) {
       sessionToken = sess.token || "";
+      myRole = sess.role || "medewerker";
+      tokenSource = sess.source || "proxy";
       var rememberEl = document.getElementById("remember-input");
       if (rememberEl) rememberEl.checked = true;
       setUserName(sess.user);
@@ -5095,6 +5693,8 @@ setAuthMode("login");
   syncLoginState();
 })();
 loadErm(false);
+
+setInterval(function () { checkReminders(false); }, 60 * 60 * 1000);
 
 window.addEventListener("online", function () {
   if (!currentUser) return;
