@@ -1311,6 +1311,96 @@ input,select,textarea,button{color:inherit;}
 @keyframes pinPulse{from{transform:scale(.6);opacity:1}to{transform:scale(1.6);opacity:0}}
 #travel-go:disabled{opacity:.45;cursor:not-allowed;}
 @media(max-width:760px){.travel-map-wrap.show{height:360px;}}
+
+/* Projecttabbladen */
+.proj-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:2px 0 4px;}
+.proj-tab{background:none;border:0;border-bottom:2px solid transparent;padding:10px 14px;font-size:14px;font-weight:700;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;gap:6px;margin-bottom:-1px;transition:color .15s,border-color .15s;}
+.proj-tab:hover{color:var(--ink);}
+.proj-tab.on{color:var(--ink);border-bottom-color:var(--accent);}
+.tab-count{font-size:11px;font-weight:700;background:var(--hov);border-radius:999px;padding:1px 7px;color:var(--ink);}
+.tab-count.warn{background:var(--todo);color:#fff;}
+.empty-hint{font-size:13.5px;color:var(--muted);padding:6px 2px;}
+.icon-x{background:none;border:1px solid transparent;border-radius:7px;width:30px;height:30px;font-size:18px;line-height:1;color:var(--muted);cursor:pointer;}
+.icon-x:hover{border-color:var(--todo);color:var(--todo);}
+/* Tabellen (verf, vocht) */
+.sheet-wrap{overflow-x:auto;}
+.sheet{width:100%;border-collapse:separate;border-spacing:0;min-width:760px;}
+.sheet th{text-align:left;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:6px 6px;border-bottom:1px solid var(--line);}
+.sheet td{padding:4px 4px;border-bottom:1px solid var(--faint);vertical-align:middle;}
+.sheet input{width:100%;padding:7px 9px;border:1px solid transparent;border-radius:7px;background:transparent;font-size:13.5px;outline:none;}
+.sheet input:hover{border-color:var(--faint);}
+.sheet input:focus{border-color:var(--ink);background:var(--input-bg);}
+.color-cell{display:flex;align-items:center;gap:6px;}
+.swatch-mini{width:16px;height:16px;border-radius:4px;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2);}
+.row-wet td{background:rgba(231,76,60,.08);}
+.moist-val{position:relative;min-width:110px;}
+.wet-tag{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:10.5px;font-weight:700;color:#fff;background:var(--todo);border-radius:999px;padding:1px 7px;pointer-events:none;}
+.moist-summary{display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:13.5px;}
+.moist-summary small{color:var(--muted);}
+.moist-warn{background:var(--todo);color:#fff;font-weight:700;border-radius:999px;padding:3px 10px;font-size:12.5px;}
+.moist-ok{color:var(--ok-text);font-weight:700;font-size:12.5px;}
+/* Onderhoud */
+.maint-row{display:flex;gap:12px;flex-wrap:wrap;}
+.maint-row .proj-field{flex:1;min-width:160px;}
+/* Foto's */
+.photo-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+.photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;}
+.photo-card{margin:0;background:var(--surface-elev);border:1px solid var(--faint);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;}
+.photo-thumb{position:relative;border:0;padding:0;cursor:zoom-in;aspect-ratio:4/3;background:linear-gradient(90deg,var(--surface-elev),var(--hover-surface),var(--surface-elev));background-size:200% 100%;animation:shimmer 1.2s linear infinite;}
+.photo-thumb img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .25s;}
+.photo-thumb img[src]{opacity:1;}
+.photo-phase{position:absolute;left:8px;top:8px;font-size:11px;font-weight:700;color:#fff;padding:2px 8px;border-radius:999px;background:rgba(15,23,42,.72);}
+.photo-phase.ph-voor{background:#64748b;}
+.photo-phase.ph-tijdens{background:#d9820b;}
+.photo-phase.ph-na{background:#239b56;}
+.photo-card figcaption{padding:8px 10px;display:flex;flex-direction:column;gap:6px;position:relative;}
+.photo-meta{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;}
+.photo-meta span{color:var(--muted);}
+.photo-card figcaption input{padding:6px 8px;border:1px solid var(--faint);border-radius:7px;background:var(--input-bg);font-size:13px;}
+.photo-del{position:absolute;right:6px;top:-38px;background:rgba(255,255,255,.85);}
+.lightbox{position:fixed;inset:0;background:rgba(8,10,14,.92);z-index:9500;display:flex;align-items:center;justify-content:center;padding:30px;animation:toastIn .15s ease;}
+.lightbox figure{margin:0;max-width:min(1200px,92vw);display:flex;flex-direction:column;gap:10px;}
+.lightbox img{max-width:100%;max-height:80vh;object-fit:contain;border-radius:8px;}
+.lightbox figcaption{color:#e5e7eb;font-size:14px;}
+.lightbox figcaption small{color:#9ca3af;}
+.lightbox a{color:#93c5fd;}
+.lb-btn{position:absolute;background:rgba(255,255,255,.12);color:#fff;border:0;width:46px;height:46px;border-radius:50%;font-size:28px;line-height:1;cursor:pointer;}
+.lb-btn:hover{background:rgba(255,255,255,.24);}
+.lb-close{top:18px;right:18px;}
+.lb-prev{left:18px;top:50%;transform:translateY(-50%);}
+.lb-next{right:18px;top:50%;transform:translateY(-50%);}
+/* Schilderweer */
+.wx-tally{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13.5px;font-weight:600;}
+.wx-tally small{color:var(--muted);font-weight:600;}
+.wx-dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-left:8px;}
+.wx-dot.good{background:var(--done);}
+.wx-dot.warn{background:var(--busy);}
+.wx-dot.bad{background:var(--todo);}
+.wx-strip{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(104px,1fr);gap:8px;overflow-x:auto;padding:4px 2px 8px;}
+.wx-day{border-radius:12px;padding:10px;background:var(--surface-elev);border:1px solid var(--faint);border-top:4px solid var(--hold);display:flex;flex-direction:column;gap:3px;min-height:132px;}
+.wx-day.good{border-top-color:var(--done);}
+.wx-day.warn{border-top-color:var(--busy);}
+.wx-day.bad{border-top-color:var(--todo);}
+.wx-day.in-proj{box-shadow:0 0 0 2px var(--plan);}
+.wx-day.today .wx-head span{color:var(--plan);}
+.wx-day.skel{background:linear-gradient(90deg,var(--surface-elev),var(--hover-surface),var(--surface-elev));background-size:200% 100%;animation:shimmer 1.1s linear infinite;border-top-color:var(--faint);}
+.wx-head{display:flex;justify-content:space-between;font-size:12px;font-weight:700;text-transform:uppercase;color:var(--muted);}
+.wx-head b{color:var(--ink);}
+.wx-temp{font-size:22px;font-weight:700;letter-spacing:-.02em;}
+.wx-temp small{font-size:13px;color:var(--muted);margin-left:5px;font-weight:600;}
+.wx-sub{font-size:11.5px;color:var(--muted);}
+.wx-verdict{font-size:12.5px;font-weight:700;margin-top:auto;}
+.wx-day.good .wx-verdict{color:var(--ok-text);}
+.wx-day.warn .wx-verdict{color:#b26a00;}
+.wx-day.bad .wx-verdict{color:var(--err);}
+.wx-reason{font-size:11px;color:var(--muted);line-height:1.25;}
+/* Instellingen grenswaarden */
+.thr-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;}
+.thr-grid label{font-size:12.5px;font-weight:700;color:var(--muted);display:flex;flex-direction:column;gap:5px;}
+.num-field{display:flex;align-items:center;gap:6px;}
+.num-field input{width:90px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--input-bg);font-size:14px;}
+.num-field span{font-size:13px;color:var(--ink);font-weight:600;}
+@media(max-width:760px){.proj-tab{padding:9px 10px;font-size:13px;}.thr-grid{grid-template-columns:1fr;}}
 </style>
 </head>
 <body>
@@ -1588,12 +1678,12 @@ var ermState = { loading: false, error: null, data: null, offline: false, newCou
 var APP_CONFIG = {
   title: "Kwaliteitshandboek",
   subtitle: "Monumentaal schilderwerk",
-  version: "3.1.0",
+  version: "3.2.0",
   calendarName: "Projecten · Kwaliteitshandboek"
 };
 var PREFS_KEY = "cobalt_kwaliteit_prefs_v1";
 var SESSION_KEY = "cobalt_kwaliteit_session_v1";
-var PROJ_FIELDS = ["name", "projectNumber", "contact", "startDate", "endDate", "priority", "status", "note", "documents", "items", "pdfFields", "statusHistory", "location", "deleted"];
+var PROJ_FIELDS = ["name", "projectNumber", "contact", "startDate", "endDate", "priority", "status", "note", "documents", "items", "pdfFields", "statusHistory", "location", "photos", "paints", "moisture", "maintenance", "deleted"];
 var DEFAULT_PREFS = {
   theme: "klassiek",
   accent: "inkt",
@@ -1971,7 +2061,7 @@ function settingsView() {
     '<p class="note-mini">Wissen verwijdert alleen de kopie op dit apparaat; de gedeelde gegevens in de cloud blijven staan en worden opnieuw geladen.</p></div>';
 
   return '<div class="bar"><h2 class="h2">Instellingen</h2></div><div class="set-grid">' +
-    weergave + account + usersCard() + remindersCard() + reis + agenda + app + modules + data + '</div>';
+    weergave + account + usersCard() + remindersCard() + reis + siteSettingsCard() + agenda + app + modules + data + '</div>';
 }
 
 function setPref(key, val) {
@@ -2367,6 +2457,10 @@ function getProjectDraft(proj) {
       documents: Array.isArray(proj.documents) ? proj.documents.map(function (doc) { return Object.assign({}, doc); }) : [],
       items: Array.isArray(proj.items) ? proj.items.map(function (it) { return Object.assign({}, it); }) : [],
       pdfFields: Object.assign({}, proj.pdfFields || {}),
+      photos: cloneExtra(proj.photos, EXTRA_FIELDS[0]),
+      paints: cloneExtra(proj.paints, EXTRA_FIELDS[1]),
+      moisture: cloneExtra(proj.moisture, EXTRA_FIELDS[2]),
+      maintenance: cloneExtra(proj.maintenance, EXTRA_FIELDS[3]),
       dirty: false
     };
   }
@@ -2544,7 +2638,10 @@ function commitProjectAutosave(projId, opts) {
   var pdfChanged = JSON.stringify(nextPdfFields) !== prevPdfJson;
   var docsChanged = JSON.stringify(nextDocs) !== prevDocsJson;
   var itemsChangedEarly = JSON.stringify(Array.isArray(draft.items) ? draft.items : []) !== JSON.stringify(item.items || []);
-  var changed = itemsChangedEarly || prevName !== cleanName ||
+  var extraChanged = EXTRA_FIELDS.filter(function (f) {
+    return JSON.stringify(draft[f.key] === undefined ? f.empty() : draft[f.key]) !== JSON.stringify(item[f.key] === undefined ? f.empty() : item[f.key]);
+  });
+  var changed = extraChanged.length > 0 || itemsChangedEarly || prevName !== cleanName ||
     prevNum !== nextNum ||
     prevContact !== nextContact ||
     prevLoc !== nextLoc ||
@@ -2578,6 +2675,10 @@ function commitProjectAutosave(projId, opts) {
     ["documents", docsChanged], ["items", nextItemsJson !== JSON.stringify(item.items || [])]
   ].forEach(function (pair) { if (pair[1]) item.ft[pair[0]] = st; });
   item.rev = (+item.rev || 0) + 1;
+  extraChanged.forEach(function (f) {
+    item[f.key] = cloneExtra(draft[f.key], f);
+    item.ft[f.key] = st;
+  });
   if (prevStatus !== nextStatus) {
     item.statusHistory = getStatusHistory(item).concat([{ status: nextStatus, date: todayIso(), at: nowIso, by: currentUser || "Onbekend" }]).slice(-200);
     item.ft.statusHistory = st;
@@ -2628,6 +2729,17 @@ function commitProjectAutosave(projId, opts) {
   }
   if (pdfChanged) {
     summaryParts.push("PDF-checklist bijgewerkt");
+  }
+  extraChanged.forEach(function (f) {
+    if (f.key === "maintenance") {
+      var md = (item.maintenance || {}).date;
+      summaryParts.push(md ? ("Onderhoud gepland op " + formatDateNl(md)) : "Onderhoudsherinnering verwijderd");
+    } else summaryParts.push(f.label);
+  });
+  if (prevStatus !== nextStatus && nextStatus === "done" && !parseIsoDate((item.maintenance || {}).date)) {
+    setTimeout(function () {
+      toast("Project afgerond. Onderhoudsinspectie inplannen?", { action: { label: "Over 4 jaar", fn: function () { setMaintenanceYears(projId, 4); } }, ms: 14000 });
+    }, 300);
   }
   if (opts && opts.customLogNote) {
     summaryParts.push(opts.customLogNote);
@@ -3714,6 +3826,45 @@ function getAvailableProjectYears(projects) {
   return Object.keys(set).map(Number).sort(function (a, b) { return a - b; });
 }
 
+function maintenancePanelHtml() {
+  var list = upcomingMaintenance(12);
+  return '<div class="panel-card" style="margin-top:22px;">' +
+    '<div class="panel-title"><span>Gepland onderhoud &amp; inspecties</span><span style="font-size:12.5px;color:var(--muted);font-family:var(--sans);">komende 12 maanden en verstreken</span></div>' +
+    (list.length ? '<div class="dl-list">' + list.map(function (p) {
+      var m = p.maintenance;
+      var diff = diffDaysFromToday(m.date);
+      var cls = diff < 0 ? "overdue" : (diff <= (+prefs.maintLead || 30) ? "soon" : "");
+      return '<div class="dl-item ' + cls + '" data-open-proj="' + esc(p.id) + '"><div class="dl-main"><div class="dl-title">' + esc(formatProjectTitle(p)) + '</div>' +
+        '<div class="dl-meta">' + esc(formatDateNl(m.date)) + (m.note ? ' · ' + esc(m.note) : '') + (projectLocation(p) ? ' · ' + esc(projectLocation(p)) : '') + '</div></div>' +
+        '<div class="dl-right"><span class="days-pill ' + cls + '">' + (diff < 0 ? Math.abs(diff) + ' dagen verstreken' : (diff === 0 ? 'Vandaag' : 'Over ' + diff + ' dagen')) + '</span></div></div>';
+    }).join("") + '</div>' : '<div style="font-size:14px;color:var(--muted);padding:6px 2px;">Nog geen onderhoud gepland. Plan het in bij een project (tabblad Algemeen).</div>') +
+    '</div>';
+}
+
+function setMaintenanceYears(projId, years) {
+  var item = P.find(function (x) { return x.id === projId && !x.deleted; });
+  if (!item || !canEdit()) return;
+  var draft = getProjectDraft(item);
+  var base = parseIsoDate(draft.endDate) ? draft.endDate : todayIso();
+  draft.maintenance = Object.assign({}, draft.maintenance || {}, { date: addYearsIso(base, years) });
+  if (!draft.maintenance.note) draft.maintenance.note = "Inspectie schilderwerk";
+  draft.dirty = true;
+  commitProjectAutosave(projId, { silentRender: true, noCoalesce: true });
+  if (view === "p" && activeProjId === projId) render();
+  toast("Onderhoud gepland op " + formatDateNl(draft.maintenance.date) + ".");
+}
+
+function editRow(projId, field, rowId, key, value) {
+  var item = P.find(function (x) { return x.id === projId && !x.deleted; });
+  if (!item) return null;
+  var draft = getProjectDraft(item);
+  var row = (draft[field] || []).find(function (r) { return r.id === rowId; });
+  if (!row) return null;
+  row[key] = value;
+  draft.dirty = true;
+  return draft;
+}
+
 function dashProjecten() {
   var allProjects = getActiveProjects();
   var years = getAvailableProjectYears(allProjects);
@@ -3853,6 +4004,7 @@ function dashProjecten() {
     '</div>' +
     '</div>' +
 
+    maintenancePanelHtml() +
     '<div class="panel-card" style="margin-top:22px;">' +
     '<div class="panel-title"><span>Alle projecten' + (projDashYear === "all" ? '' : (' · ' + esc(projDashYear))) + '</span><span style="font-size:12.5px;color:var(--muted);font-family:var(--sans);">Klik op een rij om het project te openen</span></div>' +
     (filtered.length
@@ -4195,6 +4347,13 @@ function dueText(p) {
 
 function checkReminders(force) {
   if (!currentUser || !prefs.remind) return;
+  var maint = dueMaintenance();
+  if (maint.length && (force || checkReminders.maintFor !== currentUser + todayIso())) {
+    checkReminders.maintFor = currentUser + todayIso();
+    toast(maint.length + (maint.length === 1 ? " project heeft" : " projecten hebben") + " binnenkort onderhoud of een inspectie: " + maint.slice(0, 2).map(formatProjectTitle).join(", ") + (maint.length > 2 ? "…" : "") + ".", {
+      action: { label: "Bekijken", fn: function () { dashSubView = "projecten"; go("d"); } }, ms: 15000
+    });
+  }
   var list = dueProjects();
   if (!list.length) return;
   if (force || !checkReminders.shownFor || checkReminders.shownFor !== currentUser + todayIso()) {
@@ -4711,6 +4870,476 @@ function destroyTravelMap() {
   travel.busy = false;
   travel.shown = false;
   travel.error = "";
+}
+
+
+/* ================= Projectpagina-tabbladen + bouwplaatsfuncties ================= */
+var projTab = "algemeen";
+var PROJ_TABS = [
+  { key: "algemeen", label: "Algemeen" },
+  { key: "locatie", label: "Reistijd & weer" },
+  { key: "fotos", label: "Foto's" },
+  { key: "verf", label: "Verf & kleur" },
+  { key: "vocht", label: "Vochtmetingen" },
+  { key: "bestanden", label: "Bestanden & PDF" }
+];
+var EXTRA_FIELDS = [
+  { key: "photos", label: "Foto's bijgewerkt", empty: function () { return []; } },
+  { key: "paints", label: "Verf- en kleurenadministratie bijgewerkt", empty: function () { return []; } },
+  { key: "moisture", label: "Vochtmetingen bijgewerkt", empty: function () { return []; } },
+  { key: "maintenance", label: "Onderhoudsherinnering bijgewerkt", empty: function () { return {}; } }
+];
+var BOUWDELEN = ["Gevel", "Kozijnen", "Ramen", "Deuren", "Luiken", "Dakgoot", "Lijstwerk", "Boeiboorden", "Hekwerk", "Interieur", "Plafond", "Trappenhuis"];
+var PHOTO_PHASES = [
+  { key: "voor", label: "Voor" },
+  { key: "tijdens", label: "Tijdens" },
+  { key: "na", label: "Na" }
+];
+var photoUi = { phase: "voor", part: "", filter: "all", uploading: 0, lightbox: -1 };
+var photoUrlCache = {};
+var weatherState = { key: "", loading: false, error: "", days: [], fetchedAt: 0, label: "" };
+
+function uid(prefix) {
+  return prefix + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
+}
+
+function cloneExtra(v, f) {
+  if (v === undefined || v === null) return f.empty();
+  try { return JSON.parse(JSON.stringify(v)); } catch (e) { return f.empty(); }
+}
+
+function projTabsHtml(draft) {
+  var counts = {
+    fotos: (draft.photos || []).length,
+    verf: (draft.paints || []).length,
+    vocht: (draft.moisture || []).length,
+    bestanden: (draft.documents || []).length
+  };
+  var wet = moistureTooWet(draft).length;
+  return '<div class="proj-tabs" role="tablist">' + PROJ_TABS.map(function (t) {
+    var c = counts[t.key];
+    return '<button type="button" role="tab" class="proj-tab' + (projTab === t.key ? ' on' : '') + '" data-proj-tab="' + t.key + '">' + esc(t.label) +
+      (c ? '<span class="tab-count">' + c + '</span>' : '') +
+      (t.key === "vocht" && wet ? '<span class="tab-count warn" title="Metingen boven de grenswaarde">!</span>' : '') + '</button>';
+  }).join("") + '</div>';
+}
+
+/* ---------- Onderhoudsherinnering ---------- */
+function addYearsIso(iso, years) {
+  var d = parseIsoDate(iso) || new Date();
+  return isoFromDate(new Date(d.getFullYear() + years, d.getMonth(), d.getDate()));
+}
+
+function maintenanceHtml(draft) {
+  var m = draft.maintenance || {};
+  var base = parseIsoDate(draft.endDate) ? draft.endDate : todayIso();
+  var diff = m.date ? diffDaysFromToday(m.date) : null;
+  var badge = "";
+  if (diff !== null) {
+    badge = diff < 0 ? '<span class="days-pill overdue">' + Math.abs(diff) + ' dagen verstreken</span>'
+      : '<span class="days-pill' + (diff <= 60 ? ' soon' : '') + '">over ' + (diff > 60 ? Math.round(diff / 30) + ' maanden' : diff + ' dagen') + '</span>';
+  }
+  return '<div class="proj-section" id="proj-maint">' +
+    '<div class="proj-section-head"><span class="proj-section-title">Onderhoud &amp; volgende inspectie</span>' + badge + '</div>' +
+    '<div class="maint-row">' +
+    '<div class="proj-field"><label for="maint-date">Datum</label><input type="date" id="maint-date" value="' + esc(m.date || "") + '"></div>' +
+    '<div class="proj-field" style="flex:2;min-width:220px;"><label for="maint-note">Wat moet er gebeuren?</label><input type="text" id="maint-note" value="' + esc(m.note || "") + '" placeholder="Bijv. inspectie kozijnen westgevel, bijwerken lijnolieverf"></div>' +
+    '</div>' +
+    '<div class="btn-row">' + [2, 4, 6].map(function (y) {
+      return '<button type="button" class="btn" data-maint-years="' + y + '">+' + y + ' jaar na ' + (parseIsoDate(draft.endDate) ? 'oplevering' : 'vandaag') + '</button>';
+    }).join("") + (m.date ? '<button type="button" class="btn" data-maint-clear="1">Wissen</button>' : '') + '</div>' +
+    '<p class="note-mini">Je krijgt een herinnering ' + (+prefs.maintLead || 30) + ' dagen van tevoren (ook als het project al is afgerond). Basis: ' + esc(formatDateNl(base)) + '.</p>' +
+    '</div>';
+}
+
+function dueMaintenance() {
+  var lead = +prefs.maintLead || 30;
+  return getActiveProjects().filter(function (p) {
+    var m = p.maintenance || {};
+    if (!parseIsoDate(m.date)) return false;
+    return diffDaysFromToday(m.date) <= lead;
+  }).sort(function (a, b) { return a.maintenance.date.localeCompare(b.maintenance.date); });
+}
+
+function upcomingMaintenance(months) {
+  var limit = isoFromDate(new Date(new Date().getFullYear(), new Date().getMonth() + months, new Date().getDate()));
+  return getActiveProjects().filter(function (p) {
+    var m = p.maintenance || {};
+    return parseIsoDate(m.date) && m.date <= limit;
+  }).sort(function (a, b) { return a.maintenance.date.localeCompare(b.maintenance.date); });
+}
+
+/* ---------- Verf- en kleurenadministratie ---------- */
+function paintsHtml(draft) {
+  var rows = draft.paints || [];
+  var ro = !canEdit();
+  var cell = function (r, f, ph, list) {
+    return '<input type="text" data-paint="' + esc(r.id) + '" data-field="' + f + '" value="' + esc(r[f] || "") + '" placeholder="' + esc(ph) + '"' + (list ? ' list="' + list + '"' : '') + (ro ? ' disabled' : '') + '>';
+  };
+  return '<div class="proj-section">' +
+    '<div class="proj-section-head"><span class="proj-section-title">Verf- en kleurenadministratie (' + rows.length + ')</span>' +
+    (ro ? '' : '<button type="button" class="btn-dark" id="paint-add">+ Regel toevoegen</button>') + '</div>' +
+    '<p class="note-mini">Leg per bouwdeel vast welk systeem en welke kleur er is gebruikt, met partijnummer en verwijzing naar het kleurhistorisch onderzoek (URL 2004). Zo weet je bij onderhoud precies wat erop zit.</p>' +
+    (rows.length
+      ? '<div class="sheet-wrap"><table class="sheet"><thead><tr><th>Bouwdeel</th><th>Verfsysteem / product</th><th>Kleur (code / naam)</th><th>Partijnummer</th><th>KHO-referentie</th><th>Opmerking</th><th></th></tr></thead><tbody>' +
+        rows.map(function (r) {
+          return '<tr>' +
+            '<td>' + cell(r, "part", "Bijv. Kozijnen", "bouwdelen-list") + '</td>' +
+            '<td>' + cell(r, "system", "Bijv. lijnolieverf, grondlaag + 2× aflak") + '</td>' +
+            '<td><div class="color-cell">' + colorSwatch(r.color) + cell(r, "color", "Bijv. RAL 6009 / Grachtengroen") + '</div></td>' +
+            '<td>' + cell(r, "batch", "Partij-/batchnr.") + '</td>' +
+            '<td>' + cell(r, "kho", "Bijv. KHO-2026-03, monster 4") + '</td>' +
+            '<td>' + cell(r, "note", "") + '</td>' +
+            '<td>' + (ro ? '' : '<button type="button" class="icon-x" data-paint-del="' + esc(r.id) + '" title="Regel verwijderen">×</button>') + '</td>' +
+            '</tr>';
+        }).join("") + '</tbody></table></div>'
+      : '<div class="empty-hint">Nog geen verf- of kleurgegevens.</div>') +
+    '<datalist id="bouwdelen-list">' + BOUWDELEN.map(function (b) { return '<option value="' + esc(b) + '">'; }).join("") + '</datalist>' +
+    '</div>';
+}
+
+function colorSwatch(val) {
+  var v = String(val || "").trim();
+  var hex = /#([0-9a-f]{3}|[0-9a-f]{6})\b/i.exec(v);
+  return hex ? '<span class="swatch-mini" style="background:' + esc(hex[0]) + '"></span>' : '';
+}
+
+/* ---------- Vochtmetingen ---------- */
+function moistureMax() { return +prefs.moistureMax || 18; }
+
+function moistureTooWet(draft) {
+  return (draft.moisture || []).filter(function (r) { return r.value !== "" && r.value !== null && +r.value > moistureMax(); });
+}
+
+function moistureHtml(draft) {
+  var rows = draft.moisture || [];
+  var ro = !canEdit();
+  var max = moistureMax();
+  var wet = moistureTooWet(draft);
+  var vals = rows.filter(function (r) { return r.value !== "" && r.value !== null && isFinite(+r.value); }).map(function (r) { return +r.value; });
+  var avg = vals.length ? (vals.reduce(function (a, b) { return a + b; }, 0) / vals.length) : null;
+  return '<div class="proj-section">' +
+    '<div class="proj-section-head"><span class="proj-section-title">Vochtmetingen hout (' + rows.length + ')</span>' +
+    (ro ? '' : '<button type="button" class="btn-dark" id="moist-add">+ Meting toevoegen</button>') + '</div>' +
+    '<div class="moist-summary">' +
+    '<span>Grenswaarde: <b>' + max + '%</b> <small>(aanpasbaar in Instellingen, volg het verfadvies)</small></span>' +
+    (avg !== null ? '<span>Gemiddeld: <b>' + avg.toFixed(1).replace(".", ",") + '%</b></span>' : '') +
+    (wet.length ? '<span class="moist-warn">' + wet.length + (wet.length === 1 ? ' meting' : ' metingen') + ' te nat: niet schilderen</span>' : (vals.length ? '<span class="moist-ok">Alle metingen binnen de grens</span>' : '')) +
+    '</div>' +
+    (rows.length
+      ? '<div class="sheet-wrap"><table class="sheet"><thead><tr><th>Datum</th><th>Meetpunt / bouwdeel</th><th>Vocht %</th><th>Opmerking</th><th></th></tr></thead><tbody>' +
+        rows.map(function (r) {
+          var isWet = r.value !== "" && r.value !== null && +r.value > max;
+          return '<tr class="' + (isWet ? 'row-wet' : '') + '">' +
+            '<td><input type="date" data-moist="' + esc(r.id) + '" data-field="date" value="' + esc(r.date || "") + '"' + (ro ? ' disabled' : '') + '></td>' +
+            '<td><input type="text" data-moist="' + esc(r.id) + '" data-field="point" value="' + esc(r.point || "") + '" placeholder="Bijv. onderdorpel kozijn 3, westgevel" list="bouwdelen-list"' + (ro ? ' disabled' : '') + '></td>' +
+            '<td class="moist-val"><input type="number" step="0.1" min="0" max="100" data-moist="' + esc(r.id) + '" data-field="value" value="' + esc(r.value === null ? "" : r.value) + '" placeholder="%"' + (ro ? ' disabled' : '') + '>' + (isWet ? '<span class="wet-tag">te nat</span>' : '') + '</td>' +
+            '<td><input type="text" data-moist="' + esc(r.id) + '" data-field="note" value="' + esc(r.note || "") + '"' + (ro ? ' disabled' : '') + '></td>' +
+            '<td>' + (ro ? '' : '<button type="button" class="icon-x" data-moist-del="' + esc(r.id) + '" title="Meting verwijderen">×</button>') + '</td>' +
+            '</tr>';
+        }).join("") + '</tbody></table></div>'
+      : '<div class="empty-hint">Nog geen metingen. Meet het hout vóór het schilderen op de kritieke punten (onderdorpels, verbindingen, kopse kanten).</div>') +
+    '<datalist id="bouwdelen-list">' + BOUWDELEN.map(function (b) { return '<option value="' + esc(b) + '">'; }).join("") + '</datalist>' +
+    '</div>';
+}
+
+/* ---------- Foto's ---------- */
+function photosHtml(draft, selected) {
+  var list = draft.photos || [];
+  var ro = !canEdit();
+  var shown = list.filter(function (p) { return photoUi.filter === "all" || p.phase === photoUi.filter; });
+  var count = function (k) { return list.filter(function (p) { return p.phase === k; }).length; };
+  var controls = ro ? '' : (FEATURES.files
+    ? '<div class="photo-controls">' +
+      '<div class="seg">' + PHOTO_PHASES.map(function (ph) {
+        return '<button type="button" class="' + (photoUi.phase === ph.key ? 'on' : '') + '" data-photo-phase="' + ph.key + '">' + ph.label + '</button>';
+      }).join("") + '</div>' +
+      '<input type="text" id="photo-part" class="search-inp" style="max-width:220px;min-width:160px;" list="bouwdelen-list" value="' + esc(photoUi.part) + '" placeholder="Bouwdeel (bijv. Kozijnen)">' +
+      '<label for="photo-camera" class="btn-dark" style="cursor:pointer;">📷 Foto maken</label>' +
+      '<input type="file" id="photo-camera" accept="image/*" capture="environment" style="display:none;">' +
+      '<label for="photo-gallery" class="btn" style="cursor:pointer;">Uit galerij</label>' +
+      '<input type="file" id="photo-gallery" accept="image/*" multiple style="display:none;">' +
+      (photoUi.uploading ? '<span class="proj-doc-meta">Uploaden: ' + photoUi.uploading + '…</span>' : '') +
+      '</div>'
+    : '<div class="pdf-info">Foto\'s worden opgeslagen in de cloudopslag (R2). Koppel eerst de R2-bucket <strong>FILES</strong> aan de worker (zie Instellingen → Gegevens &amp; synchronisatie).</div>');
+  return '<div class="proj-section">' +
+    '<div class="proj-section-head"><span class="proj-section-title">Foto\'s (' + list.length + ')</span>' +
+    '<div class="status-chips">' +
+    '<button type="button" class="status-chip' + (photoUi.filter === "all" ? '' : ' off') + '" data-photo-filter="all">Alle (' + list.length + ')</button>' +
+    PHOTO_PHASES.map(function (ph) {
+      return '<button type="button" class="status-chip' + (photoUi.filter === ph.key ? '' : ' off') + '" data-photo-filter="' + ph.key + '">' + ph.label + ' (' + count(ph.key) + ')</button>';
+    }).join("") + '</div></div>' +
+    controls +
+    (shown.length
+      ? '<div class="photo-grid">' + shown.map(function (p) {
+          var idx = list.indexOf(p);
+          return '<figure class="photo-card">' +
+            '<button type="button" class="photo-thumb" data-photo-open="' + idx + '"><img alt="" data-photo-key="' + esc(p.r2Key) + '"><span class="photo-phase ph-' + esc(p.phase) + '">' + esc((PHOTO_PHASES.find(function (x) { return x.key === p.phase; }) || {}).label || p.phase) + '</span></button>' +
+            '<figcaption>' +
+            '<div class="photo-meta"><b>' + esc(p.part || "—") + '</b><span>' + esc(fmtTime(p.takenAt || p.addedAt)) + '</span></div>' +
+            '<input type="text" data-photo-caption="' + esc(p.id) + '" value="' + esc(p.caption || "") + '" placeholder="Omschrijving…"' + (ro ? ' disabled' : '') + '>' +
+            (ro ? '' : '<button type="button" class="icon-x photo-del" data-photo-del="' + esc(p.id) + '" title="Foto verwijderen">×</button>') +
+            '</figcaption></figure>';
+        }).join("") + '</div>'
+      : '<div class="empty-hint">' + (list.length ? 'Geen foto\'s in deze fase.' : 'Nog geen foto\'s. Leg de uitgangssituatie vast vóór de start (fase “Voor”).') + '</div>') +
+    '<datalist id="bouwdelen-list">' + BOUWDELEN.map(function (b) { return '<option value="' + esc(b) + '">'; }).join("") + '</datalist>' +
+    '</div>';
+}
+
+function compressImage(file) {
+  return new Promise(function (resolve) {
+    if (!/^image\//.test(file.type) || /gif|svg/.test(file.type)) return resolve(file);
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      var max = 2000;
+      var scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      if (scale === 1 && file.size < 900 * 1024) { URL.revokeObjectURL(url); return resolve(file); }
+      var c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * scale);
+      c.height = Math.round(img.naturalHeight * scale);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(function (blob) {
+        if (!blob) return resolve(file);
+        resolve(new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg", lastModified: file.lastModified }));
+      }, "image/jpeg", 0.85);
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
+
+function currentPosition() {
+  return new Promise(function (resolve) {
+    if (!navigator.geolocation) return resolve(null);
+    var done = false;
+    setTimeout(function () { if (!done) { done = true; resolve(null); } }, 3500);
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      if (done) return;
+      done = true;
+      resolve({ lat: +pos.coords.latitude.toFixed(6), lon: +pos.coords.longitude.toFixed(6) });
+    }, function () { if (!done) { done = true; resolve(null); } }, { maximumAge: 120000, timeout: 3000 });
+  });
+}
+
+function handlePhotoFiles(projId, fileList, fromCamera) {
+  var item = P.find(function (x) { return x.id === projId && !x.deleted; });
+  if (!item || !fileList || !fileList.length || !FEATURES.files) return;
+  var files = Array.prototype.slice.call(fileList);
+  var partInp = document.getElementById("photo-part");
+  if (partInp) photoUi.part = partInp.value.trim();
+  photoUi.uploading += files.length;
+  render();
+  var posP = fromCamera ? currentPosition() : Promise.resolve(null);
+  posP.then(function (pos) {
+    return Promise.all(files.map(function (file) {
+      var id = uid("ph");
+      return compressImage(file).then(function (small) {
+        return uploadFileToR2(projId, id, small).then(function (res) {
+          var live = P.find(function (x) { return x.id === projId && !x.deleted; }) || item;
+          var draft = getProjectDraft(live);
+          draft.photos = (draft.photos || []).concat([{
+            id: id, r2Key: res.key, phase: photoUi.phase, part: photoUi.part, caption: "",
+            takenAt: new Date(file.lastModified || Date.now()).toISOString(),
+            lat: pos ? pos.lat : null, lon: pos ? pos.lon : null,
+            size: res.size || small.size, addedBy: currentUser || "Onbekend", addedAt: new Date().toISOString()
+          }]);
+          draft.dirty = true;
+          photoUrlCache[res.key] = URL.createObjectURL(small);
+        });
+      }).catch(function (err) {
+        toast("Foto “" + file.name + "” uploaden mislukt: " + err.message, { err: true });
+      }).then(function () { photoUi.uploading = Math.max(0, photoUi.uploading - 1); });
+    }));
+  }).then(function () {
+    var d = projDrafts[projId];
+    if (d && d.dirty) {
+      commitProjectAutosave(projId, { silentRender: true, noCoalesce: true });
+      toast(files.length === 1 ? "Foto opgeslagen." : files.length + " foto's opgeslagen.");
+    }
+    render();
+  });
+}
+
+function hydratePhotos() {
+  document.querySelectorAll("img[data-photo-key]").forEach(function (img) {
+    var key = img.getAttribute("data-photo-key");
+    if (!key || img.src) return;
+    if (photoUrlCache[key]) { img.src = photoUrlCache[key]; return; }
+    fetchDocBlob({ r2Key: key }).then(function (blob) {
+      photoUrlCache[key] = URL.createObjectURL(blob);
+      document.querySelectorAll('img[data-photo-key="' + CSS.escape(key) + '"]').forEach(function (el) { el.src = photoUrlCache[key]; });
+    }).catch(function () { img.classList.add("broken"); });
+  });
+}
+
+function openLightbox(idx) {
+  photoUi.lightbox = idx;
+  renderLightbox();
+}
+
+function renderLightbox() {
+  var root = document.getElementById("lightbox-root");
+  if (!root) {
+    root = document.createElement("div");
+    root.id = "lightbox-root";
+    document.body.appendChild(root);
+  }
+  var item = P.find(function (x) { return x.id === activeProjId && !x.deleted; });
+  var list = item ? (getProjectDraft(item).photos || []) : [];
+  var p = list[photoUi.lightbox];
+  if (!p) { root.innerHTML = ""; photoUi.lightbox = -1; return; }
+  var phase = (PHOTO_PHASES.find(function (x) { return x.key === p.phase; }) || {}).label || p.phase;
+  root.innerHTML = '<div class="lightbox" id="lightbox-back">' +
+    '<button type="button" class="lb-btn lb-close" data-lb="close" aria-label="Sluiten">×</button>' +
+    (photoUi.lightbox > 0 ? '<button type="button" class="lb-btn lb-prev" data-lb="prev" aria-label="Vorige">‹</button>' : '') +
+    (photoUi.lightbox < list.length - 1 ? '<button type="button" class="lb-btn lb-next" data-lb="next" aria-label="Volgende">›</button>' : '') +
+    '<figure><img alt="" data-photo-key="' + esc(p.r2Key) + '">' +
+    '<figcaption><b>' + esc(phase) + ' · ' + esc(p.part || "—") + '</b> ' + esc(p.caption || "") + '<br><small>' + esc(fmtTime(p.takenAt || p.addedAt)) + ' · ' + esc(p.addedBy || "") +
+    (p.lat ? ' · <a href="https://www.google.com/maps?q=' + p.lat + ',' + p.lon + '" target="_blank" rel="noopener">locatie</a>' : '') +
+    ' · <a href="#" data-lb="download">download</a></small></figcaption></figure></div>';
+  hydratePhotos();
+}
+
+/* ---------- Schilderweer (Open-Meteo) ---------- */
+function weatherThresholds() {
+  return {
+    minTemp: isFinite(+prefs.wMinTemp) ? +prefs.wMinTemp : 7,
+    maxRh: isFinite(+prefs.wMaxRh) ? +prefs.wMaxRh : 85,
+    dew: isFinite(+prefs.wDew) ? +prefs.wDew : 3,
+    maxRain: isFinite(+prefs.wMaxRain) ? +prefs.wMaxRain : 0.2
+  };
+}
+
+function loadWeather(projId, force) {
+  var item = getActiveProjects().find(function (x) { return x.id === projId; });
+  var dest = currentDest(projId);
+  if (!item || !dest) return;
+  var loc = item.location && typeof item.location === "object" ? item.location : {};
+  var coordsP = (loc.address === dest && isFinite(loc.lat) && isFinite(loc.lon)) ? Promise.resolve({ lat: loc.lat, lon: loc.lon }) : geocode(dest);
+  var key = projId + "|" + dest.toLowerCase();
+  if (!force && weatherState.key === key && (weatherState.loading || Date.now() - weatherState.fetchedAt < 30 * 60 * 1000)) return;
+  weatherState = { key: key, loading: true, error: "", days: [], fetchedAt: 0, label: dest };
+  refreshWeatherUi(projId);
+  coordsP.then(function (pt) {
+    if (pt.label !== undefined) saveProjectCoords(item, dest, pt);
+    var url = "https://api.open-meteo.com/v1/forecast?latitude=" + pt.lat + "&longitude=" + pt.lon +
+      "&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation,wind_speed_10m" +
+      "&daily=temperature_2m_min,temperature_2m_max,precipitation_sum,weather_code" +
+      "&timezone=Europe%2FAmsterdam&forecast_days=14";
+    return fetch(url).then(function (r) { return r.json(); });
+  }).then(function (d) {
+    if (weatherState.key !== key) return;
+    if (!d || !d.hourly || !d.daily) throw new Error("Geen weergegevens ontvangen.");
+    weatherState.days = d.daily.time.map(function (day, i) {
+      var hours = [];
+      d.hourly.time.forEach(function (t, h) {
+        if (t.slice(0, 10) === day) {
+          var hr = +t.slice(11, 13);
+          if (hr >= 8 && hr <= 17) {
+            hours.push({ t: d.hourly.temperature_2m[h], rh: d.hourly.relative_humidity_2m[h], dp: d.hourly.dew_point_2m[h], p: d.hourly.precipitation[h] || 0, w: d.hourly.wind_speed_10m[h] });
+          }
+        }
+      });
+      return {
+        date: day,
+        tmin: d.daily.temperature_2m_min[i],
+        tmax: d.daily.temperature_2m_max[i],
+        rainDay: d.daily.precipitation_sum[i],
+        code: d.daily.weather_code ? d.daily.weather_code[i] : null,
+        hours: hours
+      };
+    });
+    weatherState.loading = false;
+    weatherState.fetchedAt = Date.now();
+    refreshWeatherUi(projId);
+  }).catch(function (err) {
+    if (weatherState.key !== key) return;
+    weatherState.loading = false;
+    weatherState.error = (err && err.message) || "Weer ophalen mislukt.";
+    refreshWeatherUi(projId);
+  });
+}
+
+function judgeDay(day) {
+  var th = weatherThresholds();
+  var h = day.hours;
+  if (!h.length) return { level: "na", reasons: ["Geen uurgegevens"] };
+  var tmin = Math.min.apply(null, h.map(function (x) { return x.t; }));
+  var rhMax = Math.max.apply(null, h.map(function (x) { return x.rh; }));
+  var dewMin = Math.min.apply(null, h.map(function (x) { return x.t - x.dp; }));
+  var rain = h.reduce(function (s, x) { return s + x.p; }, 0);
+  var bad = [], warn = [];
+  if (tmin < th.minTemp - 2) bad.push("te koud (" + tmin.toFixed(0) + "°)"); else if (tmin < th.minTemp) warn.push("koud (" + tmin.toFixed(0) + "°)");
+  if (rain > Math.max(1, th.maxRain * 5)) bad.push("regen (" + rain.toFixed(1).replace(".", ",") + " mm)"); else if (rain > th.maxRain) warn.push("kans op buien (" + rain.toFixed(1).replace(".", ",") + " mm)");
+  if (rhMax > th.maxRh + 7) bad.push("zeer vochtig (" + Math.round(rhMax) + "%)"); else if (rhMax > th.maxRh) warn.push("vochtig (" + Math.round(rhMax) + "%)");
+  if (dewMin < th.dew - 1.5) bad.push("condensatierisico"); else if (dewMin < th.dew) warn.push("krap boven dauwpunt");
+  return {
+    level: bad.length ? "bad" : (warn.length ? "warn" : "good"),
+    reasons: bad.concat(warn),
+    tmin: tmin, rhMax: rhMax, rain: rain, dewMin: dewMin
+  };
+}
+
+function weatherHtml(projId, draft) {
+  var dest = projectLocation(draft);
+  var inner;
+  if (!dest) inner = '<div class="empty-hint">Vul een werklocatie in (tabblad Algemeen) om het schilderweer te zien.</div>';
+  else if (weatherState.loading || (!weatherState.days.length && !weatherState.error)) inner = '<div class="wx-strip">' + new Array(7).join('<div class="wx-day skel"></div>') + '</div>';
+  else if (weatherState.error) inner = '<div class="pdf-info travel-err">' + esc(weatherState.error) + '</div>';
+  else {
+    var s = draft.startDate, e = draft.endDate || draft.startDate;
+    var judged = weatherState.days.map(function (d) { return { d: d, j: judgeDay(d) }; });
+    var tally = { good: 0, warn: 0, bad: 0 };
+    judged.forEach(function (x) { if (tally[x.j.level] !== undefined) tally[x.j.level]++; });
+    inner = '<div class="wx-tally"><span class="wx-dot good"></span>' + tally.good + ' geschikt <span class="wx-dot warn"></span>' + tally.warn + ' twijfel <span class="wx-dot bad"></span>' + tally.bad + ' ongeschikt <small>(werkuren 8–17 u, komende 14 dagen)</small></div>' +
+      '<div class="wx-strip">' + judged.map(function (x) {
+        var d = x.d, j = x.j;
+        var inProj = s && d.date >= s && d.date <= (e || s);
+        var wd = getWeekdayShort(d.date);
+        return '<div class="wx-day ' + j.level + (inProj ? ' in-proj' : '') + (d.date === todayIso() ? ' today' : '') + '" title="' + esc(j.reasons.length ? j.reasons.join(", ") : "Goed schilderweer") + '">' +
+          '<div class="wx-head"><span>' + esc(wd) + '</span><b>' + esc(formatDateNl(d.date).slice(0, 5)) + '</b></div>' +
+          '<div class="wx-temp">' + Math.round(d.tmax) + '°<small>' + Math.round(d.tmin) + '°</small></div>' +
+          '<div class="wx-sub">' + (j.rain !== undefined ? (j.rain.toFixed(1).replace(".", ",") + ' mm · ' + Math.round(j.rhMax) + '%') : '') + '</div>' +
+          '<div class="wx-verdict">' + (j.level === "good" ? "Schilderen" : (j.level === "warn" ? "Twijfel" : (j.level === "bad" ? "Niet buiten" : "—"))) + '</div>' +
+          (j.reasons.length ? '<div class="wx-reason">' + esc(j.reasons[0]) + '</div>' : '') +
+          '</div>';
+      }).join("") + '</div>' +
+      '<p class="note-mini">Indicatie op basis van luchttemperatuur, luchtvochtigheid, dauwpunt en neerslag (Open-Meteo). Meet op de bouwplaats altijd de oppervlaktetemperatuur. Dagen binnen de projectperiode hebben een blauwe rand. Grenswaarden: Instellingen → Schilderweer.</p>';
+  }
+  return '<div class="proj-section" id="proj-weather">' +
+    '<div class="proj-section-head"><span class="proj-section-title">Schilderweer' + (dest ? ' · ' + esc(dest) : '') + '</span>' +
+    (dest ? '<button type="button" class="btn" id="wx-refresh">Vernieuwen</button>' : '') + '</div>' +
+    '<div id="wx-body">' + inner + '</div></div>';
+}
+
+function refreshWeatherUi(projId) {
+  if (view !== "p" || activeProjId !== projId || projTab !== "locatie") return;
+  var el = document.getElementById("proj-weather");
+  var item = P.find(function (x) { return x.id === projId && !x.deleted; });
+  if (!el || !item) return;
+  var tmp = document.createElement("div");
+  tmp.innerHTML = weatherHtml(projId, getProjectDraft(item));
+  el.parentNode.replaceChild(tmp.firstChild, el);
+}
+
+/* ---------- Instellingen: grenswaarden ---------- */
+function siteSettingsCard() {
+  var th = weatherThresholds();
+  var num = function (id, val, step, unit) {
+    return '<div class="num-field"><input type="number" id="' + id + '" value="' + val + '" step="' + step + '"><span>' + unit + '</span></div>';
+  };
+  return '<div class="set-card"><h3>Schilderweer &amp; vocht</h3>' +
+    '<p class="hint">Grenswaarden voor buitenschilderwerk. Neem de waarden over uit het productblad van het verfsysteem dat je gebruikt.</p>' +
+    '<div class="thr-grid">' +
+    '<label>Minimale temperatuur' + num("pref-wMinTemp", th.minTemp, 1, "°C") + '</label>' +
+    '<label>Max. luchtvochtigheid' + num("pref-wMaxRh", th.maxRh, 1, "%") + '</label>' +
+    '<label>Min. marge boven dauwpunt' + num("pref-wDew", th.dew, 0.5, "°C") + '</label>' +
+    '<label>Max. neerslag (werkuren)' + num("pref-wMaxRain", th.maxRain, 0.1, "mm") + '</label>' +
+    '<label>Max. houtvochtgehalte' + num("pref-moistureMax", moistureMax(), 0.5, "%") + '</label>' +
+    '<label>Onderhoudsherinnering vooraf' + num("pref-maintLead", +prefs.maintLead || 30, 1, "dagen") + '</label>' +
+    '</div></div>';
 }
 
 /* ===== Statusverloop: per dag de status die toen gold ===== */
@@ -5242,6 +5871,8 @@ function projecten() {
     '<div id="proj-err-box" style="color:#b00020;font-size:13px;font-weight:700;display:' + (projErr ? 'block' : 'none') + ';">' + esc(projErr) + '</div>' +
     '<div id="proj-warn-container">' + (warnings.length ? '<div class="proj-warn-banner">' + warnings.map(esc).join("<br>") + '</div>' : '') + '</div>' +
 
+    projTabsHtml(draft) +
+    (projTab === "algemeen" ? (
     '<div class="proj-meta-grid">' +
     '<div class="proj-field"><label for="proj-edit-number">Projectnummer</label><input type="text" id="proj-edit-number" value="' + esc(draft.projectNumber) + '" placeholder="Bijv. 2026-014"></div>' +
     '<div class="proj-field"><label for="proj-edit-contact">Contactpersoon / klant</label><input type="text" id="proj-edit-contact" value="' + esc(draft.contact) + '" placeholder="Naam contactpersoon"></div>' +
@@ -5256,12 +5887,16 @@ function projecten() {
     '</select></div>' +
     '</div>' +
     projectCalendarRow(selected) +
-    travelSectionHtml(draft, selected) +
-
     '<div class="proj-field">' +
     '<label for="proj-edit-note">Notities</label>' +
     '<textarea id="proj-edit-note" rows="3" placeholder="Afspraken, aandachtspunten of bijzonderheden voor dit project…">' + esc(draft.note) + '</textarea>' +
     '</div>' +
+    maintenanceHtml(draft)) : '') +
+    (projTab === "locatie" ? (travelSectionHtml(draft, selected) + weatherHtml(selected.id, draft)) : '') +
+    (projTab === "fotos" ? photosHtml(draft, selected) : '') +
+    (projTab === "verf" ? paintsHtml(draft) : '') +
+    (projTab === "vocht" ? moistureHtml(draft) : '') +
+    (projTab === "bestanden" ? (
 
     '<div class="proj-section">' +
     '<div class="proj-section-head">' +
@@ -5285,7 +5920,7 @@ function projecten() {
     (projShowPdf ? '<iframe class="proj-pdf-frame" id="proj-pdf-iframe" src="' + esc(activePdfUrl) + '#view=FitH" title="' + esc(docDownloadName) + '"></iframe>' : '') +
     '</div>' +
 
-    pdfFieldsHtml +
+    pdfFieldsHtml) : '') +
     '</div></div></div>';
 }
 
@@ -5467,6 +6102,10 @@ function render() {
       destroyTravelMap();
     }
   }
+  if (view === "p" && activeProjId) {
+    hydratePhotos();
+    if (projTab === "locatie") loadWeather(activeProjId, false);
+  }
   if (!canEdit()) {
     document.getElementById("v").insertAdjacentHTML("afterbegin", '<div class="role-banner">Je hebt <strong>leesrechten</strong>: je kunt alles bekijken, maar niets wijzigen. Vraag een beheerder om meer rechten.</div>');
     applyReadOnly();
@@ -5515,6 +6154,7 @@ function openProjectById(projId) {
   flushPendingProjectAutosave();
   var sel = getActiveProjects().find(function (x) { return x.id === projId; });
   if (!sel) return;
+  if (activeProjId !== sel.id) { projTab = "algemeen"; photoUi.filter = "all"; }
   view = "p";
   activeProjId = sel.id;
   projErr = "";
@@ -5713,6 +6353,26 @@ document.addEventListener("input", function (e) {
       if (e.target.value.trim().length >= 4) travelAddressChanged(selProj.id, false);
       return;
     }
+    if (e.target.dataset.paint) {
+      if (editRow(selProj.id, "paints", e.target.dataset.paint, e.target.dataset.field, e.target.value)) scheduleProjectAutosave(selProj.id, 700, "paints");
+      return;
+    }
+    if (e.target.dataset.moist) {
+      var mv = e.target.dataset.field === "value" ? (e.target.value === "" ? null : +e.target.value) : e.target.value;
+      if (editRow(selProj.id, "moisture", e.target.dataset.moist, e.target.dataset.field, mv)) scheduleProjectAutosave(selProj.id, 700, "moisture");
+      return;
+    }
+    if (e.target.dataset.photoCaption) {
+      if (editRow(selProj.id, "photos", e.target.dataset.photoCaption, "caption", e.target.value)) scheduleProjectAutosave(selProj.id, 800, "photos");
+      return;
+    }
+    if (e.target.id === "maint-note") {
+      draft.maintenance = Object.assign({}, draft.maintenance || {}, { note: e.target.value });
+      draft.dirty = true;
+      scheduleProjectAutosave(selProj.id, 700, "maintenance");
+      return;
+    }
+    if (e.target.id === "photo-part") { photoUi.part = e.target.value; return; }
     if (e.target.id === "travel-start") {
       travel.start = e.target.value;
       var rw = document.getElementById("travel-reset-wrap");
@@ -5784,6 +6444,11 @@ document.addEventListener("input", function (e) {
 });
 
 document.addEventListener("keydown", function (e) {
+  if (photoUi.lightbox >= 0) {
+    if (e.key === "Escape") { photoUi.lightbox = -1; return renderLightbox(); }
+    if (e.key === "ArrowLeft" && photoUi.lightbox > 0) return openLightbox(photoUi.lightbox - 1);
+    if (e.key === "ArrowRight") return openLightbox(photoUi.lightbox + 1);
+  }
   var mod = e.ctrlKey || e.metaKey;
   if (mod && (e.key === "k" || e.key === "K")) {
     e.preventDefault();
@@ -5835,6 +6500,21 @@ document.addEventListener("click", function (e) {
   }
 
   if (e.target.id === "hd-avatar") return go("s");
+  var lbEl = e.target.closest("[data-lb]");
+  if (lbEl || e.target.id === "lightbox-back") {
+    var act = lbEl ? lbEl.dataset.lb : "close";
+    if (act === "download") {
+      e.preventDefault();
+      var lbItem = P.find(function (x) { return x.id === activeProjId && !x.deleted; });
+      var lbPhoto = lbItem && (getProjectDraft(lbItem).photos || [])[photoUi.lightbox];
+      if (lbPhoto) fetchDocBlob({ r2Key: lbPhoto.r2Key }).then(function (blob) { downloadBlob(blob, (lbPhoto.part || "foto") + "-" + (lbPhoto.id || "") + ".jpg", blob.type); });
+      return;
+    }
+    if (act === "prev") return openLightbox(photoUi.lightbox - 1);
+    if (act === "next") return openLightbox(photoUi.lightbox + 1);
+    photoUi.lightbox = -1;
+    return renderLightbox();
+  }
   var cmdkItem = e.target.closest("[data-cmdk-idx]");
   if (cmdkItem) return runCmdk(+cmdkItem.dataset.cmdkIdx);
   if (e.target.id === "cmdk-back") return closeCmdk();
@@ -5852,6 +6532,50 @@ document.addEventListener("click", function (e) {
       return;
     }
     if (t.id === "travel-go" && activeProjId) return startTravelAnimation(activeProjId);
+    if (d.projTab) {
+      flushPendingProjectAutosave();
+      projTab = d.projTab;
+      render();
+      return;
+    }
+    if (t.id === "wx-refresh" && activeProjId) return loadWeather(activeProjId, true);
+    if (d.maintYears && activeProjId) return setMaintenanceYears(activeProjId, +d.maintYears);
+    if (d.maintClear && activeProjId) {
+      var mcItem = P.find(function (x) { return x.id === activeProjId && !x.deleted; });
+      if (mcItem) { getProjectDraft(mcItem).maintenance = {}; getProjectDraft(mcItem).dirty = true; commitProjectAutosave(mcItem.id, { silentRender: true, noCoalesce: true }); render(); }
+      return;
+    }
+    if ((t.id === "paint-add" || t.id === "moist-add") && activeProjId) {
+      var addItem = P.find(function (x) { return x.id === activeProjId && !x.deleted; });
+      if (!addItem) return;
+      var addDraft = getProjectDraft(addItem);
+      var fieldName = t.id === "paint-add" ? "paints" : "moisture";
+      var row = t.id === "paint-add"
+        ? { id: uid("vf"), part: "", system: "", color: "", batch: "", kho: "", note: "" }
+        : { id: uid("vm"), date: todayIso(), point: "", value: null, note: "" };
+      addDraft[fieldName] = (addDraft[fieldName] || []).concat([row]);
+      addDraft.dirty = true;
+      commitProjectAutosave(addItem.id, { silentRender: true, noCoalesce: true });
+      render();
+      var firstInp = document.querySelector('[data-' + (fieldName === "paints" ? "paint" : "moist") + '="' + row.id + '"][data-field="' + (fieldName === "paints" ? "part" : "point") + '"]');
+      if (firstInp) firstInp.focus();
+      return;
+    }
+    if ((d.paintDel || d.moistDel || d.photoDel) && activeProjId) {
+      var delItem = P.find(function (x) { return x.id === activeProjId && !x.deleted; });
+      if (!delItem) return;
+      var delDraft = getProjectDraft(delItem);
+      var fName = d.paintDel ? "paints" : (d.moistDel ? "moisture" : "photos");
+      var rid = d.paintDel || d.moistDel || d.photoDel;
+      delDraft[fName] = (delDraft[fName] || []).filter(function (r) { return r.id !== rid; });
+      delDraft.dirty = true;
+      commitProjectAutosave(delItem.id, { silentRender: true, noCoalesce: true });
+      render();
+      return;
+    }
+    if (d.photoPhase) { photoUi.phase = d.photoPhase; return render(); }
+    if (d.photoFilter) { photoUi.filter = d.photoFilter; return render(); }
+    if (d.photoOpen !== undefined) return openLightbox(+d.photoOpen);
     if (t.id === "travel-reset-start") {
       travel.start = "";
       var tsInp = document.getElementById("travel-start");
@@ -6075,6 +6799,34 @@ document.addEventListener("change", function (e) {
       commitProjectAutosave(spItem.id, { silentRender: true, noCoalesce: true });
       refreshDossierUi(spItem.id);
     }
+    return;
+  }
+  if (/^pref-(wMinTemp|wMaxRh|wDew|wMaxRain|moistureMax|maintLead)$/.test(e.target.id || "")) {
+    var pk = e.target.id.slice(5);
+    var pv = parseFloat(String(e.target.value).replace(",", "."));
+    if (isFinite(pv)) { prefs[pk] = pv; savePrefs(); weatherState.fetchedAt = 0; toast("Grenswaarde opgeslagen."); }
+    return;
+  }
+  if ((e.target.id === "photo-camera" || e.target.id === "photo-gallery") && activeProjId) {
+    handlePhotoFiles(activeProjId, e.target.files, e.target.id === "photo-camera");
+    e.target.value = "";
+    return;
+  }
+  if (e.target.id === "maint-date" && activeProjId) {
+    var mItem = P.find(function (x) { return x.id === activeProjId && !x.deleted; });
+    if (mItem) {
+      var mDraft = getProjectDraft(mItem);
+      mDraft.maintenance = Object.assign({}, mDraft.maintenance || {}, { date: e.target.value });
+      mDraft.dirty = true;
+      clearTimeout(projAutosaveTimer); projAutosaveTimer = null; projAutosaveId = "";
+      commitProjectAutosave(mItem.id, { silentRender: true, noCoalesce: true });
+      render();
+    }
+    return;
+  }
+  if (e.target.dataset && (e.target.dataset.moist || e.target.dataset.paint) && activeProjId) {
+    flushPendingProjectAutosave();
+    if (e.target.dataset.moist && e.target.dataset.field === "value") render();
     return;
   }
   if (e.target.id === "pref-start-address") {
