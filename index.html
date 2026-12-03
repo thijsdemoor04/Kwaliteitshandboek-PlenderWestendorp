@@ -1401,6 +1401,67 @@ input,select,textarea,button{color:inherit;}
 .num-field input{width:90px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--input-bg);font-size:14px;}
 .num-field span{font-size:13px;color:var(--ink);font-weight:600;}
 @media(max-width:760px){.proj-tab{padding:9px 10px;font-size:13px;}.thr-grid{grid-template-columns:1fr;}}
+
+/* v3.3: planning bij meerdere projecten */
+.outlook-bar.has-pc{box-shadow:inset 4px 0 0 var(--pc),0 1px 2px rgba(var(--ink-rgb),.18);padding-left:11px;}
+.outlook-bar,.tl-bar,.plan-legend-item{transition:opacity .15s,filter .12s,transform .1s;}
+#plan-body.hl-mode .outlook-bar:not(.hl-on){opacity:.22;}
+#plan-body.hl-mode .tl-row[data-hl-pid]:not(.hl-on) .tl-bar{opacity:.22;}
+#plan-body.hl-mode .tl-row.hl-on .tl-name{background:var(--hover-surface);}
+#plan-body.hl-mode .plan-legend-item:not(.hl-on){opacity:.45;}
+.tl-row[data-hl-pid]{min-height:40px;}
+.tl-row[data-hl-pid]:nth-child(even) .tl-cell:not(.we):not(.today){background:rgba(var(--ink-rgb),.022);}
+.tl-dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:7px;vertical-align:0;flex:none;}
+.tl-bar{height:24px;display:flex;align-items:center;padding:0 7px;overflow:hidden;}
+.tl-bar.has-pc{box-shadow:inset 4px 0 0 var(--pc),0 1px 2px rgba(0,0,0,.18);padding-left:10px;}
+.tl-bar-label{color:#fff;font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 1px rgba(0,0,0,.25);}
+.tl-group{min-height:28px;background:var(--hover-surface);}
+.tl-group-cell{grid-column:1 / -1;grid-row:1;display:flex;align-items:center;}
+.tl-group-cell > span{position:sticky;left:0;padding:4px 10px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;display:inline-flex;align-items:center;gap:7px;}
+.tl-group-cell small{color:var(--muted);font-weight:600;}
+.plan-legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;}
+.plan-legend-item{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface-elev);font-size:12.5px;font-weight:700;color:var(--ink);cursor:pointer;}
+.plan-legend-item i{width:10px;height:10px;border-radius:3px;flex:none;}
+.plan-legend-item:hover,.plan-legend-item.hl-on{border-color:var(--ink);}
+.plan-sort{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--muted);}
+.plan-sort .p-sel{font-size:13px;padding:5px 9px;}
+
+/* v3.3: onderhoud */
+.maint-years-field{flex:0 1 170px !important;min-width:140px !important;}
+.maint-years-field .num-field input{width:100%;max-width:110px;}
+
+/* v3.3: foto's voor / na */
+.photo-controls .proj-field input{padding:8px 11px;}
+.photo-phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;}
+.photo-phase-block{background:var(--surface-elev);border:1px solid var(--faint);border-top:4px solid var(--hold);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:12px;transition:border-color .15s,box-shadow .15s;}
+.photo-phase-block.ph-voor{border-top-color:#64748b;}
+.photo-phase-block.ph-tijdens{border-top-color:#d9820b;}
+.photo-phase-block.ph-na{border-top-color:#239b56;}
+.photo-phase-block.drag-on{box-shadow:0 0 0 3px rgba(37,99,235,.25);border-color:#2563eb;}
+.photo-phase-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;}
+.photo-phase-name{display:flex;align-items:center;gap:10px;font-size:13.5px;}
+.photo-phase-name small{display:block;color:var(--muted);font-size:12px;font-weight:600;}
+.photo-phase-tag{font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#fff;padding:4px 12px;border-radius:999px;background:#64748b;}
+.photo-phase-tag.ph-tijdens{background:#d9820b;}
+.photo-phase-tag.ph-na{background:#239b56;}
+.photo-phases .photo-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;}
+.photo-drop{display:flex;align-items:center;justify-content:center;text-align:center;min-height:120px;border:2px dashed var(--line);border-radius:10px;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer;padding:14px;transition:border-color .15s,background .15s;}
+.photo-drop:hover{border-color:var(--ink);background:var(--hov);}
+.photo-move{padding:5px 8px;border:1px solid var(--faint);border-radius:7px;background:var(--input-bg);font-size:12.5px;font-weight:600;}
+
+/* v3.3: verf & kleur per onderdeel */
+.paint-list{display:flex;flex-direction:column;gap:12px;}
+.paint-card{background:var(--surface-elev);border:1px solid var(--faint);border-left:4px solid var(--accent);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;}
+.paint-card.paint-loose{border-left-color:var(--busy);}
+.paint-card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;}
+.paint-card-title{font-family:var(--serif);font-size:19px;line-height:1.2;}
+.paint-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;}
+.paint-card .proj-field input{padding:7px 10px;}
+.paint-moist{border-top:1px solid var(--faint);padding-top:10px;display:flex;flex-direction:column;gap:8px;}
+.paint-moist-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.paint-moist-title{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);flex:1;}
+.paint-moist-title small{text-transform:none;letter-spacing:0;font-weight:600;}
+.sheet-moist{min-width:560px;}
 </style>
 </head>
 <body>
@@ -1678,7 +1739,7 @@ var ermState = { loading: false, error: null, data: null, offline: false, newCou
 var APP_CONFIG = {
   title: "Kwaliteitshandboek",
   subtitle: "Monumentaal schilderwerk",
-  version: "3.2.0",
+  version: "3.3.0",
   calendarName: "Projecten · Kwaliteitshandboek"
 };
 var PREFS_KEY = "cobalt_kwaliteit_prefs_v1";
@@ -1693,6 +1754,8 @@ var DEFAULT_PREFS = {
   startView: "d",
   startAddress: "Betonstraat 7, Kampen",
   planView: "maand",
+  planColor: "status",
+  planSort: "start",
   planCompact: true,
   planHidden: {},
   remind: true,
@@ -1700,7 +1763,7 @@ var DEFAULT_PREFS = {
   remindPush: false,
   modules: { a: true, k: true, w: true, p: true }
 };
-var prefs = loadPrefs();
+var prefs = loadPrefs("");
 var WARN_SERVER_MSG = "De server bewaart projectwijzigingen niet (of geeft oude gegevens terug). De Cloudflare-worker moet worden bijgewerkt.";
 var syncState = { status: "ok", message: "", lastOkAt: "", failCount: 0, serverMiss: 0 };
 var lastStamp = 0;
@@ -1714,21 +1777,84 @@ var clearArmed = false;
 var pdfLoadState = "idle";
 var planSearch = "";
 
-function loadPrefs() {
+/* Instellingen gelden per account: lokaal per gebruiker bewaard én via de worker
+   gesynchroniseerd (alleen voor het eigen account, niet gedeeld met anderen). */
+function prefsKeyFor(user) {
+  return PREFS_KEY + ":" + String(user || "").trim().toLowerCase();
+}
+
+function mergePrefs(raw) {
   var out = JSON.parse(JSON.stringify(DEFAULT_PREFS));
-  try {
-    var raw = JSON.parse(localStorage.getItem(PREFS_KEY));
-    if (raw && typeof raw === "object") {
-      Object.keys(raw).forEach(function (k) { if (k !== "modules") out[k] = raw[k]; });
-      if (raw.modules && typeof raw.modules === "object") Object.assign(out.modules, raw.modules);
-    }
-  } catch (e) {}
+  if (raw && typeof raw === "object") {
+    Object.keys(raw).forEach(function (k) { if (k !== "modules" && k !== "_owner") out[k] = raw[k]; });
+    if (raw.modules && typeof raw.modules === "object") Object.assign(out.modules, raw.modules);
+  }
   return out;
 }
 
-function savePrefs() {
-  try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) {}
+function loadPrefs(user) {
+  var raw = null;
+  var legacy = null;
+  try { legacy = JSON.parse(localStorage.getItem(PREFS_KEY)); } catch (e) {}
+  if (!user) return mergePrefs(legacy);
+  try { raw = JSON.parse(localStorage.getItem(prefsKeyFor(user))); } catch (e) {}
+  if (raw) return mergePrefs(raw);
+  // Eenmalig: oude apparaat-instellingen overnemen voor de eerste gebruiker die hier inlogt
+  if (legacy && (!legacy._owner || String(legacy._owner).toLowerCase() === String(user).toLowerCase())) {
+    var claimed = mergePrefs(legacy);
+    claimed._at = Date.now();
+    try { localStorage.setItem(prefsKeyFor(user), JSON.stringify(claimed)); } catch (e) {}
+    return claimed;
+  }
+  return mergePrefs(null);
+}
+
+var prefsPushTimer = null;
+var lastPrefsPushedAt = 0;
+
+function savePrefs(opts) {
+  var fromServer = !!(opts && opts.fromServer);
+  if (!fromServer) prefs._at = Date.now();
+  try {
+    if (currentUser) localStorage.setItem(prefsKeyFor(currentUser), JSON.stringify(prefs));
+    // Laatst gebruikte weergave van dit apparaat (alleen voor het inlogscherm)
+    localStorage.setItem(PREFS_KEY, JSON.stringify(Object.assign({}, prefs, { _owner: currentUser || "" })));
+  } catch (e) {}
   applyPrefs();
+  if (!fromServer) schedulePrefsPush();
+}
+
+function schedulePrefsPush() {
+  if (!hasSync() || !currentUser) return;
+  clearTimeout(prefsPushTimer);
+  prefsPushTimer = setTimeout(pushPrefs, 800);
+}
+
+function pushPrefs() {
+  if (!hasSync() || !currentUser || !prefs._at) return;
+  lastPrefsPushedAt = prefs._at;
+  fetch(ACCOUNT_DATA_API.trim(), {
+    method: "POST",
+    cache: "no-store",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ scope: SHARED_SCOPE, user: currentUser, actor: currentUser, prefs: prefs })
+  }).catch(function () { lastPrefsPushedAt = 0; });
+}
+
+/* Instellingen van de server overnemen als die nieuwer zijn (bijv. aangepast op een ander apparaat) */
+function adoptServerPrefs(sp) {
+  if (!currentUser) return;
+  var localAt = +prefs._at || 0;
+  var serverAt = (sp && typeof sp === "object") ? (+sp._at || 0) : 0;
+  if (serverAt > localAt) {
+    var keepView = view;
+    prefs = mergePrefs(sp);
+    savePrefs({ fromServer: true });
+    weatherState.fetchedAt = 0;
+    if (keepView === "s" || keepView === "d" || (keepView === "p" && !isTypingInProjectEditor())) render();
+    return;
+  }
+  if (localAt > serverAt && localAt !== lastPrefsPushedAt) schedulePrefsPush();
 }
 
 function applyPrefs() {
@@ -2007,7 +2133,7 @@ function settingsView() {
     }).join("") + '</div></div>' +
     '<label class="toggle">Animaties en overgangen<input type="checkbox" data-pref-toggle="motion"' + (prefs.motion ? ' checked' : '') + '></label>' +
     '<div class="btn-row"><button type="button" class="btn" id="prefs-reset">Standaardweergave herstellen</button></div>' +
-    '<p class="hint">Weergave-instellingen gelden voor dit apparaat.</p></div>';
+    '</div>';
 
   var account = '<div class="set-card"><h3>Account</h3>' +
     '<div class="acct-head"><span class="avatar" style="background:' + esc(prefs.avatarColor) + '">' + esc(initials(currentUser)) + '</span>' +
@@ -2045,7 +2171,7 @@ function settingsView() {
     }).join("") + '</div></div></div>';
 
   var modules = '<div class="set-card"><h3>Onderdelen</h3>' +
-    '<p class="hint">Verberg onderdelen die je op dit apparaat niet gebruikt. Gegevens blijven bewaard.</p>' +
+    '<p class="hint">Verberg onderdelen die je niet gebruikt. Gegevens blijven bewaard.</p>' +
     Object.keys(MODULE_LABELS).map(function (k) {
       return '<label class="toggle">' + MODULE_LABELS[k] + '<input type="checkbox" data-module="' + k + '"' + (moduleOn(k) ? ' checked' : '') + '></label>';
     }).join("") + '</div>';
@@ -2060,7 +2186,9 @@ function settingsView() {
     '<div class="btn-row"><button type="button" class="btn-danger' + (clearArmed ? ' armed' : '') + '" id="clear-local">' + (clearArmed ? 'Klik nogmaals: lokale kopie wissen' : 'Lokale kopie op dit apparaat wissen') + '</button></div>' +
     '<p class="note-mini">Wissen verwijdert alleen de kopie op dit apparaat; de gedeelde gegevens in de cloud blijven staan en worden opnieuw geladen.</p></div>';
 
-  return '<div class="bar"><h2 class="h2">Instellingen</h2></div><div class="set-grid">' +
+  return '<div class="bar"><h2 class="h2">Instellingen</h2></div>' +
+    '<p class="note-mini" style="margin:-6px 0 16px;">Alle instellingen gelden alleen voor jouw account (' + esc(currentUser) + ') en gaan mee naar je andere apparaten. Collega\'s houden hun eigen instellingen.</p>' +
+    '<div class="set-grid">' +
     weergave + account + usersCard() + remindersCard() + reis + siteSettingsCard() + agenda + app + modules + data + '</div>';
 }
 
@@ -3645,6 +3773,7 @@ function setUserName(name) {
   var clean = String(name || "").trim();
   if (!clean) return;
   currentUser = clean;
+  prefs = loadPrefs(clean);
   getUserReadIds(currentUser);
   if (prefs.startView === "planning") { view = "d"; dashSubView = "planning"; }
   else if (prefs.startView && moduleOn(prefs.startView)) view = prefs.startView;
@@ -3846,7 +3975,7 @@ function setMaintenanceYears(projId, years) {
   if (!item || !canEdit()) return;
   var draft = getProjectDraft(item);
   var base = parseIsoDate(draft.endDate) ? draft.endDate : todayIso();
-  draft.maintenance = Object.assign({}, draft.maintenance || {}, { date: addYearsIso(base, years) });
+  draft.maintenance = Object.assign({}, draft.maintenance || {}, { date: addYearsIso(base, years), years: years });
   if (!draft.maintenance.note) draft.maintenance.note = "Inspectie schilderwerk";
   draft.dirty = true;
   commitProjectAutosave(projId, { silentRender: true, noCoalesce: true });
@@ -4083,6 +4212,7 @@ function applyServerMeta(resp) {
   if (!resp || typeof resp !== "object") return;
   if (resp.features && typeof resp.features === "object") FEATURES = resp.features;
   if (resp.version) WORKER_VER = resp.version;
+  if (resp.ok && "myPrefs" in resp) adoptServerPrefs(resp.myPrefs);
   if (Array.isArray(resp.users)) knownUsersList = resp.users;
   if (resp.me && resp.me.role && resp.me.role !== myRole) {
     myRole = resp.me.role;
@@ -4880,7 +5010,6 @@ var PROJ_TABS = [
   { key: "locatie", label: "Reistijd & weer" },
   { key: "fotos", label: "Foto's" },
   { key: "verf", label: "Verf & kleur" },
-  { key: "vocht", label: "Vochtmetingen" },
   { key: "bestanden", label: "Bestanden & PDF" }
 ];
 var EXTRA_FIELDS = [
@@ -4912,7 +5041,6 @@ function projTabsHtml(draft) {
   var counts = {
     fotos: (draft.photos || []).length,
     verf: (draft.paints || []).length,
-    vocht: (draft.moisture || []).length,
     bestanden: (draft.documents || []).length
   };
   var wet = moistureTooWet(draft).length;
@@ -4920,7 +5048,7 @@ function projTabsHtml(draft) {
     var c = counts[t.key];
     return '<button type="button" role="tab" class="proj-tab' + (projTab === t.key ? ' on' : '') + '" data-proj-tab="' + t.key + '">' + esc(t.label) +
       (c ? '<span class="tab-count">' + c + '</span>' : '') +
-      (t.key === "vocht" && wet ? '<span class="tab-count warn" title="Metingen boven de grenswaarde">!</span>' : '') + '</button>';
+      (t.key === "verf" && wet ? '<span class="tab-count warn" title="Vochtmetingen boven de grenswaarde">!</span>' : '') + '</button>';
   }).join("") + '</div>';
 }
 
@@ -4937,18 +5065,18 @@ function maintenanceHtml(draft) {
   var badge = "";
   if (diff !== null) {
     badge = diff < 0 ? '<span class="days-pill overdue">' + Math.abs(diff) + ' dagen verstreken</span>'
-      : '<span class="days-pill' + (diff <= 60 ? ' soon' : '') + '">over ' + (diff > 60 ? Math.round(diff / 30) + ' maanden' : diff + ' dagen') + '</span>';
+      : '<span class="days-pill' + (diff <= 60 ? ' soon' : '') + '">over ' + (diff > 730 ? Math.round(diff / 365.25) + ' jaar' : (diff > 60 ? Math.round(diff / 30) + ' maanden' : diff + ' dagen')) + '</span>';
   }
   return '<div class="proj-section" id="proj-maint">' +
     '<div class="proj-section-head"><span class="proj-section-title">Onderhoud &amp; volgende inspectie</span>' + badge + '</div>' +
     '<div class="maint-row">' +
     '<div class="proj-field"><label for="maint-date">Datum</label><input type="date" id="maint-date" value="' + esc(m.date || "") + '"></div>' +
     '<div class="proj-field" style="flex:2;min-width:220px;"><label for="maint-note">Wat moet er gebeuren?</label><input type="text" id="maint-note" value="' + esc(m.note || "") + '" placeholder="Bijv. inspectie kozijnen westgevel, bijwerken lijnolieverf"></div>' +
+    '<div class="proj-field maint-years-field"><label for="maint-years">Jaar na ' + (parseIsoDate(draft.endDate) ? 'oplevering' : 'vandaag') + '</label>' +
+    '<div class="num-field"><input type="number" id="maint-years" min="0" max="100" step="1" inputmode="numeric" value="' + esc(m.years === undefined || m.years === null ? "" : m.years) + '" placeholder="Bijv. 4"><span>jaar</span></div></div>' +
     '</div>' +
-    '<div class="btn-row">' + [2, 4, 6].map(function (y) {
-      return '<button type="button" class="btn" data-maint-years="' + y + '">+' + y + ' jaar na ' + (parseIsoDate(draft.endDate) ? 'oplevering' : 'vandaag') + '</button>';
-    }).join("") + (m.date ? '<button type="button" class="btn" data-maint-clear="1">Wissen</button>' : '') + '</div>' +
-    '<p class="note-mini">Je krijgt een herinnering ' + (+prefs.maintLead || 30) + ' dagen van tevoren (ook als het project al is afgerond). Basis: ' + esc(formatDateNl(base)) + '.</p>' +
+    (m.date || m.note || (m.years !== undefined && m.years !== null) ? '<div class="btn-row"><button type="button" class="btn" data-maint-clear="1">Wissen</button></div>' : '') +
+    '<p class="note-mini">Vul je het aantal jaren in, dan wordt de datum berekend vanaf ' + esc(formatDateNl(base)) + '. Alle velden blijven vrij aan te passen. Herinnering: ' + (+prefs.maintLead || 30) + ' dagen van tevoren.</p>' +
     '</div>';
 }
 
@@ -4969,32 +5097,73 @@ function upcomingMaintenance(months) {
   }).sort(function (a, b) { return a.maintenance.date.localeCompare(b.maintenance.date); });
 }
 
-/* ---------- Verf- en kleurenadministratie ---------- */
+/* ---------- Verf & kleur: per onderdeel wat, waar, welke verf + optioneel vochtmetingen ---------- */
+var WAAR_OPTIES = ["Voorgevel", "Achtergevel", "Linkerzijgevel", "Rechterzijgevel", "Noordgevel", "Oostgevel", "Zuidgevel", "Westgevel", "Begane grond", "1e verdieping", "2e verdieping", "Dakkapel", "Binnen"];
+
+function paintTitle(r) {
+  var parts = [String(r.part || "").trim(), String(r.location || "").trim()].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "Nieuw onderdeel";
+}
+
+function moistureRowsHtml(rows, ro, max, withLink, paints) {
+  return '<div class="sheet-wrap"><table class="sheet sheet-moist"><thead><tr><th>Datum</th><th>Meetpunt</th><th>Vocht %</th><th>Opmerking</th>' + (withLink ? '<th>Onderdeel</th>' : '') + '<th></th></tr></thead><tbody>' +
+    rows.map(function (r) {
+      var isWet = r.value !== "" && r.value !== null && +r.value > max;
+      return '<tr class="' + (isWet ? 'row-wet' : '') + '">' +
+        '<td><input type="date" data-moist="' + esc(r.id) + '" data-field="date" value="' + esc(r.date || "") + '"' + (ro ? ' disabled' : '') + '></td>' +
+        '<td><input type="text" data-moist="' + esc(r.id) + '" data-field="point" value="' + esc(r.point || "") + '" placeholder="Bijv. onderdorpel"' + (ro ? ' disabled' : '') + '></td>' +
+        '<td class="moist-val"><input type="number" step="0.1" min="0" max="100" data-moist="' + esc(r.id) + '" data-field="value" value="' + esc(r.value === null || r.value === undefined ? "" : r.value) + '" placeholder="%"' + (ro ? ' disabled' : '') + '>' + (isWet ? '<span class="wet-tag">te nat</span>' : '') + '</td>' +
+        '<td><input type="text" data-moist="' + esc(r.id) + '" data-field="note" value="' + esc(r.note || "") + '"' + (ro ? ' disabled' : '') + '></td>' +
+        (withLink ? '<td><select class="p-sel" data-moist-link="' + esc(r.id) + '"' + (ro ? ' disabled' : '') + '><option value="">— Kies onderdeel —</option>' +
+          paints.map(function (pt) { return '<option value="' + esc(pt.id) + '">' + esc(paintTitle(pt)) + '</option>'; }).join("") + '</select></td>' : '') +
+        '<td>' + (ro ? '' : '<button type="button" class="icon-x" data-moist-del="' + esc(r.id) + '" title="Meting verwijderen">×</button>') + '</td>' +
+        '</tr>';
+    }).join("") + '</tbody></table></div>';
+}
+
 function paintsHtml(draft) {
   var rows = draft.paints || [];
+  var moist = draft.moisture || [];
   var ro = !canEdit();
-  var cell = function (r, f, ph, list) {
-    return '<input type="text" data-paint="' + esc(r.id) + '" data-field="' + f + '" value="' + esc(r[f] || "") + '" placeholder="' + esc(ph) + '"' + (list ? ' list="' + list + '"' : '') + (ro ? ' disabled' : '') + '>';
+  var max = moistureMax();
+  var ids = {};
+  rows.forEach(function (r) { ids[r.id] = true; });
+  var field = function (r, f, label, ph, list) {
+    return '<div class="proj-field"><label>' + label + '</label><input type="text" data-paint="' + esc(r.id) + '" data-field="' + f + '" value="' + esc(r[f] || "") + '" placeholder="' + esc(ph) + '"' + (list ? ' list="' + list + '"' : '') + (ro ? ' disabled' : '') + '></div>';
   };
+  var cards = rows.map(function (r) {
+    var m = moist.filter(function (x) { return x.paintId === r.id; });
+    var wet = m.filter(function (x) { return x.value !== "" && x.value !== null && +x.value > max; }).length;
+    return '<div class="paint-card">' +
+      '<div class="paint-card-head">' +
+      '<span class="paint-card-title" data-paint-title="' + esc(r.id) + '">' + esc(paintTitle(r)) + '</span>' +
+      '<span style="display:flex;gap:8px;align-items:center;">' + colorSwatch(r.color) +
+      (ro ? '' : '<button type="button" class="icon-x" data-paint-del="' + esc(r.id) + '" title="Onderdeel verwijderen">×</button>') + '</span>' +
+      '</div>' +
+      '<div class="paint-grid">' +
+      field(r, "part", "Wat schilder je?", "Bijv. Kozijnen", "bouwdelen-list") +
+      field(r, "location", "Waar op de woning?", "Bijv. Voorgevel, 1e verdieping", "waar-list") +
+      field(r, "system", "Verf (merk / product)", "Bijv. lijnolieverf, grond + 2× aflak") +
+      field(r, "color", "Kleurcode", "Bijv. RAL 6009 of NCS S 7010-G10Y") +
+      '</div>' +
+      field(r, "note", "Opmerking", "Optioneel") +
+      '<div class="paint-moist">' +
+      '<div class="paint-moist-head"><span class="paint-moist-title">Vochtmeting' + (m.length ? ' (' + m.length + ')' : ' <small>(optioneel)</small>') + '</span>' +
+      (wet ? '<span class="moist-warn">' + wet + (wet === 1 ? ' meting' : ' metingen') + ' te nat</span>' : (m.length ? '<span class="moist-ok">Binnen de grens van ' + max + '%</span>' : '')) +
+      (ro ? '' : '<button type="button" class="btn" data-moist-add="' + esc(r.id) + '">+ Vochtmeting</button>') + '</div>' +
+      (m.length ? moistureRowsHtml(m, ro, max, false, rows) : '') +
+      '</div>' +
+      '</div>';
+  }).join("");
+  var loose = moist.filter(function (x) { return !x.paintId || !ids[x.paintId]; });
   return '<div class="proj-section">' +
-    '<div class="proj-section-head"><span class="proj-section-title">Verf- en kleurenadministratie (' + rows.length + ')</span>' +
-    (ro ? '' : '<button type="button" class="btn-dark" id="paint-add">+ Regel toevoegen</button>') + '</div>' +
-    '<p class="note-mini">Leg per bouwdeel vast welk systeem en welke kleur er is gebruikt, met partijnummer en verwijzing naar het kleurhistorisch onderzoek (URL 2004). Zo weet je bij onderhoud precies wat erop zit.</p>' +
-    (rows.length
-      ? '<div class="sheet-wrap"><table class="sheet"><thead><tr><th>Bouwdeel</th><th>Verfsysteem / product</th><th>Kleur (code / naam)</th><th>Partijnummer</th><th>KHO-referentie</th><th>Opmerking</th><th></th></tr></thead><tbody>' +
-        rows.map(function (r) {
-          return '<tr>' +
-            '<td>' + cell(r, "part", "Bijv. Kozijnen", "bouwdelen-list") + '</td>' +
-            '<td>' + cell(r, "system", "Bijv. lijnolieverf, grondlaag + 2× aflak") + '</td>' +
-            '<td><div class="color-cell">' + colorSwatch(r.color) + cell(r, "color", "Bijv. RAL 6009 / Grachtengroen") + '</div></td>' +
-            '<td>' + cell(r, "batch", "Partij-/batchnr.") + '</td>' +
-            '<td>' + cell(r, "kho", "Bijv. KHO-2026-03, monster 4") + '</td>' +
-            '<td>' + cell(r, "note", "") + '</td>' +
-            '<td>' + (ro ? '' : '<button type="button" class="icon-x" data-paint-del="' + esc(r.id) + '" title="Regel verwijderen">×</button>') + '</td>' +
-            '</tr>';
-        }).join("") + '</tbody></table></div>'
-      : '<div class="empty-hint">Nog geen verf- of kleurgegevens.</div>') +
+    '<div class="proj-section-head"><span class="proj-section-title">Verf &amp; kleur per onderdeel (' + rows.length + ')</span>' +
+    (ro ? '' : '<button type="button" class="btn-dark" id="paint-add">+ Onderdeel toevoegen</button>') + '</div>' +
+    (rows.length ? '<div class="paint-list">' + cards + '</div>' : '') +
+    (loose.length ? '<div class="paint-card paint-loose"><div class="paint-card-head"><span class="paint-card-title">Vochtmetingen zonder onderdeel (' + loose.length + ')</span></div>' +
+      '<p class="note-mini">Koppel deze metingen aan een onderdeel.</p>' + moistureRowsHtml(loose, ro, max, rows.length > 0, rows) + '</div>' : '') +
     '<datalist id="bouwdelen-list">' + BOUWDELEN.map(function (b) { return '<option value="' + esc(b) + '">'; }).join("") + '</datalist>' +
+    '<datalist id="waar-list">' + WAAR_OPTIES.map(function (b) { return '<option value="' + esc(b) + '">'; }).join("") + '</datalist>' +
     '</div>';
 }
 
@@ -5011,77 +5180,61 @@ function moistureTooWet(draft) {
   return (draft.moisture || []).filter(function (r) { return r.value !== "" && r.value !== null && +r.value > moistureMax(); });
 }
 
-function moistureHtml(draft) {
-  var rows = draft.moisture || [];
-  var ro = !canEdit();
-  var max = moistureMax();
-  var wet = moistureTooWet(draft);
-  var vals = rows.filter(function (r) { return r.value !== "" && r.value !== null && isFinite(+r.value); }).map(function (r) { return +r.value; });
-  var avg = vals.length ? (vals.reduce(function (a, b) { return a + b; }, 0) / vals.length) : null;
-  return '<div class="proj-section">' +
-    '<div class="proj-section-head"><span class="proj-section-title">Vochtmetingen hout (' + rows.length + ')</span>' +
-    (ro ? '' : '<button type="button" class="btn-dark" id="moist-add">+ Meting toevoegen</button>') + '</div>' +
-    '<div class="moist-summary">' +
-    '<span>Grenswaarde: <b>' + max + '%</b> <small>(aanpasbaar in Instellingen, volg het verfadvies)</small></span>' +
-    (avg !== null ? '<span>Gemiddeld: <b>' + avg.toFixed(1).replace(".", ",") + '%</b></span>' : '') +
-    (wet.length ? '<span class="moist-warn">' + wet.length + (wet.length === 1 ? ' meting' : ' metingen') + ' te nat: niet schilderen</span>' : (vals.length ? '<span class="moist-ok">Alle metingen binnen de grens</span>' : '')) +
-    '</div>' +
-    (rows.length
-      ? '<div class="sheet-wrap"><table class="sheet"><thead><tr><th>Datum</th><th>Meetpunt / bouwdeel</th><th>Vocht %</th><th>Opmerking</th><th></th></tr></thead><tbody>' +
-        rows.map(function (r) {
-          var isWet = r.value !== "" && r.value !== null && +r.value > max;
-          return '<tr class="' + (isWet ? 'row-wet' : '') + '">' +
-            '<td><input type="date" data-moist="' + esc(r.id) + '" data-field="date" value="' + esc(r.date || "") + '"' + (ro ? ' disabled' : '') + '></td>' +
-            '<td><input type="text" data-moist="' + esc(r.id) + '" data-field="point" value="' + esc(r.point || "") + '" placeholder="Bijv. onderdorpel kozijn 3, westgevel" list="bouwdelen-list"' + (ro ? ' disabled' : '') + '></td>' +
-            '<td class="moist-val"><input type="number" step="0.1" min="0" max="100" data-moist="' + esc(r.id) + '" data-field="value" value="' + esc(r.value === null ? "" : r.value) + '" placeholder="%"' + (ro ? ' disabled' : '') + '>' + (isWet ? '<span class="wet-tag">te nat</span>' : '') + '</td>' +
-            '<td><input type="text" data-moist="' + esc(r.id) + '" data-field="note" value="' + esc(r.note || "") + '"' + (ro ? ' disabled' : '') + '></td>' +
-            '<td>' + (ro ? '' : '<button type="button" class="icon-x" data-moist-del="' + esc(r.id) + '" title="Meting verwijderen">×</button>') + '</td>' +
-            '</tr>';
-        }).join("") + '</tbody></table></div>'
-      : '<div class="empty-hint">Nog geen metingen. Meet het hout vóór het schilderen op de kritieke punten (onderdorpels, verbindingen, kopse kanten).</div>') +
-    '<datalist id="bouwdelen-list">' + BOUWDELEN.map(function (b) { return '<option value="' + esc(b) + '">'; }).join("") + '</datalist>' +
-    '</div>';
+/* ---------- Foto's ---------- */
+var PHOTO_GROUPS = [
+  { key: "voor", label: "Voor", sub: "Situatie vóór de start" },
+  { key: "tijdens", label: "Tijdens", sub: "Tijdens de uitvoering" },
+  { key: "na", label: "Na", sub: "Resultaat na afronding" }
+];
+
+function photoCardHtml(p, idx, ro) {
+  return '<figure class="photo-card">' +
+    '<button type="button" class="photo-thumb" data-photo-open="' + idx + '"><img alt="" data-photo-key="' + esc(p.r2Key) + '"></button>' +
+    '<figcaption>' +
+    '<div class="photo-meta"><b>' + esc(p.part || "—") + '</b><span>' + esc(fmtTime(p.takenAt || p.addedAt)) + '</span></div>' +
+    '<input type="text" data-photo-caption="' + esc(p.id) + '" value="' + esc(p.caption || "") + '" placeholder="Omschrijving…"' + (ro ? ' disabled' : '') + '>' +
+    (ro ? '' : '<select class="photo-move" data-photo-move="' + esc(p.id) + '" title="Verplaats naar andere fase">' + PHOTO_GROUPS.map(function (g) {
+      return '<option value="' + g.key + '"' + (p.phase === g.key ? ' selected' : '') + '>' + g.label + '</option>';
+    }).join("") + '</select>') +
+    (ro ? '' : '<button type="button" class="icon-x photo-del" data-photo-del="' + esc(p.id) + '" title="Foto verwijderen">×</button>') +
+    '</figcaption></figure>';
 }
 
-/* ---------- Foto's ---------- */
 function photosHtml(draft, selected) {
   var list = draft.photos || [];
   var ro = !canEdit();
-  var shown = list.filter(function (p) { return photoUi.filter === "all" || p.phase === photoUi.filter; });
-  var count = function (k) { return list.filter(function (p) { return p.phase === k; }).length; };
-  var controls = ro ? '' : (FEATURES.files
-    ? '<div class="photo-controls">' +
-      '<div class="seg">' + PHOTO_PHASES.map(function (ph) {
-        return '<button type="button" class="' + (photoUi.phase === ph.key ? 'on' : '') + '" data-photo-phase="' + ph.key + '">' + ph.label + '</button>';
-      }).join("") + '</div>' +
-      '<input type="text" id="photo-part" class="search-inp" style="max-width:220px;min-width:160px;" list="bouwdelen-list" value="' + esc(photoUi.part) + '" placeholder="Bouwdeel (bijv. Kozijnen)">' +
-      '<label for="photo-camera" class="btn-dark" style="cursor:pointer;">📷 Foto maken</label>' +
-      '<input type="file" id="photo-camera" accept="image/*" capture="environment" style="display:none;">' +
-      '<label for="photo-gallery" class="btn" style="cursor:pointer;">Uit galerij</label>' +
-      '<input type="file" id="photo-gallery" accept="image/*" multiple style="display:none;">' +
-      (photoUi.uploading ? '<span class="proj-doc-meta">Uploaden: ' + photoUi.uploading + '…</span>' : '') +
-      '</div>'
-    : '<div class="pdf-info">Foto\'s worden opgeslagen in de cloudopslag (R2). Koppel eerst de R2-bucket <strong>FILES</strong> aan de worker (zie Instellingen → Gegevens &amp; synchronisatie).</div>');
+  // "Tijdens" alleen tonen als er al foto's in die fase staan; nieuwe foto's gaan naar Voor of Na
+  var groups = PHOTO_GROUPS.filter(function (g) {
+    return g.key !== "tijdens" || list.some(function (p) { return p.phase === "tijdens"; });
+  });
+  var top = ro ? '' : '<div class="photo-controls">' +
+    '<div class="proj-field" style="min-width:220px;max-width:320px;flex:1;"><label for="photo-part">Bouwdeel bij nieuwe foto\'s (optioneel)</label>' +
+    '<input type="text" id="photo-part" list="bouwdelen-list" value="' + esc(photoUi.part) + '" placeholder="Bijv. Kozijnen"></div>' +
+    (photoUi.uploading ? '<span class="proj-doc-meta" style="align-self:flex-end;padding-bottom:9px;">Uploaden: ' + photoUi.uploading + '…</span>' : '') +
+    '</div>';
+  var blocks = groups.map(function (g) {
+    var items = [];
+    list.forEach(function (p, idx) { if (p.phase === g.key) items.push({ p: p, idx: idx }); });
+    var upload = ro ? '' : '<div class="btn-row">' +
+      '<label for="photo-camera-' + g.key + '" class="btn-dark" style="cursor:pointer;">📷 Foto maken</label>' +
+      '<input type="file" id="photo-camera-' + g.key + '" data-photo-input="' + g.key + '" data-camera="1" accept="image/*" capture="environment" style="display:none;">' +
+      '<label for="photo-gallery-' + g.key + '" class="btn" style="cursor:pointer;">Uploaden</label>' +
+      '<input type="file" id="photo-gallery-' + g.key + '" data-photo-input="' + g.key + '" accept="image/*" multiple style="display:none;">' +
+      '</div>';
+    return '<div class="photo-phase-block ph-' + g.key + '" data-photo-drop="' + g.key + '">' +
+      '<div class="photo-phase-head">' +
+      '<div class="photo-phase-name"><span class="photo-phase-tag ph-' + g.key + '">' + g.label + '</span>' +
+      '<span><b>' + items.length + '</b> ' + (items.length === 1 ? 'foto' : 'foto\'s') + '<small>' + esc(g.sub) + '</small></span></div>' +
+      upload + '</div>' +
+      (items.length
+        ? '<div class="photo-grid">' + items.map(function (x) { return photoCardHtml(x.p, x.idx, ro); }).join("") + '</div>'
+        : (ro ? '' : '<label for="photo-gallery-' + g.key + '" class="photo-drop">Sleep foto\'s hierheen of klik om te uploaden</label>')) +
+      '</div>';
+  }).join("");
   return '<div class="proj-section">' +
-    '<div class="proj-section-head"><span class="proj-section-title">Foto\'s (' + list.length + ')</span>' +
-    '<div class="status-chips">' +
-    '<button type="button" class="status-chip' + (photoUi.filter === "all" ? '' : ' off') + '" data-photo-filter="all">Alle (' + list.length + ')</button>' +
-    PHOTO_PHASES.map(function (ph) {
-      return '<button type="button" class="status-chip' + (photoUi.filter === ph.key ? '' : ' off') + '" data-photo-filter="' + ph.key + '">' + ph.label + ' (' + count(ph.key) + ')</button>';
-    }).join("") + '</div></div>' +
-    controls +
-    (shown.length
-      ? '<div class="photo-grid">' + shown.map(function (p) {
-          var idx = list.indexOf(p);
-          return '<figure class="photo-card">' +
-            '<button type="button" class="photo-thumb" data-photo-open="' + idx + '"><img alt="" data-photo-key="' + esc(p.r2Key) + '"><span class="photo-phase ph-' + esc(p.phase) + '">' + esc((PHOTO_PHASES.find(function (x) { return x.key === p.phase; }) || {}).label || p.phase) + '</span></button>' +
-            '<figcaption>' +
-            '<div class="photo-meta"><b>' + esc(p.part || "—") + '</b><span>' + esc(fmtTime(p.takenAt || p.addedAt)) + '</span></div>' +
-            '<input type="text" data-photo-caption="' + esc(p.id) + '" value="' + esc(p.caption || "") + '" placeholder="Omschrijving…"' + (ro ? ' disabled' : '') + '>' +
-            (ro ? '' : '<button type="button" class="icon-x photo-del" data-photo-del="' + esc(p.id) + '" title="Foto verwijderen">×</button>') +
-            '</figcaption></figure>';
-        }).join("") + '</div>'
-      : '<div class="empty-hint">' + (list.length ? 'Geen foto\'s in deze fase.' : 'Nog geen foto\'s. Leg de uitgangssituatie vast vóór de start (fase “Voor”).') + '</div>') +
+    '<div class="proj-section-head"><span class="proj-section-title">Foto\'s (' + list.length + ')</span></div>' +
+    top +
+    '<div class="photo-phases">' + blocks + '</div>' +
     '<datalist id="bouwdelen-list">' + BOUWDELEN.map(function (b) { return '<option value="' + esc(b) + '">'; }).join("") + '</datalist>' +
     '</div>';
 }
@@ -5123,9 +5276,15 @@ function currentPosition() {
   });
 }
 
-function handlePhotoFiles(projId, fileList, fromCamera) {
+function handlePhotoFiles(projId, fileList, fromCamera, phase) {
   var item = P.find(function (x) { return x.id === projId && !x.deleted; });
-  if (!item || !fileList || !fileList.length || !FEATURES.files) return;
+  if (!item || !fileList || !fileList.length) return;
+  if (!canEdit()) { toast("Je hebt alleen leesrechten.", { err: true }); return; }
+  if (!FEATURES.files) {
+    toast("Foto's opslaan lukt nog niet: de cloudopslag (R2-bucket FILES) is niet gekoppeld aan de worker.", { err: true, ms: 9000 });
+    return;
+  }
+  var targetPhase = phase === "na" || phase === "tijdens" ? phase : "voor";
   var files = Array.prototype.slice.call(fileList);
   var partInp = document.getElementById("photo-part");
   if (partInp) photoUi.part = partInp.value.trim();
@@ -5140,7 +5299,7 @@ function handlePhotoFiles(projId, fileList, fromCamera) {
           var live = P.find(function (x) { return x.id === projId && !x.deleted; }) || item;
           var draft = getProjectDraft(live);
           draft.photos = (draft.photos || []).concat([{
-            id: id, r2Key: res.key, phase: photoUi.phase, part: photoUi.part, caption: "",
+            id: id, r2Key: res.key, phase: targetPhase, part: photoUi.part, caption: "",
             takenAt: new Date(file.lastModified || Date.now()).toISOString(),
             lat: pos ? pos.lat : null, lon: pos ? pos.lon : null,
             size: res.size || small.size, addedBy: currentUser || "Onbekend", addedAt: new Date().toISOString()
@@ -5306,7 +5465,7 @@ function weatherHtml(projId, draft) {
           (j.reasons.length ? '<div class="wx-reason">' + esc(j.reasons[0]) + '</div>' : '') +
           '</div>';
       }).join("") + '</div>' +
-      '<p class="note-mini">Indicatie op basis van luchttemperatuur, luchtvochtigheid, dauwpunt en neerslag (Open-Meteo). Meet op de bouwplaats altijd de oppervlaktetemperatuur. Dagen binnen de projectperiode hebben een blauwe rand. Grenswaarden: Instellingen → Schilderweer.</p>';
+      '<p class="note-mini">Aanpassingen? Zie <button type="button" class="user-link" data-goto-set="weather">Instellingen → Schilderweer</button></p>';
   }
   return '<div class="proj-section" id="proj-weather">' +
     '<div class="proj-section-head"><span class="proj-section-title">Schilderweer' + (dest ? ' · ' + esc(dest) : '') + '</span>' +
@@ -5330,7 +5489,7 @@ function siteSettingsCard() {
   var num = function (id, val, step, unit) {
     return '<div class="num-field"><input type="number" id="' + id + '" value="' + val + '" step="' + step + '"><span>' + unit + '</span></div>';
   };
-  return '<div class="set-card"><h3>Schilderweer &amp; vocht</h3>' +
+  return '<div class="set-card" id="set-weather"><h3>Schilderweer &amp; vocht</h3>' +
     '<p class="hint">Grenswaarden voor buitenschilderwerk. Neem de waarden over uit het productblad van het verfsysteem dat je gebruikt.</p>' +
     '<div class="thr-grid">' +
     '<label>Minimale temperatuur' + num("pref-wMinTemp", th.minTemp, 1, "°C") + '</label>' +
@@ -5421,6 +5580,10 @@ function planToolbar(monthItems, monthOpenCount, years) {
     '<button type="button" class="' + (prefs.planView !== "tijdlijn" ? 'on' : '') + '" data-pref="planView" data-val="maand">Maand</button>' +
     '<button type="button" class="' + (prefs.planView === "tijdlijn" ? 'on' : '') + '" data-pref="planView" data-val="tijdlijn">Tijdlijn</button>' +
     '</div>' +
+    '<div class="seg" title="Kleur van de balken">' +
+    '<button type="button" class="' + (planColorMode() === "status" ? 'on' : '') + '" data-pref="planColor" data-val="status">Kleur: status</button>' +
+    '<button type="button" class="' + (planColorMode() === "project" ? 'on' : '') + '" data-pref="planColor" data-val="project">Kleur: per project</button>' +
+    '</div>' +
     '</div>' +
     '<div class="p-filter-strip plan-filter-2">' +
     '<div class="p-filter-group">' +
@@ -5436,7 +5599,39 @@ function planToolbar(monthItems, monthOpenCount, years) {
     '</div>';
 }
 
-var PLAN_MAX_LANES = 3;
+var PLAN_MAX_LANES = 4;
+
+/* Vaste eigen kleur per project (zelfde kleur in maand, tijdlijn en legenda) */
+var PROJ_PALETTE = ["#2563a8", "#c2410c", "#0f766e", "#7c3aed", "#b45309", "#be185d", "#15803d", "#0e7490", "#a16207", "#4338ca", "#9f1239", "#4d7c0f"];
+var projColorCache = { sig: "", map: {} };
+function projColor(p) {
+  var id = String((p && p.id) || "");
+  // Volgorde van aanmaken bepaalt de kleur: de eerste 12 projecten hebben altijd een verschillende kleur
+  var list = P.filter(function (x) { return x && x.id; }).slice().sort(function (a, b) {
+    return (Date.parse(a.createdAt || 0) || 0) - (Date.parse(b.createdAt || 0) || 0) || String(a.id).localeCompare(String(b.id));
+  });
+  var sig = list.map(function (x) { return x.id; }).join("|");
+  if (sig !== projColorCache.sig) {
+    projColorCache = { sig: sig, map: {} };
+    list.forEach(function (x, i) { projColorCache.map[x.id] = PROJ_PALETTE[i % PROJ_PALETTE.length]; });
+  }
+  return projColorCache.map[id] || PROJ_PALETTE[0];
+}
+function planColorMode() { return prefs.planColor === "project" ? "project" : "status"; }
+
+/* Muis over een project: alle balken van dat project oplichten, de rest dimmen */
+var hlPid = "";
+document.addEventListener("mouseover", function (e) {
+  var body = document.getElementById("plan-body");
+  if (!body) { hlPid = ""; return; }
+  var el = e.target.closest ? e.target.closest("[data-hl-pid]") : null;
+  var pid = el && body.contains(el) ? el.getAttribute("data-hl-pid") : "";
+  if (pid === hlPid) return;
+  hlPid = pid;
+  body.classList.toggle("hl-mode", !!pid);
+  body.querySelectorAll(".hl-on").forEach(function (x) { x.classList.remove("hl-on"); });
+  if (pid) body.querySelectorAll('[data-hl-pid="' + CSS.escape(pid) + '"]').forEach(function (x) { x.classList.add("hl-on"); });
+});
 
 function planMonthGrid(datedProjects, todayStr) {
   var firstOfMonth = new Date(planYear, planMonth, 1);
@@ -5513,9 +5708,11 @@ function planMonthGrid(datedProjects, todayStr) {
           " · " + formatDateNl(sp.start) + (sp.end !== sp.start ? (" t/m " + formatDateNl(sp.end)) : "") +
           (p.contact ? (" · Contact: " + p.contact) : "") +
           " · Verloop: " + statusHistoryText(p) + " — Klik om te openen";
-        var cls = "outlook-bar" + (bar.contLeft ? " cont-left" : "") + (bar.contRight ? " cont-right" : "");
-        return '<div class="' + cls + '" data-open-proj="' + esc(p.id) + '" title="' + esc(tip) + '"' +
-          ' style="grid-column:' + bar.colStart + ' / ' + (bar.colEnd + 1) + ';background:' + statusGradient(p, segStart, bar.colEnd - bar.colStart + 1) + ';">' +
+        var byProject = planColorMode() === "project";
+        var cls = "outlook-bar" + (bar.contLeft ? " cont-left" : "") + (bar.contRight ? " cont-right" : "") + (byProject ? "" : " has-pc");
+        var bg = byProject ? projColor(p) : statusGradient(p, segStart, bar.colEnd - bar.colStart + 1);
+        return '<div class="' + cls + '" data-open-proj="' + esc(p.id) + '" data-hl-pid="' + esc(p.id) + '" title="' + esc(tip) + '"' +
+          ' style="grid-column:' + bar.colStart + ' / ' + (bar.colEnd + 1) + ';background:' + bg + ';--pc:' + projColor(p) + ';">' +
           (p.priority === "Hoog" ? '<span class="bar-prio">!</span>' : '') + '<span>' + esc(titleText) + '</span></div>';
       }).join("") + '</div>';
     }).join("");
@@ -5564,8 +5761,37 @@ function planTimeline(monthItems, todayStr) {
       '<div style="font-size:14px;color:var(--muted);padding:12px 2px;">Geen projecten in deze maand binnen de filters.</div>';
   }
 
-  var rows = monthItems.map(function (entry) {
+  var byProject = planColorMode() === "project";
+  var sortKey = prefs.planSort || "start";
+  var statusOrder = {};
+  PROJECT_STATUSES.forEach(function (st, i) { statusOrder[st.key] = i; });
+  var items = monthItems.slice().sort(function (a, b) {
+    if (sortKey === "status") {
+      var ds = statusOrder[normalizeProjectStatus(a.proj.status)] - statusOrder[normalizeProjectStatus(b.proj.status)];
+      if (ds) return ds;
+    }
+    if (sortKey === "nummer") {
+      var dn = String(a.proj.projectNumber || "~").localeCompare(String(b.proj.projectNumber || "~"), "nl", { numeric: true });
+      if (dn) return dn;
+    }
+    if (sortKey === "naam") {
+      var dt = String(a.proj.name || "").localeCompare(String(b.proj.name || ""), "nl");
+      if (dt) return dt;
+    }
+    return a.span.start.localeCompare(b.span.start) || a.span.end.localeCompare(b.span.end);
+  });
+  var groupCounts = {};
+  items.forEach(function (entry) { var k = normalizeProjectStatus(entry.proj.status); groupCounts[k] = (groupCounts[k] || 0) + 1; });
+  var lastGroup = "";
+
+  var rows = items.map(function (entry) {
     var p = entry.proj;
+    var st = normalizeProjectStatus(p.status);
+    var groupHtml = "";
+    if (sortKey === "status" && st !== lastGroup) {
+      lastGroup = st;
+      groupHtml = '<div class="tl-row tl-group" style="' + cols + '"><div class="tl-group-cell"><span><i class="dot" style="background:' + projectStatusBarColor(st) + '"></i>' + esc(projectStatusLabel(st)) + ' <small>(' + groupCounts[st] + ')</small></span></div></div>';
+    }
     var s = entry.span.start < monthStartIso ? monthStartIso : entry.span.start;
     var e = entry.span.end > monthEndIso ? monthEndIso : entry.span.end;
     var c1 = diffDaysBetween(monthStartIso, s) + 2;
@@ -5574,12 +5800,16 @@ function planTimeline(monthItems, todayStr) {
     var cells = dayMeta.map(function (dm, idx) {
       return '<div class="tl-cell' + (dm.we ? ' we' : '') + (dm.today ? ' today' : '') + '" style="grid-column:' + (idx + 2) + ';"></div>';
     }).join("");
-    return '<div class="tl-row" style="' + cols + '">' +
+    var label = String(p.projectNumber || p.name || "");
+    var period = formatDateNl(entry.span.start).slice(0, 5) + (entry.span.end !== entry.span.start ? ' – ' + formatDateNl(entry.span.end).slice(0, 5) : '');
+    var dotColor = byProject ? projColor(p) : projectStatusColor(st);
+    return groupHtml + '<div class="tl-row" data-hl-pid="' + esc(p.id) + '" style="' + cols + '">' +
       '<div class="tl-name" data-open-proj="' + esc(p.id) + '" title="' + esc(formatProjectTitle(p)) + '">' +
-      '<span>' + (p.priority === "Hoog" ? '<span class="tl-prio" title="Prioriteit hoog">!</span>' : '') + esc(formatProjectTitle(p)) + '</span>' +
-      (p.contact ? '<small>' + esc(p.contact) + '</small>' : '') + '</div>' +
+      '<span><i class="tl-dot" style="background:' + dotColor + '"></i>' + (p.priority === "Hoog" ? '<span class="tl-prio" title="Prioriteit hoog">!</span>' : '') + esc(formatProjectTitle(p)) + '</span>' +
+      '<small>' + esc(period) + (p.contact ? ' · ' + esc(p.contact) : '') + ' · ' + esc(projectStatusLabel(st)) + '</small></div>' +
       cells +
-      '<div class="' + cls + '" data-open-proj="' + esc(p.id) + '" title="' + esc(formatProjectTitle(p) + " · Verloop: " + statusHistoryText(p)) + '" style="grid-column:' + c1 + ' / ' + c2 + ';background:' + statusGradient(p, s, diffDaysBetween(s, e) + 1) + ';"></div>' +
+      '<div class="' + cls + (byProject ? '' : ' has-pc') + '" data-open-proj="' + esc(p.id) + '" title="' + esc(formatProjectTitle(p) + " · " + period + " · Verloop: " + statusHistoryText(p)) + '" style="grid-column:' + c1 + ' / ' + c2 + ';background:' + (byProject ? projColor(p) : statusGradient(p, s, diffDaysBetween(s, e) + 1)) + ';--pc:' + projColor(p) + ';">' +
+      (c2 - c1 >= 3 ? '<span class="tl-bar-label">' + esc(label) + '</span>' : '') + '</div>' +
       '</div>';
   }).join("");
 
@@ -5634,17 +5864,31 @@ function dashPlanning() {
 
   var isTimeline = prefs.planView === "tijdlijn";
   var body = isTimeline ? planTimeline(monthItems, todayStr) : planMonthGrid(datedProjects, todayStr);
+  hlPid = "";
+  var legendHtml = monthItems.length
+    ? '<div class="plan-legend">' + monthItems.map(function (entry) {
+        var p = entry.proj;
+        return '<button type="button" class="plan-legend-item" data-open-proj="' + esc(p.id) + '" data-hl-pid="' + esc(p.id) + '" title="Klik om te openen">' +
+          '<i style="background:' + projColor(p) + '"></i>' + esc(formatProjectTitle(p)) + '</button>';
+      }).join("") + '</div>'
+    : '';
+  var sortSel = '<label class="plan-sort">Sorteren <select id="plan-sort" class="p-sel">' +
+    [["start", "Begindatum"], ["status", "Status (gegroepeerd)"], ["nummer", "Projectnummer"], ["naam", "Naam"]].map(function (o) {
+      return '<option value="' + o[0] + '"' + ((prefs.planSort || "start") === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+    }).join("") + '</select></label>';
 
   return dashHeaderBar() +
     planToolbar(monthItems, monthOpenCount, years) +
     '<div class="panel-card" style="margin-bottom:20px;">' +
     '<div class="panel-title"><span>' + (isTimeline ? 'Tijdlijn' : 'Maandoverzicht') + ' · ' + MAANDEN_NL[planMonth] + ' ' + planYear + '</span>' +
     '<span style="display:flex;gap:10px;align-items:center;font-size:12.5px;color:var(--muted);font-family:var(--sans);">' +
-    (isTimeline ? 'Eén rij per project · klik op een naam of balk om te openen' :
-      ('<button type="button" class="btn" data-pref="planCompact" data-val="' + (prefs.planCompact === false ? 'true' : 'false') + '">' + (prefs.planCompact === false ? 'Compact (max. 3 per week)' : 'Alles tonen') + '</button>')) +
+    (isTimeline ? sortSel :
+      ('<button type="button" class="btn" data-pref="planCompact" data-val="' + (prefs.planCompact === false ? 'true' : 'false') + '">' + (prefs.planCompact === false ? 'Compact (max. 4 per week)' : 'Alles tonen') + '</button>')) +
     '</span></div>' +
-    '<p class="plan-hint">De kleur van een balk volgt per dag de status die toen gold. Gaat een project van <em>Bezig</em> naar <em>Afgerond</em>, dan blijven de dagen daarvoor oranje.</p>' +
-    body +
+    '<p class="plan-hint">' + (planColorMode() === "project"
+      ? 'Elk project heeft een eigen kleur. Ga met de muis over een balk of naam om dat project overal op te lichten.'
+      : 'De balkkleur volgt per dag de status die toen gold. Het gekleurde streepje links is de eigen kleur van het project; ga met de muis over een balk om dat project overal op te lichten.') + '</p>' +
+    '<div id="plan-body">' + body + legendHtml + '</div>' +
     '</div>' +
     '<div class="panel-card">' +
     '<div class="panel-title"><span>' + esc(listHeaderTitle) + '</span>' +
@@ -5894,8 +6138,7 @@ function projecten() {
     maintenanceHtml(draft)) : '') +
     (projTab === "locatie" ? (travelSectionHtml(draft, selected) + weatherHtml(selected.id, draft)) : '') +
     (projTab === "fotos" ? photosHtml(draft, selected) : '') +
-    (projTab === "verf" ? paintsHtml(draft) : '') +
-    (projTab === "vocht" ? moistureHtml(draft) : '') +
+    (projTab === "verf" || projTab === "vocht" ? paintsHtml(draft) : '') +
     (projTab === "bestanden" ? (
 
     '<div class="proj-section">' +
@@ -6154,7 +6397,7 @@ function openProjectById(projId) {
   flushPendingProjectAutosave();
   var sel = getActiveProjects().find(function (x) { return x.id === projId; });
   if (!sel) return;
-  if (activeProjId !== sel.id) { projTab = "algemeen"; photoUi.filter = "all"; }
+  if (activeProjId !== sel.id) projTab = "algemeen";
   view = "p";
   activeProjId = sel.id;
   projErr = "";
@@ -6278,7 +6521,9 @@ function logout() {
   flushPendingProjectAutosave();
   try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
   view = "d";
+  clearTimeout(prefsPushTimer);
   currentUser = "";
+  prefs = loadPrefs("");
   sessionToken = "";
   myRole = "medewerker";
   knownUsersList = [];
@@ -6354,7 +6599,13 @@ document.addEventListener("input", function (e) {
       return;
     }
     if (e.target.dataset.paint) {
-      if (editRow(selProj.id, "paints", e.target.dataset.paint, e.target.dataset.field, e.target.value)) scheduleProjectAutosave(selProj.id, 700, "paints");
+      var pDraft = editRow(selProj.id, "paints", e.target.dataset.paint, e.target.dataset.field, e.target.value);
+      if (pDraft) {
+        scheduleProjectAutosave(selProj.id, 700, "paints");
+        var pRow = (pDraft.paints || []).find(function (r) { return r.id === e.target.dataset.paint; });
+        var pTitle = document.querySelector('[data-paint-title="' + CSS.escape(e.target.dataset.paint) + '"]');
+        if (pRow && pTitle) pTitle.textContent = paintTitle(pRow);
+      }
       return;
     }
     if (e.target.dataset.moist) {
@@ -6364,6 +6615,24 @@ document.addEventListener("input", function (e) {
     }
     if (e.target.dataset.photoCaption) {
       if (editRow(selProj.id, "photos", e.target.dataset.photoCaption, "caption", e.target.value)) scheduleProjectAutosave(selProj.id, 800, "photos");
+      return;
+    }
+    if (e.target.id === "maint-years") {
+      var yv = String(e.target.value || "").trim();
+      var mm = Object.assign({}, draft.maintenance || {});
+      if (yv === "") {
+        delete mm.years;
+      } else {
+        var yn = parseInt(yv, 10);
+        if (!isFinite(yn) || yn < 0 || yn > 100) return;
+        mm.years = yn;
+        mm.date = addYearsIso(parseIsoDate(draft.endDate) ? draft.endDate : todayIso(), yn);
+        var mdInp = document.getElementById("maint-date");
+        if (mdInp) mdInp.value = mm.date;
+      }
+      draft.maintenance = mm;
+      draft.dirty = true;
+      scheduleProjectAutosave(selProj.id, 700, "maintenance");
       return;
     }
     if (e.target.id === "maint-note") {
@@ -6539,25 +6808,33 @@ document.addEventListener("click", function (e) {
       return;
     }
     if (t.id === "wx-refresh" && activeProjId) return loadWeather(activeProjId, true);
+    if (d.gotoSet) {
+      go("s");
+      setTimeout(function () {
+        var setEl = document.getElementById("set-" + d.gotoSet);
+        if (setEl) setEl.scrollIntoView({ behavior: prefs.motion ? "smooth" : "auto", block: "start" });
+      }, 60);
+      return;
+    }
     if (d.maintYears && activeProjId) return setMaintenanceYears(activeProjId, +d.maintYears);
     if (d.maintClear && activeProjId) {
       var mcItem = P.find(function (x) { return x.id === activeProjId && !x.deleted; });
       if (mcItem) { getProjectDraft(mcItem).maintenance = {}; getProjectDraft(mcItem).dirty = true; commitProjectAutosave(mcItem.id, { silentRender: true, noCoalesce: true }); render(); }
       return;
     }
-    if ((t.id === "paint-add" || t.id === "moist-add") && activeProjId) {
+    if ((t.id === "paint-add" || d.moistAdd) && activeProjId) {
       var addItem = P.find(function (x) { return x.id === activeProjId && !x.deleted; });
       if (!addItem) return;
       var addDraft = getProjectDraft(addItem);
       var fieldName = t.id === "paint-add" ? "paints" : "moisture";
       var row = t.id === "paint-add"
-        ? { id: uid("vf"), part: "", system: "", color: "", batch: "", kho: "", note: "" }
-        : { id: uid("vm"), date: todayIso(), point: "", value: null, note: "" };
+        ? { id: uid("vf"), part: "", location: "", system: "", color: "", batch: "", kho: "", note: "" }
+        : { id: uid("vm"), paintId: d.moistAdd, date: todayIso(), point: "", value: null, note: "" };
       addDraft[fieldName] = (addDraft[fieldName] || []).concat([row]);
       addDraft.dirty = true;
       commitProjectAutosave(addItem.id, { silentRender: true, noCoalesce: true });
       render();
-      var firstInp = document.querySelector('[data-' + (fieldName === "paints" ? "paint" : "moist") + '="' + row.id + '"][data-field="' + (fieldName === "paints" ? "part" : "point") + '"]');
+      var firstInp = document.querySelector('[data-' + (fieldName === "paints" ? "paint" : "moist") + '="' + row.id + '"][data-field="' + (fieldName === "paints" ? "part" : "value") + '"]');
       if (firstInp) firstInp.focus();
       return;
     }
@@ -6568,13 +6845,17 @@ document.addEventListener("click", function (e) {
       var fName = d.paintDel ? "paints" : (d.moistDel ? "moisture" : "photos");
       var rid = d.paintDel || d.moistDel || d.photoDel;
       delDraft[fName] = (delDraft[fName] || []).filter(function (r) { return r.id !== rid; });
+      if (d.paintDel) {
+        // Gekoppelde vochtmetingen blijven bewaard, maar zonder onderdeel
+        delDraft.moisture = (delDraft.moisture || []).map(function (r) {
+          return r.paintId === rid ? Object.assign({}, r, { paintId: "" }) : r;
+        });
+      }
       delDraft.dirty = true;
       commitProjectAutosave(delItem.id, { silentRender: true, noCoalesce: true });
       render();
       return;
     }
-    if (d.photoPhase) { photoUi.phase = d.photoPhase; return render(); }
-    if (d.photoFilter) { photoUi.filter = d.photoFilter; return render(); }
     if (d.photoOpen !== undefined) return openLightbox(+d.photoOpen);
     if (t.id === "travel-reset-start") {
       travel.start = "";
@@ -6807,9 +7088,27 @@ document.addEventListener("change", function (e) {
     if (isFinite(pv)) { prefs[pk] = pv; savePrefs(); weatherState.fetchedAt = 0; toast("Grenswaarde opgeslagen."); }
     return;
   }
-  if ((e.target.id === "photo-camera" || e.target.id === "photo-gallery") && activeProjId) {
-    handlePhotoFiles(activeProjId, e.target.files, e.target.id === "photo-camera");
+  if (e.target.dataset && e.target.dataset.photoInput && activeProjId) {
+    handlePhotoFiles(activeProjId, e.target.files, !!e.target.dataset.camera, e.target.dataset.photoInput);
     e.target.value = "";
+    return;
+  }
+  if (e.target.dataset && e.target.dataset.photoMove && activeProjId) {
+    if (editRow(activeProjId, "photos", e.target.dataset.photoMove, "phase", e.target.value)) {
+      commitProjectAutosave(activeProjId, { silentRender: true, noCoalesce: true });
+      render();
+    }
+    return;
+  }
+  if (e.target.id === "maint-years" && activeProjId) {
+    flushPendingProjectAutosave();
+    var myItem = P.find(function (x) { return x.id === activeProjId && !x.deleted; });
+    var myEl = document.getElementById("proj-maint");
+    if (myItem && myEl) {
+      var myTmp = document.createElement("div");
+      myTmp.innerHTML = maintenanceHtml(getProjectDraft(myItem));
+      myEl.parentNode.replaceChild(myTmp.firstChild, myEl);
+    }
     return;
   }
   if (e.target.id === "maint-date" && activeProjId) {
@@ -6820,6 +7119,13 @@ document.addEventListener("change", function (e) {
       mDraft.dirty = true;
       clearTimeout(projAutosaveTimer); projAutosaveTimer = null; projAutosaveId = "";
       commitProjectAutosave(mItem.id, { silentRender: true, noCoalesce: true });
+      render();
+    }
+    return;
+  }
+  if (e.target.dataset && e.target.dataset.moistLink && activeProjId) {
+    if (e.target.value && editRow(activeProjId, "moisture", e.target.dataset.moistLink, "paintId", e.target.value)) {
+      commitProjectAutosave(activeProjId, { silentRender: true, noCoalesce: true });
       render();
     }
     return;
@@ -6845,6 +7151,7 @@ document.addEventListener("change", function (e) {
     return;
   }
   if (e.target.id === "proj-dash-year") { projDashYear = e.target.value; return render(); }
+  if (e.target.id === "plan-sort") { prefs.planSort = e.target.value; savePrefs(); return render(); }
   if (e.target.id === "cal-month-sel") { planMonth = +e.target.value; planSelectedDate = ""; return render(); }
   if (e.target.id === "cal-year-sel") { planYear = +e.target.value; planSelectedDate = ""; return render(); }
   if (e.target.id === "doc-new-file" && activeProjId) {
@@ -6942,6 +7249,30 @@ document.addEventListener("change", function (e) {
   addChangeLog(label + ": " + statusLabel(prevStatus) + " → " + statusLabel(nextStatus), "", "", "handboek");
   save();
   render();
+});
+
+/* Foto's slepen naar het vak Voor of Na */
+["dragenter", "dragover"].forEach(function (evName) {
+  document.addEventListener(evName, function (e) {
+    var zone = e.target.closest && e.target.closest("[data-photo-drop]");
+    if (!zone || !canEdit()) return;
+    e.preventDefault();
+    zone.classList.add("drag-on");
+  });
+});
+document.addEventListener("dragleave", function (e) {
+  var zone = e.target.closest && e.target.closest("[data-photo-drop]");
+  if (zone && !zone.contains(e.relatedTarget)) zone.classList.remove("drag-on");
+});
+document.addEventListener("drop", function (e) {
+  var zone = e.target.closest && e.target.closest("[data-photo-drop]");
+  if (!zone) return;
+  e.preventDefault();
+  zone.classList.remove("drag-on");
+  if (!activeProjId || !e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+  var imgs = Array.prototype.filter.call(e.dataTransfer.files, function (f) { return /^image\//.test(f.type); });
+  if (!imgs.length) return toast("Alleen afbeeldingen kunnen als foto worden toegevoegd.", { err: true });
+  handlePhotoFiles(activeProjId, imgs, false, zone.dataset.photoDrop);
 });
 
 window.addEventListener("beforeunload", function () { flushPendingProjectAutosave(); });
