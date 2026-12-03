@@ -1544,6 +1544,9 @@ input,select,textarea,button{color:inherit;}
 .viz-layout{grid-template-columns:minmax(0,2.2fr) minmax(230px,1fr);}
 .viz-side{max-height:548px;}
 @media(max-width:760px){.viz-stage{height:380px;}}
+.viz-sel-row{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);}
+.viz-heights select.p-sel{width:100%;font-size:13.5px;padding:7px 9px;}
+.viz-stage{background:#dcd6ce;}
 </style>
 </head>
 <body>
@@ -1821,7 +1824,7 @@ var ermState = { loading: false, error: null, data: null, offline: false, newCou
 var APP_CONFIG = {
   title: "Kwaliteitshandboek",
   subtitle: "Monumentaal schilderwerk",
-  version: "3.5.0",
+  version: "3.6.0",
   calendarName: "Projecten · Kwaliteitshandboek"
 };
 var PREFS_KEY = "cobalt_kwaliteit_prefs_v1";
@@ -2271,18 +2274,7 @@ function settingsView() {
   return '<div class="bar"><h2 class="h2">Instellingen</h2></div>' +
     '<p class="note-mini" style="margin:-6px 0 16px;">Alle instellingen gelden alleen voor jouw account (' + esc(currentUser) + ') en gaan mee naar je andere apparaten. Collega\'s houden hun eigen instellingen.</p>' +
     '<div class="set-grid">' +
-    weergave + account + usersCard() + remindersCard() + reis + siteSettingsCard() + viz3dCard() + agenda + app + modules + data + '</div>';
-}
-
-function viz3dCard() {
-  var fromServer = !!(APP_SERVER_CONFIG && APP_SERVER_CONFIG.google3dKey);
-  return '<div class="set-card" id="set-viz3d"><h3>3D-weergave</h3>' +
-    '<p class="hint">Het <strong>3D-model</strong> werkt altijd (gratis, vorm uit 3D BAG). Voor de <strong>fotorealistische</strong> weergave is een Google Maps-sleutel met de Map Tiles API nodig.</p>' +
-    (fromServer
-      ? '<p class="note-mini">Er is een sleutel ingesteld in de worker (GOOGLE_3D_KEY); die geldt voor iedereen.</p>'
-      : '<div class="proj-field"><label for="pref-google3dKey">Google Maps API-sleutel</label><input type="password" id="pref-google3dKey" autocomplete="off" value="' + esc(prefs.google3dKey || "") + '" placeholder="AIza…"></div>' +
-        '<p class="note-mini">Beperk de sleutel in Google Cloud tot de Map Tiles API en tot het adres van het handboek.</p>') +
-    '</div>';
+    weergave + account + usersCard() + remindersCard() + reis + siteSettingsCard() + agenda + app + modules + data + '</div>';
 }
 
 function setPref(key, val) {
@@ -4307,11 +4299,7 @@ function applyServerMeta(resp) {
   if (resp.features && typeof resp.features === "object") FEATURES = resp.features;
   if (resp.version) WORKER_VER = resp.version;
   if (resp.ok && "myPrefs" in resp) adoptServerPrefs(resp.myPrefs);
-  if (resp.config && typeof resp.config === "object") {
-    var hadKey = !!googleKey();
-    APP_SERVER_CONFIG = resp.config;
-    if (!hadKey && googleKey() && viz.projId && view === "p") refreshVizUi(viz.projId);
-  }
+  if (resp.config && typeof resp.config === "object") APP_SERVER_CONFIG = resp.config;
   if (Array.isArray(resp.users)) knownUsersList = resp.users;
   if (resp.me && resp.me.role && resp.me.role !== myRole) {
     myRole = resp.me.role;
@@ -5104,28 +5092,18 @@ function destroyTravelMap() {
 
 
 
-/* ================= Visualisatie: 3D-weergave van alleen het pand =================
-   - 3D-model (gratis): echte vorm uit 3D BAG (LoD 2.2), dak met luchtfoto (PDOK), gevels in baksteen.
-   - Fotorealistisch: Google Photorealistic 3D Tiles, uitgeknipt tot alleen dit pand (Google-sleutel nodig). */
+
+/* ================= Visualisatie: gestileerd 3D-model (klei-stijl) van het pand =================
+   Maten komen uit de BAG / 3D BAG en zijn per project aan te passen. Omgeving (buurpanden) aan/uit. */
 var PDOK_BAG_WFS = "https://service.pdok.nl/lv/bag/wfs/v2_0";
-var BAG3D_API = "https://api.3dbag.nl/collections/pand/items/";
-var PDOK_ORTHO_WMS = "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0";
+var BAG3D_ITEMS = "https://api.3dbag.nl/collections/pand/items";
 var THREE_JS = "https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js";
 var THREE_ORBIT = "https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js";
-var CESIUM_BASE = "https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/";
-var NAP_TO_ELLIPSOID = 43; // hoogte NAP t.o.v. de ellipsoïde in Nederland (globaal)
 var APP_SERVER_CONFIG = {};
-var viz = { projId: "", dest: "", pt: null, loading: false, status: "", bag: null, bag3d: null, three: null, cesium: null, spinning: false, token: 0 };
+var viz = { projId: "", dest: "", pt: null, loading: false, bag: null, bag3d: null, others: [], rect: null, three: null, spinning: false, token: 0, nbData: null, nbLoading: false };
 var bldgCache = {};
-
-function vizEngine() {
-  var e = prefs.vizEngine;
-  if (e === "photo" && !googleKey()) return "model";
-  return e === "photo" || e === "model" ? e : (googleKey() ? "photo" : "model");
-}
-function googleKey() {
-  return String((APP_SERVER_CONFIG && APP_SERVER_CONFIG.google3dKey) || prefs.google3dKey || "").trim();
-}
+var ROOF_TYPES = [["zadel", "Zadeldak"], ["schild", "Schilddak"], ["plat", "Plat dak"]];
+var FACADE_NAMES = ["Voorgevel", "Achtergevel", "Rechter zijgevel", "Linker zijgevel"];
 
 function normalizeSite(sp) {
   var s = (sp && typeof sp === "object") ? sp : {};
@@ -5133,6 +5111,7 @@ function normalizeSite(sp) {
     markers: Array.isArray(s.markers) ? s.markers : [],
     drawings: Array.isArray(s.drawings) ? s.drawings : [],
     heights: (s.heights && typeof s.heights === "object") ? s.heights : {},
+    model: (s.model && typeof s.model === "object") ? s.model : {},
     note: String(s.note || "")
   };
 }
@@ -5196,36 +5175,49 @@ function findKeyDeep(obj, key, depth) {
   }
   return null;
 }
+function numOr() {
+  for (var i = 0; i < arguments.length; i++) {
+    var v = arguments[i];
+    if (v !== "" && v !== null && v !== undefined && isFinite(+v)) return +v;
+  }
+  return null;
+}
+function fmtM(n, dec) {
+  if (n === null || n === undefined || !isFinite(n)) return "?";
+  return (+n).toFixed(dec === undefined ? 1 : dec).replace(".", ",");
+}
+function compassLabel(az) { return ["N", "NO", "O", "ZO", "Z", "ZW", "W", "NW"][Math.round(((az % 360) + 360) % 360 / 45) % 8]; }
+var COMPASS_FULL = { N: "noord", NO: "noordoost", O: "oost", ZO: "zuidoost", Z: "zuid", ZW: "zuidwest", W: "west", NW: "noordwest" };
 
-/* Pand (plattegrond) uit de BAG */
+/* ---------- Gegevens ophalen ---------- */
 function fetchBagPand(pt) {
   var rd = wgsToRd(pt.lat, pt.lon);
-  var url = PDOK_BAG_WFS + "?service=WFS&version=2.0.0&request=GetFeature&typeNames=bag:pand&outputFormat=application/json&srsName=EPSG:4326&count=40&bbox=" +
-    [rd.x - 35, rd.y - 35, rd.x + 35, rd.y + 35].map(function (n) { return n.toFixed(1); }).join(",") + ",urn:ogc:def:crs:EPSG::28992";
+  var url = PDOK_BAG_WFS + "?service=WFS&version=2.0.0&request=GetFeature&typeNames=bag:pand&outputFormat=application/json&srsName=EPSG:4326&count=120&bbox=" +
+    [rd.x - 70, rd.y - 70, rd.x + 70, rd.y + 70].map(function (n) { return n.toFixed(1); }).join(",") + ",urn:ogc:def:crs:EPSG::28992";
   return withTimeout(fetch(url).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }), 9000).then(function (fc) {
-    var best = null, bestDist = Infinity;
+    var all = [];
     (fc && fc.features || []).forEach(function (f) {
       var p = f.properties || {};
       if (/gesloopt|niet gerealiseerd/i.test(String(p.status || ""))) return;
-      outerRings(f.geometry).forEach(function (raw) {
-        var ring = fixLonLat(raw);
-        var inside = pointInRing(pt.lon, pt.lat, ring);
-        var c = ringCentroid(ring);
-        var d = inside ? -1 : Math.hypot((c[0] - pt.lon) * Math.cos(pt.lat * Math.PI / 180), c[1] - pt.lat);
-        if (d < bestDist) { bestDist = d; best = { id: String(p.identificatie || ""), ring: ring }; }
-      });
+      outerRings(f.geometry).forEach(function (raw) { all.push({ id: String(p.identificatie || ""), ring: fixLonLat(raw) }); });
+    });
+    var best = null, bestDist = Infinity;
+    all.forEach(function (b) {
+      var inside = pointInRing(pt.lon, pt.lat, b.ring);
+      var c = ringCentroid(b.ring);
+      var d = inside ? -1 : Math.hypot((c[0] - pt.lon) * Math.cos(pt.lat * Math.PI / 180), c[1] - pt.lat);
+      if (d < bestDist) { bestDist = d; best = b; }
     });
     if (!best) throw new Error("Geen pand gevonden op dit adres.");
-    return best;
+    return { id: best.id, ring: best.ring, others: all.filter(function (b) { return b !== best; }) };
   });
 }
 
-/* 3D BAG: hoogtes, dakvorm en de volledige 3D-geometrie */
 function fetchBag3d(pandId) {
   var id = /^NL\.IMBAG\.Pand\./.test(pandId) ? pandId : "NL.IMBAG.Pand." + pandId;
-  return withTimeout(fetch(BAG3D_API + encodeURIComponent(id)).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }), 12000).then(function (d) {
+  return withTimeout(fetch(BAG3D_ITEMS + "/" + encodeURIComponent(id)).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }), 12000).then(function (d) {
     var a = findKeyDeep(d, "b3_h_dak_max");
-    var out = { raw: d, ridge: null, eaves: null, roof: "", floors: null, groundNap: null };
+    var out = { ridge: null, eaves: null, roof: "", floors: null, groundNap: null };
     if (a) {
       var ground = +a.b3_h_maaiveld;
       var max = +a.b3_h_dak_max, min = isFinite(+a.b3_h_dak_min) ? +a.b3_h_dak_min : +a.b3_h_dak_50p;
@@ -5239,135 +5231,62 @@ function fetchBag3d(pandId) {
   });
 }
 
-/* CityJSON → vlakken (RD x, y, NAP z) met type dak/gevel/grond */
-function cityJsonFaces(d) {
-  if (!d) return [];
-  var holder = findKeyDeep(d, "CityObjects");
-  var vHolder = findKeyDeep(d, "vertices");
-  if (!holder || !vHolder || !Array.isArray(vHolder.vertices)) return [];
-  var trHolder = findKeyDeep(d, "transform");
-  var tr = trHolder && trHolder.transform && Array.isArray(trHolder.transform.scale) ? trHolder.transform : null;
-  var V = vHolder.vertices.map(function (v) {
-    return tr ? [v[0] * tr.scale[0] + tr.translate[0], v[1] * tr.scale[1] + tr.translate[1], v[2] * tr.scale[2] + tr.translate[2]] : [+v[0], +v[1], +v[2]];
-  });
-  var faces = [];
-  Object.keys(holder.CityObjects).forEach(function (oid) {
-    var obj = holder.CityObjects[oid];
-    var geoms = Array.isArray(obj && obj.geometry) ? obj.geometry : [];
-    if (!geoms.length) return;
-    var best = geoms.find(function (g) { return String(g.lod) === "2.2"; }) ||
-      geoms.slice().sort(function (a, b) { return (parseFloat(b.lod) || 0) - (parseFloat(a.lod) || 0); })[0];
-    if (!best) return;
-    var sem = best.semantics || {};
-    var types = (sem.surfaces || []).map(function (s) { return s.type; });
-    var surfaces = [], semVals = [];
-    if (best.type === "Solid") {
-      (best.boundaries || []).slice(0, 1).forEach(function (shell, si) {
-        shell.forEach(function (srf, fi) { surfaces.push(srf); semVals.push(sem.values && sem.values[si] ? sem.values[si][fi] : null); });
-      });
-    } else if (best.type === "MultiSolid" || best.type === "CompositeSolid") {
-      (best.boundaries || []).forEach(function (solid, so) {
-        (solid[0] || []).forEach(function (srf, fi) { surfaces.push(srf); semVals.push(sem.values && sem.values[so] && sem.values[so][0] ? sem.values[so][0][fi] : null); });
-      });
-    } else {
-      (best.boundaries || []).forEach(function (srf, fi) { surfaces.push(srf); semVals.push(sem.values ? sem.values[fi] : null); });
-    }
-    surfaces.forEach(function (srf, i) {
-      var t = semVals[i] !== null && semVals[i] !== undefined ? types[semVals[i]] : "";
-      var kind = /Roof/i.test(t) ? "roof" : (/Ground/i.test(t) ? "ground" : (/Wall/i.test(t) ? "wall" : ""));
-      var rings = (srf || []).map(function (ring) { return ring.map(function (ix) { return V[ix]; }).filter(Boolean); }).filter(function (r) { return r.length >= 3; });
-      if (!rings.length) return;
-      if (!kind) {
-        // Geen semantiek: bepalen aan de hand van de stand van het vlak
-        var n = newell(rings[0]);
-        kind = Math.abs(n[2]) < 0.25 ? "wall" : (n[2] < 0 ? "ground" : "roof");
-      }
-      faces.push({ kind: kind, rings: rings });
+/* Kleinste omsluitende rechthoek van de plattegrond (RD): lengte, breedte, middelpunt, richting */
+function bagRect(ringLonLat) {
+  if (!ringLonLat || ringLonLat.length < 4) return null;
+  var pts = ringLonLat.slice(0, -1).map(function (c) { var r = wgsToRd(c[1], c[0]); return [r.x, r.y]; });
+  var best = null;
+  for (var i = 0; i < pts.length; i++) {
+    var a = pts[i], b = pts[(i + 1) % pts.length];
+    var ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    var cs = Math.cos(-ang), sn = Math.sin(-ang);
+    var mnx = Infinity, mny = Infinity, mxx = -Infinity, mxy = -Infinity;
+    pts.forEach(function (p) {
+      var x = p[0] * cs - p[1] * sn, y = p[0] * sn + p[1] * cs;
+      if (x < mnx) mnx = x; if (x > mxx) mxx = x; if (y < mny) mny = y; if (y > mxy) mxy = y;
     });
-  });
-  return faces;
-}
-
-function newell(r) {
-  var nx = 0, ny = 0, nz = 0;
-  for (var i = 0; i < r.length; i++) {
-    var a = r[i], b = r[(i + 1) % r.length];
-    nx += (a[1] - b[1]) * (a[2] + b[2]);
-    ny += (a[2] - b[2]) * (a[0] + b[0]);
-    nz += (a[0] - b[0]) * (a[1] + b[1]);
+    var area = (mxx - mnx) * (mxy - mny);
+    if (!best || area < best.area) {
+      var lx = (mnx + mxx) / 2, ly = (mny + mxy) / 2;
+      var c2 = Math.cos(ang), s2 = Math.sin(ang);
+      best = { area: area, ang: ang, w1: mxx - mnx, w2: mxy - mny, cx: lx * c2 - ly * s2, cy: lx * s2 + ly * c2 };
+    }
   }
-  var l = Math.hypot(nx, ny, nz) || 1;
-  return [nx / l, ny / l, nz / l];
+  // Lengte = langste zijde; de richting volgt die zijde
+  if (best.w2 > best.w1) return { cx: best.cx, cy: best.cy, L: best.w2, W: best.w1, ang: best.ang + Math.PI / 2 };
+  return { cx: best.cx, cy: best.cy, L: best.w1, W: best.w2, ang: best.ang };
 }
 
-/* Terugval zonder 3D BAG: BAG-plattegrond optrekken tot de goot met een plat dak */
-function extrudedFaces(b) {
-  if (!viz.bag || !viz.bag.ring) return [];
-  var h = b.eaves !== null ? b.eaves : 6;
-  var g = viz.bag3d && isFinite(viz.bag3d.groundNap) ? viz.bag3d.groundNap : 0;
-  var ring = viz.bag.ring.slice(0, -1).map(function (c) { var rd = wgsToRd(c[1], c[0]); return [rd.x, rd.y]; });
-  var area = 0;
-  for (var i = 0; i < ring.length; i++) { var a = ring[i], c2 = ring[(i + 1) % ring.length]; area += a[0] * c2[1] - c2[0] * a[1]; }
-  if (area < 0) ring.reverse();
-  var faces = [{ kind: "roof", rings: [ring.map(function (p) { return [p[0], p[1], g + h]; })] }];
-  for (var j = 0; j < ring.length; j++) {
-    var p1 = ring[j], p2 = ring[(j + 1) % ring.length];
-    faces.push({ kind: "wall", rings: [[[p1[0], p1[1], g], [p2[0], p2[1], g], [p2[0], p2[1], g + h], [p1[0], p1[1], g + h]]] });
-  }
-  return faces;
-}
-
-/* Samengevoegde gebouwgegevens: handmatig > 3D BAG */
-function vizBuilding(projId) {
+/* Instellingen van het model: handmatig > 3D BAG/BAG > standaard */
+function vizParams(projId) {
   var sp = currentSite(projId);
+  var m = sp.model || {}, h = sp.heights || {};
   var own = viz.projId === projId;
-  var bag = own ? viz.bag : null, b3 = own ? viz.bag3d : null;
-  var h = sp.heights || {};
-  var has = function (v) { return v !== "" && v !== null && v !== undefined && isFinite(+v); };
-  var out = { ring: bag && bag.ring, roof: b3 && b3.roof, floors: b3 && b3.floors };
-  out.eaves = has(h.eaves) ? +h.eaves : (b3 && has(b3.eaves) ? b3.eaves : null);
-  out.ridge = has(h.ridge) ? +h.ridge : (b3 && has(b3.ridge) ? b3.ridge : null);
-  if (out.ridge !== null && out.eaves !== null && out.ridge < out.eaves) out.ridge = out.eaves;
-  return out;
+  var b3 = own ? viz.bag3d : null, r = own ? viz.rect : null;
+  var clamp = function (v, a, b) { return Math.min(b, Math.max(a, v)); };
+  var L = clamp(numOr(m.length, r && r.L, 10), 3, 80);
+  var W = clamp(numOr(m.width, r && r.W, 8), 3, 60);
+  var bagRoof = b3 && b3.roof ? (/horizontal/.test(b3.roof) ? "plat" : "zadel") : "";
+  var roof = ["zadel", "schild", "plat"].indexOf(m.roof) !== -1 ? m.roof : (bagRoof || "zadel");
+  var eaves = clamp(numOr(m.eaves, h.eaves, b3 && b3.eaves, 6), 2.2, 45);
+  var ridgeDefault = roof === "plat" ? eaves : eaves + Math.min(L, W) * 0.5;
+  var ridgeBag = b3 && b3.ridge !== null && (roof === "plat" || b3.ridge > eaves + 0.8) ? b3.ridge : null;
+  var ridge = clamp(numOr(m.ridge, h.ridge, ridgeBag, ridgeDefault), eaves, 60);
+  if (roof !== "plat" && ridge < eaves + 0.6) ridge = eaves + 0.6;
+  var floors = Math.round(clamp(numOr(m.floors, b3 && b3.floors, Math.round(eaves / 2.9)), 1, 15));
+  var front = [0, 1, 2, 3].indexOf(+m.front) !== -1 && m.front !== "" && m.front !== null && m.front !== undefined ? +m.front : 0;
+  return { L: L, W: W, eaves: eaves, ridge: ridge, roof: roof, floors: floors, front: front, ridgeTurn: !!m.ridgeTurn };
 }
 
-var ROOF_LABELS = { "slanted": "Schuin dak", "multiple horizontal": "Meerdere platte daken", "horizontal": "Plat dak", "only horizontal": "Plat dak", "single horizontal": "Plat dak" };
-function compassLabel(az) { return ["N", "NO", "O", "ZO", "Z", "ZW", "W", "NW"][Math.round(((az % 360) + 360) % 360 / 45) % 8]; }
-var COMPASS_FULL = { N: "Noord", NO: "Noordoost", O: "Oost", ZO: "Zuidoost", Z: "Zuid", ZW: "Zuidwest", W: "West", NW: "Noordwest" };
-
-/* Gevels uit de plattegrond: richting en breedte */
-function facadesFromRing(ring) {
-  if (!ring || ring.length < 4) return [];
-  var lat0 = ring[0][1], kx = Math.cos(lat0 * Math.PI / 180) * 111320, ky = 110540;
-  var pts = ring.map(function (c) { return [c[0] * kx, c[1] * ky, c]; });
-  var area = 0;
-  for (var i = 0; i < pts.length - 1; i++) area += pts[i][0] * pts[i + 1][1] - pts[i + 1][0] * pts[i][1];
-  var ccw = area > 0;
-  var edges = [];
-  for (var j = 0; j < pts.length - 1; j++) {
-    var dx = pts[j + 1][0] - pts[j][0], dy = pts[j + 1][1] - pts[j][1];
-    var len = Math.hypot(dx, dy);
-    if (len < 0.4) continue;
-    var nx = ccw ? dy : -dy, ny = ccw ? -dx : dx;
-    edges.push({ az: (Math.atan2(nx, ny) * 180 / Math.PI + 360) % 360, len: len, a: pts[j][2], b: pts[j + 1][2] });
-  }
-  var merged = [];
-  edges.forEach(function (e) {
-    var last = merged[merged.length - 1];
-    var diff = last ? Math.abs(((e.az - last.az + 540) % 360) - 180) : 999;
-    if (last && diff < 18) { last.len += e.len; last.b = e.b; } else merged.push({ az: e.az, len: e.len, a: e.a, b: e.b });
-  });
-  if (merged.length > 1) {
-    var f = merged[0], l = merged[merged.length - 1];
-    if (Math.abs(((f.az - l.az + 540) % 360) - 180) < 18) { f.len += l.len; f.a = l.a; merged.pop(); }
-  }
-  return merged.filter(function (e) { return e.len >= 1.5; }).map(function (e) {
-    return { dir: compassLabel(e.az), az: e.az, len: e.len, mid: [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2] };
-  });
+/* Windrichting van een gevel (0 = voor/+z, 1 = achter/-z, 2 = rechts/+x, 3 = links/-x) */
+function facadeAzimuth(fi) {
+  var n = [[0, 1], [0, -1], [1, 0], [-1, 0]][fi];
+  var phi = viz.rect ? viz.rect.ang : 0;
+  var x = n[0] * Math.cos(phi) + n[1] * Math.sin(phi), z = -n[0] * Math.sin(phi) + n[1] * Math.cos(phi);
+  return (Math.atan2(x, -z) * 180 / Math.PI + 360) % 360;
 }
-function fmtM(n, dec) {
-  if (n === null || n === undefined || !isFinite(n)) return "?";
-  return (+n).toFixed(dec === undefined ? 1 : dec).replace(".", ",");
+function facadeOrder(front) {
+  return [front, [1, 0, 3, 2][front], [2, 3, 1, 0][front], [3, 2, 0, 1][front]];
 }
 
 /* ---------- HTML ---------- */
@@ -5390,35 +5309,40 @@ function vizSectionHtml(draft, selected) {
 }
 
 function vizToolbarHtml() {
-  var eng = vizEngine();
-  return '<div class="seg">' +
-    '<button type="button" class="' + (eng === "model" ? 'on' : '') + '" data-viz-engine="model">3D-model</button>' +
-    '<button type="button" class="' + (eng === "photo" ? 'on' : '') + '" data-viz-engine="photo" title="' + (googleKey() ? 'Echte 3D-opname van Google' : 'Vul eerst een Google-sleutel in bij Instellingen → 3D-weergave') + '">Fotorealistisch</button>' +
-    '</div>' +
+  return '<button type="button" class="btn' + (prefs.vizNeighbours ? ' on' : '') + '" id="viz-neighbours">Omgeving' + (viz.nbLoading ? '…' : '') + '</button>' +
+    '<button type="button" class="btn' + (prefs.vizLabels !== false ? ' on' : '') + '" id="viz-labels">Maten</button>' +
     '<button type="button" class="btn' + (viz.spinning ? ' on' : '') + '" id="viz-spin">Rondkijken</button>' +
     '<button type="button" class="btn" id="viz-reset">Beginpositie</button>';
 }
 
 function vizSideHtml(projId) {
-  var b = vizBuilding(projId);
-  var sp = currentSite(projId);
+  var p = vizParams(projId);
   var ro = !canEdit();
-  var h = sp.heights || {};
-  var fac = facadesFromRing(b.ring);
-  var b3 = viz.projId === projId ? viz.bag3d : null;
+  var dis = ro ? ' disabled' : '';
+  var num = function (key, label, val, step, min, max) {
+    return '<label>' + label + '<div class="num-field"><input type="number" step="' + step + '" min="' + min + '" max="' + max + '" data-viz-param="' + key + '" value="' + fmtM(val, step < 1 ? 1 : 0).replace(",", ".") + '"' + dis + '><span>' + (key === "floors" ? '' : 'm') + '</span></div></label>';
+  };
+  var order = facadeOrder(p.front);
+  var facLen = function (fi) { return fi < 2 ? p.L : p.W; };
   return '<div class="viz-facts">' +
-    (b.roof ? '<div class="viz-fact"><span>Dak</span><b>' + esc(ROOF_LABELS[b.roof] || b.roof) + '</b></div>' : '') +
-    (b.floors ? '<div class="viz-fact"><span>Bouwlagen</span><b>' + esc(b.floors) + '</b></div>' : '') +
+    '<div class="set-label">Afmetingen</div>' +
     '<div class="viz-heights">' +
-    '<label>Goothoogte<div class="num-field"><input type="number" step="0.1" min="0" max="200" data-viz-height="eaves" value="' + esc(h.eaves === undefined || h.eaves === null ? "" : h.eaves) + '" placeholder="' + (b3 && b3.eaves !== null ? fmtM(b3.eaves).replace(",", ".") : "?") + '"' + (ro ? ' disabled' : '') + '><span>m</span></div></label>' +
-    '<label>Nokhoogte<div class="num-field"><input type="number" step="0.1" min="0" max="200" data-viz-height="ridge" value="' + esc(h.ridge === undefined || h.ridge === null ? "" : h.ridge) + '" placeholder="' + (b3 && b3.ridge !== null ? fmtM(b3.ridge).replace(",", ".") : "?") + '"' + (ro ? ' disabled' : '') + '><span>m</span></div></label>' +
+    num("length", "Lengte", p.L, 0.1, 3, 80) + num("width", "Breedte", p.W, 0.1, 3, 60) +
+    num("eaves", "Goothoogte", p.eaves, 0.1, 2.2, 45) + num("ridge", "Nokhoogte", p.ridge, 0.1, 2.2, 60) +
+    num("floors", "Bouwlagen", p.floors, 1, 1, 15) +
+    '<label>Dakvorm<select class="p-sel" data-viz-param="roof"' + dis + '>' + ROOF_TYPES.map(function (r) {
+      return '<option value="' + r[0] + '"' + (p.roof === r[0] ? ' selected' : '') + '>' + r[1] + '</option>';
+    }).join("") + '</select></label>' +
     '</div>' +
+    '<label class="viz-sel-row">Voorgevel (voordeur)<select class="p-sel" data-viz-param="front"' + dis + '>' + [0, 1, 2, 3].map(function (fi) {
+      return '<option value="' + fi + '"' + (p.front === fi ? ' selected' : '') + '>Kant ' + COMPASS_FULL[compassLabel(facadeAzimuth(fi))] + ' (' + fmtM(fi < 2 ? p.L : p.W) + ' m)</option>';
+    }).join("") + '</select></label>' +
+    (p.roof === "zadel" ? '<label class="toggle" style="font-size:13.5px;">Nok dwars op de lengte<input type="checkbox" data-viz-param="ridgeTurn"' + (p.ridgeTurn ? ' checked' : '') + dis + '></label>' : '') +
+    (ro ? '' : '<div class="btn-row"><button type="button" class="btn" id="viz-reset-dims">Terug naar BAG-maten</button></div>') +
     '<div class="set-label" style="margin-top:6px;">Gevels</div>' +
-    (fac.length
-      ? '<div class="viz-facades">' + fac.map(function (f) {
-          return '<div class="viz-facade"><b>' + esc(COMPASS_FULL[f.dir] || f.dir) + '</b><span>' + fmtM(f.len) + ' m breed' + (b.eaves ? ' · ± ' + Math.round(f.len * b.eaves) + ' m²' : '') + '</span></div>';
-        }).join("") + '</div>'
-      : '<div class="empty-hint">' + (viz.loading ? 'Laden…' : 'Geen plattegrond gevonden.') + '</div>') +
+    '<div class="viz-facades">' + order.map(function (fi, k) {
+      return '<div class="viz-facade"><b>' + FACADE_NAMES[k] + '</b><span>' + COMPASS_FULL[compassLabel(facadeAzimuth(fi))] + ' · ' + fmtM(facLen(fi)) + ' m · ± ' + Math.round(facLen(fi) * p.eaves) + ' m²</span></div>';
+    }).join("") + '</div>' +
     '</div>';
 }
 
@@ -5451,23 +5375,10 @@ function loadScript(url) {
   });
   return scriptPromises[url];
 }
-function loadCss(url) {
-  if (document.querySelector('link[href="' + url + '"]')) return;
-  var l = document.createElement("link");
-  l.rel = "stylesheet";
-  l.href = url;
-  document.head.appendChild(l);
-}
 function loadThree() {
   if (window.THREE && window.THREE.OrbitControls) return Promise.resolve(true);
   return loadScript(THREE_JS).then(function (ok) { return ok ? loadScript(THREE_ORBIT) : false; })
     .then(function (ok) { return !!(ok && window.THREE && window.THREE.OrbitControls); });
-}
-function loadCesium() {
-  if (window.Cesium) return Promise.resolve(true);
-  window.CESIUM_BASE_URL = CESIUM_BASE;
-  loadCss(CESIUM_BASE + "Widgets/widgets.css");
-  return loadScript(CESIUM_BASE + "Cesium.js").then(function (ok) { return !!(ok && window.Cesium); });
 }
 
 /* ---------- Starten ---------- */
@@ -5482,8 +5393,7 @@ function initViz(projId) {
   var token = ++viz.token;
   viz.projId = projId; viz.dest = dest; viz.loading = true;
   var cached = bldgCache[dest.toLowerCase()];
-  viz.bag = cached ? cached.bag : null;
-  viz.bag3d = cached ? cached.bag3d : null;
+  if (cached) { viz.bag = cached.bag; viz.bag3d = cached.bag3d; viz.others = cached.others || []; viz.rect = cached.rect; viz.nbData = cached.nbData || null; }
   vizOverlay("Pand opzoeken…");
   var loc = item.location && typeof item.location === "object" ? item.location : {};
   var ptP = (loc.address === dest && isFinite(loc.lat) && isFinite(loc.lon)) ? Promise.resolve({ lat: loc.lat, lon: loc.lon }) : geocode(dest);
@@ -5491,12 +5401,21 @@ function initViz(projId) {
     if (token !== viz.token) return;
     viz.pt = pt;
     if (pt.label !== undefined) saveProjectCoords(item, dest, pt);
-    return loadBuildingData(dest, pt, token);
+    return cached ? null : loadBuildingData(dest, pt, token);
   }).then(function () {
     if (token !== viz.token) return;
     viz.loading = false;
     refreshVizUi(projId);
-    return startEngine(token);
+    return loadThree();
+  }).then(function (ok) {
+    if (token !== viz.token) return;
+    if (!ok) throw new Error("De 3D-weergave kon niet laden (geen internet?).");
+    var el = document.getElementById("viz-3d");
+    if (!el) return;
+    buildScene(el, token);
+    vizOverlay(viz.bag ? "" : "Pand niet gevonden in de BAG · standaardmaten gebruikt");
+    if (!viz.bag) setTimeout(function () { if (token === viz.token) vizOverlay(""); }, 6000);
+    if (prefs.vizNeighbours) showNeighbours(true);
   }).catch(function (err) {
     if (token !== viz.token) return;
     viz.loading = false;
@@ -5507,289 +5426,172 @@ function initViz(projId) {
 
 function loadBuildingData(dest, pt, token) {
   var key = dest.toLowerCase();
-  if (viz.bag && viz.bag3d) return Promise.resolve();
   return fetchBagPand(pt).then(function (bag) {
     if (token !== viz.token) return;
-    viz.bag = bag;
-    bldgCache[key] = { bag: bag, bag3d: null };
-    vizOverlay("3D-model ophalen…");
+    viz.bag = { id: bag.id, ring: bag.ring };
+    viz.others = bag.others;
+    viz.rect = bagRect(bag.ring);
+    bldgCache[key] = { bag: viz.bag, bag3d: null, others: viz.others, rect: viz.rect };
     return fetchBag3d(bag.id).then(function (b3) {
       if (token !== viz.token) return;
       viz.bag3d = b3;
       bldgCache[key].bag3d = b3;
     }).catch(function () {});
-  }).catch(function () {});
-}
-
-function startEngine(token) {
-  if (token !== viz.token) return Promise.resolve();
-  if (vizEngine() === "photo") {
-    return startCesium(token).catch(function (err) {
-      if (token !== viz.token) return;
-      toast("Fotorealistische weergave lukt niet: " + ((err && err.message) || "onbekende fout") + ". Het 3D-model wordt getoond.", { err: true, ms: 9000 });
-      destroyEngines();
-      return startThree(token);
-    });
-  }
-  return startThree(token);
-}
-
-function restartEngine() {
-  if (!viz.projId) return;
-  destroyEngines();
-  var token = ++viz.token;
-  vizOverlay("3D-weergave laden…");
-  startEngine(token).catch(function (err) {
+  }).catch(function () {
     if (token !== viz.token) return;
-    vizOverlay((err && err.message) || "De 3D-weergave kon niet laden.", true);
+    var rd = wgsToRd(pt.lat, pt.lon);
+    viz.rect = { cx: rd.x, cy: rd.y, L: 10, W: 8, ang: 0 };
   });
 }
 
-/* ---------- 3D-model (three.js) ---------- */
-function brickTexture(T) {
-  var c = document.createElement("canvas");
-  c.width = 256; c.height = 256;
-  var g = c.getContext("2d");
-  g.fillStyle = "#cfc6b8";
-  g.fillRect(0, 0, 256, 256);
-  var rows = 16, bw = 64, bh = 256 / rows;
-  for (var r = 0; r < rows; r++) {
-    var off = (r % 2) * (bw / 2);
-    for (var x = -bw; x < 256 + bw; x += bw) {
-      var t = 0.85 + Math.random() * 0.25;
-      var R = Math.round(150 * t), G = Math.round(78 * t), B = Math.round(56 * t);
-      g.fillStyle = "rgb(" + R + "," + G + "," + B + ")";
-      g.fillRect(x + off + 1.5, r * bh + 1.5, bw - 3, bh - 3);
-    }
-  }
-  var tex = new T.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = T.RepeatWrapping;
-  tex.encoding = T.sRGBEncoding;
-  return tex;
-}
+/* ---------- Scène ---------- */
+var CLAY = { wall: 0xf1eee8, roof: 0xe2ddd5, plinth: 0xd6d1c9, trim: 0xfaf8f4, glass: 0x2e343c, door: 0xe4dfd6, ground: 0xe7e1d8, neighbour: 0xe9e5de };
 
-function roofTileTexture(T) {
+function skyTexture(T) {
   var c = document.createElement("canvas");
-  c.width = 128; c.height = 128;
+  c.width = 8; c.height = 256;
   var g = c.getContext("2d");
-  g.fillStyle = "#4a3a33";
-  g.fillRect(0, 0, 128, 128);
-  for (var r = 0; r < 8; r++) {
-    for (var x = 0; x < 8; x++) {
-      var t = 0.8 + Math.random() * 0.3;
-      g.fillStyle = "rgb(" + Math.round(98 * t) + "," + Math.round(70 * t) + "," + Math.round(60 * t) + ")";
-      g.fillRect(x * 16 + (r % 2) * 8, r * 16 + 2, 14, 13);
-    }
-  }
-  var tex = new T.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = T.RepeatWrapping;
-  tex.encoding = T.sRGBEncoding;
-  return tex;
-}
-
-function radialAlpha(T) {
-  var c = document.createElement("canvas");
-  c.width = c.height = 256;
-  var g = c.getContext("2d");
-  var gr = g.createRadialGradient(128, 128, 60, 128, 128, 128);
-  gr.addColorStop(0, "#fff");
-  gr.addColorStop(0.75, "#fff");
-  gr.addColorStop(1, "#000");
+  var gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, "#8ea0b5");
+  gr.addColorStop(0.5, "#c9d1da");
+  gr.addColorStop(0.78, "#e3ddd6");
+  gr.addColorStop(1, "#e7e1d8");
   g.fillStyle = gr;
-  g.fillRect(0, 0, 256, 256);
-  return new T.CanvasTexture(c);
+  g.fillRect(0, 0, 8, 256);
+  var tex = new T.CanvasTexture(c);
+  tex.encoding = T.sRGBEncoding;
+  return tex;
 }
 
-function startThree(token) {
-  return loadThree().then(function (ok) {
-    if (token !== viz.token) return;
-    if (!ok) throw new Error("De 3D-weergave kon niet laden (geen internet?).");
-    var b = vizBuilding(viz.projId);
-    var faces = cityJsonFaces(viz.bag3d && viz.bag3d.raw);
-    var simple = false;
-    if (!faces.length) { faces = extrudedFaces(b); simple = true; }
-    if (!faces.length) throw new Error("Geen 3D-gegevens van dit pand gevonden.");
-    var el = document.getElementById("viz-3d");
-    if (!el) return;
-    buildThreeScene(el, faces, token);
-    vizOverlay(simple ? "Eenvoudig model: 3D BAG niet bereikbaar" : "");
-    if (simple) setTimeout(function () { if (token === viz.token) vizOverlay(""); }, 5000);
-  });
+function labelSprite(T, text, scale) {
+  var c = document.createElement("canvas");
+  c.width = 512; c.height = 96;
+  var g = c.getContext("2d");
+  g.font = "600 40px Calibri, Carlito, 'Segoe UI', sans-serif";
+  var w = Math.min(500, g.measureText(text).width + 48);
+  g.fillStyle = "rgba(31,36,43,.82)";
+  var x0 = (512 - w) / 2;
+  g.beginPath();
+  if (g.roundRect) g.roundRect(x0, 14, w, 68, 34); else g.rect(x0, 14, w, 68);
+  g.fill();
+  g.fillStyle = "#fff";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(text, 256, 50);
+  var tex = new T.CanvasTexture(c);
+  tex.encoding = T.sRGBEncoding;
+  var sp = new T.Sprite(new T.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  sp.scale.set(scale * 5.33, scale, 1);
+  sp.renderOrder = 10;
+  return sp;
 }
 
-function buildThreeScene(el, faces, token) {
+function buildScene(el, token) {
   var T = window.THREE;
-  var minx = Infinity, miny = Infinity, minz = Infinity, maxx = -Infinity, maxy = -Infinity, maxz = -Infinity;
-  faces.forEach(function (f) { f.rings.forEach(function (r) { r.forEach(function (p) {
-    if (p[0] < minx) minx = p[0]; if (p[0] > maxx) maxx = p[0];
-    if (p[1] < miny) miny = p[1]; if (p[1] > maxy) maxy = p[1];
-    if (p[2] < minz) minz = p[2]; if (p[2] > maxz) maxz = p[2];
-  }); }); });
-  var ground = (viz.bag3d && isFinite(viz.bag3d.groundNap) && viz.bag3d.groundNap !== null && Math.abs(viz.bag3d.groundNap - minz) < 3) ? viz.bag3d.groundNap : minz;
-  var cx = (minx + maxx) / 2, cy = (miny + maxy) / 2;
-  var height = Math.max(3, maxz - ground);
-  var size = Math.max(maxx - minx, maxy - miny, height, 6);
-  var R = size * 0.75 + 6; // straal van de ondergrond
-  var toV = function (p) { return new T.Vector3(p[0] - cx, p[2] - ground, -(p[1] - cy)); };
-
+  var rect = viz.rect || { cx: 0, cy: 0, L: 10, W: 8, ang: 0 };
   var w = el.clientWidth || 800, h = el.clientHeight || 480;
-  var renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+  var renderer = new T.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.setSize(w, h);
   renderer.outputEncoding = T.sRGBEncoding;
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.12;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.domElement.className = "viz-canvas";
   el.appendChild(renderer.domElement);
 
   var scene = new T.Scene();
-  var camera = new T.PerspectiveCamera(38, w / h, 0.1, 3000);
-  scene.add(new T.HemisphereLight(0xe3ecff, 0x8d7f6c, 0.8));
-  var sun = new T.DirectionalLight(0xfff1dd, 1.35);
-  sun.position.set(-size * 1.1, size * 1.8, size * 1.3); // zon uit het zuidwesten
+  scene.background = skyTexture(T);
+  scene.fog = new T.Fog(0xe5dfd7, 60, 260);
+  var camera = new T.PerspectiveCamera(36, w / h, 0.1, 2000);
+
+  scene.add(new T.HemisphereLight(0xe8eef7, 0xcbbca8, 0.95));
+  var sun = new T.DirectionalLight(0xfff3e2, 1.25);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  var sc = sun.shadow.camera;
-  sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.near = 0.5; sc.far = size * 8;
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.03;
+  sun.shadow.mapSize.set(4096, 4096);
+  sun.shadow.bias = -0.0003;
+  sun.shadow.normalBias = 0.025;
+  if (sun.shadow.radius !== undefined) sun.shadow.radius = 4;
   scene.add(sun);
+  scene.add(sun.target);
 
-  var brick = brickTexture(T);
-  var tiles = roofTileTexture(T);
-  tiles.repeat.set((2 * R) / 1.6, (2 * R) / 1.6);
-  var wallMat = new T.MeshStandardMaterial({ map: brick, roughness: 0.92, metalness: 0, side: T.DoubleSide });
-  var roofMat = new T.MeshStandardMaterial({ map: tiles, roughness: 0.82, metalness: 0, side: T.DoubleSide });
+  var ground = new T.Mesh(new T.CircleGeometry(400, 96), new T.MeshStandardMaterial({ color: CLAY.ground, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
 
-  var buckets = { wall: { pos: [], nor: [], uv: [] }, roof: { pos: [], nor: [], uv: [] } };
-  var up = new T.Vector3(0, 1, 0);
-  faces.forEach(function (f) {
-    if (f.kind === "ground") return;
-    var bucket = buckets[f.kind === "roof" ? "roof" : "wall"];
-    var rings3 = f.rings.map(function (r) {
-      var pts = r.map(toV);
-      if (pts.length > 3 && pts[0].distanceTo(pts[pts.length - 1]) < 1e-6) pts.pop();
-      return pts;
-    });
-    var outer = rings3[0];
-    if (outer.length < 3) return;
-    var nArr = newell(outer.map(function (v) { return [v.x, v.y, v.z]; }));
-    var n = new T.Vector3(nArr[0], nArr[1], nArr[2]);
-    var a = Math.abs(n.y) < 0.9 ? new T.Vector3().crossVectors(up, n).normalize() : new T.Vector3(1, 0, 0);
-    var bAx = new T.Vector3().crossVectors(n, a).normalize();
-    var to2 = function (v) { return new T.Vector2(v.dot(a), v.dot(bAx)); };
-    var contour = outer.map(to2);
-    var holes = rings3.slice(1).map(function (r) { return r.map(to2); });
-    var all = outer.concat.apply(outer, rings3.slice(1));
-    var tris;
-    try { tris = T.ShapeUtils.triangulateShape(contour, holes); } catch (e) { tris = []; }
-    var horiz = Math.abs(n.y) < 0.9 ? a : new T.Vector3(1, 0, 0);
-    tris.forEach(function (t) {
-      var A = all[t[0]], B = all[t[1]], C = all[t[2]];
-      if (!A || !B || !C) return;
-      var cr = new T.Vector3().subVectors(B, A).cross(new T.Vector3().subVectors(C, A));
-      if (cr.dot(n) < 0) { var tmp = B; B = C; C = tmp; }
-      [A, B, C].forEach(function (v) {
-        bucket.pos.push(v.x, v.y, v.z);
-        bucket.nor.push(n.x, n.y, n.z);
-        if (f.kind === "roof") {
-          // Dak: luchtfoto-coördinaten (zelfde uitsnede als de ondergrond)
-          bucket.uv.push((v.x + R) / (2 * R), (-v.z + R) / (2 * R));
-        } else {
-          bucket.uv.push(v.dot(horiz) / 1.25, v.y / 1.25);
-        }
-      });
-    });
-  });
+  var mats = {
+    wall: new T.MeshStandardMaterial({ color: CLAY.wall, roughness: 0.94 }),
+    roof: new T.MeshStandardMaterial({ color: CLAY.roof, roughness: 0.9, side: T.DoubleSide }),
+    plinth: new T.MeshStandardMaterial({ color: CLAY.plinth, roughness: 0.95 }),
+    trim: new T.MeshStandardMaterial({ color: CLAY.trim, roughness: 0.8 }),
+    glass: new T.MeshStandardMaterial({ color: CLAY.glass, roughness: 0.22, metalness: 0.15 }),
+    door: new T.MeshStandardMaterial({ color: CLAY.door, roughness: 0.85 }),
+    gable: new T.MeshStandardMaterial({ color: CLAY.wall, roughness: 0.94, side: T.DoubleSide }),
+    line: new T.LineBasicMaterial({ color: 0x5f5a54, transparent: true, opacity: 0.32 })
+  };
 
-  var group = new T.Group();
-  var meshes = [];
-  ["wall", "roof"].forEach(function (k) {
-    var bk = buckets[k];
-    if (!bk.pos.length) return;
-    var geo = new T.BufferGeometry();
-    geo.setAttribute("position", new T.Float32BufferAttribute(bk.pos, 3));
-    geo.setAttribute("normal", new T.Float32BufferAttribute(bk.nor, 3));
-    geo.setAttribute("uv", new T.Float32BufferAttribute(bk.uv, 2));
-    var mesh = new T.Mesh(geo, k === "roof" ? roofMat : wallMat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-    meshes.push(mesh);
-    var edges = new T.LineSegments(new T.EdgesGeometry(geo, 20), new T.LineBasicMaterial({ color: 0x2a221d, transparent: true, opacity: 0.35 }));
-    group.add(edges);
-  });
-  scene.add(group);
+  var state = {
+    renderer: renderer, scene: scene, camera: camera, controls: null, raf: 0, ro: null, el: el, dead: false,
+    house: null, labels: null, neighbours: null, sun: sun, mats: mats, size: 10
+  };
+  viz.three = state;
 
-  // Ondergrond: ronde uitsnede van de luchtfoto, die naar de rand vervaagt (geen buurpanden in 3D)
-  var groundMat = new T.MeshStandardMaterial({ color: 0x9aa58c, roughness: 1, transparent: true, alphaMap: radialAlpha(T), depthWrite: false });
-  var disk = new T.Mesh(new T.CircleGeometry(R, 96), groundMat);
-  disk.rotation.x = -Math.PI / 2;
-  disk.position.y = -0.03;
-  disk.receiveShadow = true;
-  scene.add(disk);
-  var shadowCatcher = new T.Mesh(new T.CircleGeometry(R * 0.8, 64), new T.ShadowMaterial({ opacity: 0.28 }));
-  shadowCatcher.rotation.x = -Math.PI / 2;
-  shadowCatcher.position.y = -0.01;
-  shadowCatcher.receiveShadow = true;
-  scene.add(shadowCatcher);
-
-  var photoUrl = PDOK_ORTHO_WMS + "?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=Actueel_orthoHR&STYLES=&CRS=EPSG:28992&BBOX=" +
-    [cx - R, cy - R, cx + R, cy + R].map(function (n) { return n.toFixed(2); }).join(",") + "&WIDTH=2048&HEIGHT=2048&FORMAT=image/jpeg";
-  var loader = new T.TextureLoader();
-  loader.setCrossOrigin("anonymous");
-  loader.load(photoUrl, function (tex) {
-    if (token !== viz.token) { tex.dispose(); return; }
-    tex.encoding = T.sRGBEncoding;
-    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    groundMat.map = tex; groundMat.color.set(0xffffff); groundMat.needsUpdate = true;
-    roofMat.map = tex; roofMat.needsUpdate = true;
-  }, undefined, function () {});
-
-  // Windrichting bij de gevels
-  facadesFromRing(viz.bag && viz.bag.ring).forEach(function (f) {
-    var rd = wgsToRd(f.mid[1], f.mid[0]);
-    var p = new T.Vector3(rd.x - cx, 0.05, -(rd.y - cy));
-    var rad = f.az * Math.PI / 180;
-    p.x += Math.sin(rad) * 1.8; p.z -= Math.cos(rad) * 1.8;
-    var c = document.createElement("canvas");
-    c.width = 128; c.height = 64;
-    var g = c.getContext("2d");
-    g.fillStyle = "rgba(15,23,42,.78)";
-    g.beginPath(); if (g.roundRect) g.roundRect(4, 8, 120, 48, 24); else g.rect(4, 8, 120, 48); g.fill();
-    g.fillStyle = "#fff"; g.font = "bold 26px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillText(f.dir + " " + fmtM(f.len, 1) + "m", 64, 33);
-    var sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false, transparent: true }));
-    sp.scale.set(2.6, 1.3, 1);
-    sp.position.copy(p);
-    sp.position.y = 0.8;
-    sp.renderOrder = 5;
-    scene.add(sp);
-  });
+  state.rebuild = function () {
+    var p = vizParams(viz.projId);
+    if (state.house) { disposeObject(state.house); scene.remove(state.house); }
+    var house = buildHouse(T, p, mats);
+    house.rotation.y = rect.ang;
+    scene.add(house);
+    state.house = house;
+    if (state.labels) { disposeObject(state.labels); scene.remove(state.labels); }
+    state.labels = buildLabels(T, p);
+    state.labels.rotation.y = rect.ang;
+    state.labels.visible = prefs.vizLabels !== false;
+    scene.add(state.labels);
+    state.size = Math.max(p.L, p.W, p.ridge, 6);
+    updateSun();
+    state.params = p;
+  };
+  var updateSun = function () {
+    var s = state.size;
+    var reach = (state.neighbours && state.neighbours.visible) ? Math.max(40, s * 2.5) : s * 1.6 + 4;
+    sun.position.set(-s * 1.2, s * 2.2 + 6, s * 1.4);
+    sun.target.position.set(0, 0, 0);
+    var sc = sun.shadow.camera;
+    sc.left = sc.bottom = -reach; sc.right = sc.top = reach; sc.near = 0.5; sc.far = s * 10 + 80;
+    sc.updateProjectionMatrix();
+  };
+  state.updateSun = updateSun;
+  state.rebuild();
 
   var controls = new T.OrbitControls(camera, renderer.domElement);
+  state.controls = controls;
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.screenSpacePanning = true;
-  controls.minDistance = size * 0.5;
-  controls.maxDistance = size * 7;
   controls.maxPolarAngle = Math.PI * 0.495;
   controls.autoRotate = viz.spinning;
-  controls.autoRotateSpeed = 1.1;
-  var home = function () {
-    controls.target.set(0, height * 0.42, 0);
-    camera.position.set(-size * 1.25, height * 0.7 + size * 0.55, size * 1.55);
+  controls.autoRotateSpeed = 1.0;
+  state.home = function () {
+    var p = state.params, s = state.size;
+    controls.minDistance = s * 0.6;
+    controls.maxDistance = s * 9 + 60;
+    var n = [[0, 1], [0, -1], [1, 0], [-1, 0]][p.front];
+    var ang = rect.ang + Math.PI / 5;
+    var nx = n[0] * Math.cos(ang) + n[1] * Math.sin(ang), nz = -n[0] * Math.sin(ang) + n[1] * Math.cos(ang);
+    var dist = s * 2.3 + 4;
+    controls.target.set(0, p.eaves * 0.45, 0);
+    camera.position.set(nx * dist, p.ridge * 0.55 + s * 0.6, nz * dist);
     controls.update();
   };
-  home();
+  state.home();
   controls.addEventListener("start", function () {
     if (viz.spinning) { viz.spinning = false; controls.autoRotate = false; refreshVizUi(viz.projId); }
   });
 
   var compass = el.querySelector("#viz-compass");
-  var state = { renderer: renderer, scene: scene, camera: camera, controls: controls, raf: 0, ro: null, home: home, el: el, dead: false };
   var tick = function () {
     if (state.dead) return;
     state.raf = requestAnimationFrame(tick);
@@ -5807,122 +5609,423 @@ function buildThreeScene(el, faces, token) {
     });
     state.ro.observe(el);
   }
-  viz.three = state;
   tick();
 }
 
-/* ---------- Fotorealistisch (Google Photorealistic 3D Tiles via CesiumJS) ---------- */
-function offsetRingMeters(ring, meters) {
-  // Plattegrond iets ruimer maken zodat goten en overstekken niet worden weggeknipt
-  var pts = ring.slice(0, -1);
-  var lat0 = pts[0][1], kx = Math.cos(lat0 * Math.PI / 180) * 111320, ky = 110540;
-  var xy = pts.map(function (c) { return [c[0] * kx, c[1] * ky]; });
-  var area = 0;
-  for (var i = 0; i < xy.length; i++) { var a = xy[i], b = xy[(i + 1) % xy.length]; area += a[0] * b[1] - b[0] * a[1]; }
-  var sign = area > 0 ? 1 : -1;
-  var out = xy.map(function (p, i) {
-    var prev = xy[(i - 1 + xy.length) % xy.length], next = xy[(i + 1) % xy.length];
-    var n1 = [(p[1] - prev[1]) * sign, -(p[0] - prev[0]) * sign], n2 = [(next[1] - p[1]) * sign, -(next[0] - p[0]) * sign];
-    var l1 = Math.hypot(n1[0], n1[1]) || 1, l2 = Math.hypot(n2[0], n2[1]) || 1;
-    var nx = n1[0] / l1 + n2[0] / l2, ny = n1[1] / l1 + n2[1] / l2;
-    var ln = Math.hypot(nx, ny) || 1;
-    var cos = Math.max(0.35, (nx / ln) * (n1[0] / l1) + (ny / ln) * (n1[1] / l1));
-    var d = meters / cos;
-    return [(p[0] + nx / ln * d) / kx, (p[1] + ny / ln * d) / ky];
+function disposeObject(obj) {
+  obj.traverse(function (o) {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material && o.isSprite) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
   });
-  return out;
 }
 
-function startCesium(token) {
-  var key = googleKey();
-  if (!key) return Promise.reject(new Error("geen Google-sleutel ingesteld"));
-  return loadCesium().then(function (ok) {
-    if (token !== viz.token) return;
-    if (!ok) throw new Error("CesiumJS kon niet laden");
-    var C = window.Cesium;
-    var el = document.getElementById("viz-3d");
-    if (!el) return;
-    var holder = document.createElement("div");
-    holder.className = "viz-cesium";
-    el.appendChild(holder);
-    var viewer = new C.Viewer(holder, {
-      baseLayer: false, globe: false, geocoder: false, baseLayerPicker: false, timeline: false, animation: false,
-      homeButton: false, sceneModePicker: false, navigationHelpButton: false, fullscreenButton: false,
-      infoBox: false, selectionIndicator: false, requestRenderMode: false
-    });
-    viz.cesium = { viewer: viewer, holder: holder, home: null };
-    viewer.scene.skyAtmosphere.show = true;
-    viewer.scene.backgroundColor = C.Color.fromCssColorString("#dfe7f0");
-    vizOverlay("Fotorealistisch model laden…");
-    return C.Cesium3DTileset.fromUrl("https://tile.googleapis.com/v1/3dtiles/root.json?key=" + encodeURIComponent(key), {
-      showCreditsOnScreen: true, maximumScreenSpaceError: 6
-    }).then(function (ts) {
-      if (token !== viz.token) return;
-      viewer.scene.primitives.add(ts);
-      var ring = viz.bag && viz.bag.ring;
-      var center = ring ? ringCentroid(ring) : [viz.pt.lon, viz.pt.lat];
-      if (ring && C.ClippingPolygonCollection) {
-        var flat = [];
-        offsetRingMeters(ring, 1.2).forEach(function (c) { flat.push(c[0], c[1]); });
-        try {
-          ts.clippingPolygons = new C.ClippingPolygonCollection({
-            polygons: [new C.ClippingPolygon({ positions: C.Cartesian3.fromDegreesArray(flat) })],
-            inverse: true
-          });
-        } catch (e) { toast("Je browser kan de omgeving niet wegknippen (WebGL 2 nodig).", { err: true }); }
+/* ---------- Woning opbouwen (klei-stijl) ---------- */
+function addBox(T, group, mat, sx, sy, sz, x, y, z) {
+  var m = new T.Mesh(new T.BoxGeometry(sx, sy, sz), mat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  group.add(m);
+  return m;
+}
+
+function makeWindow(T, mats, w, h) {
+  var g = new T.Group();
+  var f = 0.08, d = 0.1;
+  addBox(T, g, mats.trim, w, f, d, 0, h / 2 - f / 2, d / 2);
+  addBox(T, g, mats.trim, w, f, d, 0, -h / 2 + f / 2, d / 2);
+  addBox(T, g, mats.trim, f, h, d, -w / 2 + f / 2, 0, d / 2);
+  addBox(T, g, mats.trim, f, h, d, w / 2 - f / 2, 0, d / 2);
+  addBox(T, g, mats.glass, w - 2 * f, h - 2 * f, 0.02, 0, 0, 0.02);
+  var ih = h - 2 * f;
+  addBox(T, g, mats.trim, 0.04, ih, 0.04, 0, 0, 0.05);
+  addBox(T, g, mats.trim, w - 2 * f, 0.04, 0.04, 0, ih / 6, 0.05);
+  addBox(T, g, mats.trim, w - 2 * f, 0.04, 0.04, 0, -ih / 6, 0.05);
+  addBox(T, g, mats.trim, w + 0.14, 0.06, 0.2, 0, -h / 2 - 0.03, 0.1);
+  return g;
+}
+
+function makeDoor(T, mats, w, h) {
+  var g = new T.Group();
+  var f = 0.09, d = 0.12;
+  addBox(T, g, mats.trim, w, f, d, 0, h - f / 2, d / 2);
+  addBox(T, g, mats.trim, f, h, d, -w / 2 + f / 2, h / 2, d / 2);
+  addBox(T, g, mats.trim, f, h, d, w / 2 - f / 2, h / 2, d / 2);
+  addBox(T, g, mats.door, w - 2 * f, h - f, 0.06, 0, (h - f) / 2, 0.03);
+  addBox(T, g, mats.glass, (w - 2 * f) * 0.55, 0.5, 0.02, 0, h - 0.55, 0.065);
+  addBox(T, g, mats.trim, 0.04, 0.16, 0.05, (w - 2 * f) * 0.32, h * 0.47, 0.09);
+  addBox(T, g, mats.plinth, w + 0.7, 0.18, 0.7, 0, -0.09, 0.35);
+  addBox(T, g, mats.trim, w + 0.6, 0.08, 0.6, 0, h + 0.22, 0.3);
+  return g;
+}
+
+/* Plaats een onderdeel op gevel fi: u = positie langs de gevel, y = hoogte */
+function placeOnFacade(obj, fi, u, y, L, W) {
+  if (fi === 0) { obj.position.set(u, y, W / 2); obj.rotation.y = 0; }
+  else if (fi === 1) { obj.position.set(-u, y, -W / 2); obj.rotation.y = Math.PI; }
+  else if (fi === 2) { obj.position.set(L / 2, y, -u); obj.rotation.y = Math.PI / 2; }
+  else { obj.position.set(-L / 2, y, u); obj.rotation.y = -Math.PI / 2; }
+}
+
+function buildHouse(T, p, mats) {
+  var g = new T.Group();
+  var L = p.L, W = p.W, E = p.eaves, R = p.ridge;
+  var plinthH = 0.45;
+  addBox(T, g, mats.plinth, L + 0.06, plinthH, W + 0.06, 0, plinthH / 2, 0);
+  addBox(T, g, mats.wall, L, E - plinthH, W, 0, plinthH + (E - plinthH) / 2, 0);
+
+  // Dak
+  var roofG = new T.Group();
+  var gableEnds = [];
+  if (p.roof === "plat") {
+    addBox(T, roofG, mats.roof, L + 0.3, 0.32, W + 0.3, 0, E + 0.16, 0);
+    addBox(T, roofG, mats.trim, L + 0.36, 0.1, W + 0.36, 0, E + 0.32, 0);
+  } else if (p.roof === "schild") {
+    var A = Math.max(L, W), B = Math.min(L, W);
+    buildHipRoof(T, roofG, mats, A, B, E, R);
+    if (W > L) roofG.rotation.y = Math.PI / 2;
+  } else {
+    var turned = p.ridgeTurn;
+    var A2 = turned ? W : L, B2 = turned ? L : W;
+    buildGableRoof(T, roofG, mats, A2, B2, E, R);
+    if (turned) roofG.rotation.y = Math.PI / 2;
+    gableEnds = turned ? [0, 1] : [2, 3];
+    // Schoorsteen
+    var chx = turned ? 0 : -A2 * 0.22, chz = turned ? A2 * 0.22 : 0;
+    addBox(T, g, mats.trim, 0.6, (R - E) + 0.9, 0.6, chx, E + ((R - E) + 0.9) / 2 + 0.2, chz + (turned ? 0 : 0.6));
+  }
+  g.add(roofG);
+
+  // Ramen en deur
+  var floors = p.floors;
+  var floorH = Math.max(2.4, Math.min(3.6, (E - plinthH) / floors));
+  for (var fi = 0; fi < 4; fi++) {
+    var len = fi < 2 ? L : W;
+    var n = Math.max(1, Math.floor((len - 0.6) / 2.4));
+    var isFront = fi === p.front;
+    var doorIdx = isFront ? Math.floor((n - 1) / 2) : -1;
+    for (var fl = 0; fl < floors; fl++) {
+      var y0 = plinthH + fl * floorH;
+      var wh = Math.min(1.6, floorH - 1.15);
+      var wy = y0 + (fl === 0 ? 0.95 : 0.85) + wh / 2;
+      if (wy + wh / 2 > E - 0.25) continue;
+      for (var k = 0; k < n; k++) {
+        var u = -len / 2 + (k + 0.5) * len / n;
+        if (fl === 0 && k === doorIdx) {
+          var door = makeDoor(T, mats, 1.05, 2.2);
+          placeOnFacade(door, fi, u, 0.18, L, W);
+          g.add(door);
+          continue;
+        }
+        var win = makeWindow(T, mats, Math.min(1.25, len / n - 0.6), wh);
+        placeOnFacade(win, fi, u, wy, L, W);
+        g.add(win);
       }
-      var b = vizBuilding(viz.projId);
-      var groundEll = ((viz.bag3d && isFinite(viz.bag3d.groundNap) && viz.bag3d.groundNap !== null) ? viz.bag3d.groundNap : 1) + NAP_TO_ELLIPSOID;
-      var midH = (b.ridge || b.eaves || 8) * 0.45;
-      var target = C.Cartesian3.fromDegrees(center[0], center[1], groundEll + midH);
-      var range = Math.max(22, (b.ridge || 10) * 3.2);
-      var home = function () {
-        viewer.camera.lookAt(target, new C.HeadingPitchRange(C.Math.toRadians(-35), C.Math.toRadians(-22), range));
-      };
-      home();
-      viz.cesium.home = home;
-      viewer.clock.onTick.addEventListener(function () {
-        if (viz.spinning && viz.cesium && viz.cesium.viewer === viewer) viewer.camera.rotateRight(0.004);
+    }
+    if (isFront && n === 0) {
+      var d2 = makeDoor(T, mats, 1.05, 2.2);
+      placeOnFacade(d2, fi, 0, 0.18, L, W);
+      g.add(d2);
+    }
+    // Zolderraam in de punt van de topgevel
+    if (gableEnds.indexOf(fi) !== -1 && R - E > 2.3) {
+      var aw = makeWindow(T, mats, 0.85, 0.95);
+      placeOnFacade(aw, fi, 0, E + (R - E) * 0.32, L, W);
+      g.add(aw);
+    }
+  }
+
+  // Zachte contourlijnen (tekening-look)
+  var lines = [];
+  g.traverse(function (o) {
+    if (o.isMesh && o.geometry) {
+      var eg = new T.EdgesGeometry(o.geometry, 30);
+      var ls = new T.LineSegments(eg, mats.line);
+      ls.position.copy(o.position); ls.rotation.copy(o.rotation); ls.scale.copy(o.scale);
+      lines.push({ parent: o.parent, line: ls });
+    }
+  });
+  lines.forEach(function (x) { x.parent.add(x.line); });
+  return g;
+}
+
+/* Zadeldak: nok langs x (lengte A), dakvlakken naar ±z (breedte B) */
+function buildGableRoof(T, g, mats, A, B, E, R) {
+  var o = 0.4, oA = 0.3, t = 0.2;
+  var half = B / 2, hR = R - E;
+  var pitch = Math.atan2(hR, half);
+  var run = half + o;
+  var slope = run / Math.cos(pitch);
+  [1, -1].forEach(function (s) {
+    var m = new T.Mesh(new T.BoxGeometry(A + 2 * oA, t, slope), mats.roof);
+    m.rotation.x = s * pitch;
+    m.position.set(0, R - (run / 2) * Math.tan(pitch) + (t / 2) / Math.cos(pitch), s * run / 2);
+    m.castShadow = true; m.receiveShadow = true;
+    g.add(m);
+    // Goot
+    var gut = new T.Mesh(new T.BoxGeometry(A + 2 * oA, 0.16, 0.16), mats.trim);
+    gut.position.set(0, R - run * Math.tan(pitch) - 0.02, s * (run + 0.02));
+    gut.castShadow = true;
+    g.add(gut);
+  });
+  var ridgeCap = new T.Mesh(new T.BoxGeometry(A + 2 * oA, 0.14, 0.26), mats.trim);
+  ridgeCap.position.set(0, R + t + 0.03, 0);
+  ridgeCap.castShadow = true;
+  g.add(ridgeCap);
+  // Topgevels
+  var shape = new T.Shape();
+  shape.moveTo(-half, E);
+  shape.lineTo(half, E);
+  shape.lineTo(0, R);
+  shape.lineTo(-half, E);
+  [1, -1].forEach(function (s) {
+    var tri = new T.Mesh(new T.ShapeGeometry(shape), mats.gable);
+    tri.rotation.y = Math.PI / 2;
+    tri.position.set(s * A / 2, 0, 0);
+    tri.castShadow = true; tri.receiveShadow = true;
+    g.add(tri);
+  });
+}
+
+/* Schilddak: A ≥ B, nok langs x */
+function buildHipRoof(T, g, mats, A, B, E, R) {
+  var o = 0.4;
+  var hR = R - E;
+  var pitchTan = hR / (B / 2);
+  var a = A / 2 + o, b = B / 2 + o;
+  var y0 = E - o * pitchTan;
+  var r = Math.max(0, (A - B) / 2);
+  var v = [];
+  var tri = function (p1, p2, p3) { v.push(p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2]); };
+  var P1 = [-a, y0, b], P2 = [a, y0, b], P3 = [a, y0, -b], P4 = [-a, y0, -b], RA = [r, R, 0], RB = [-r, R, 0];
+  tri(P1, P2, RA); tri(P1, RA, RB);       // voorzijde
+  tri(P3, P4, RB); tri(P3, RB, RA);       // achterzijde
+  tri(P2, P3, RA);                        // rechts
+  tri(P4, P1, RB);                        // links
+  tri(P1, P4, P3); tri(P1, P3, P2);       // onderzijde (overstek)
+  var geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(v, 3));
+  geo.computeVertexNormals();
+  var m = new T.Mesh(geo, mats.roof);
+  m.castShadow = true; m.receiveShadow = true;
+  g.add(m);
+  // Goten rondom
+  [[A + 2 * o, 0, b], [A + 2 * o, 0, -b]].forEach(function (q) {
+    var gut = new T.Mesh(new T.BoxGeometry(q[0], 0.16, 0.16), mats.trim);
+    gut.position.set(0, y0 - 0.02, q[2]);
+    gut.castShadow = true; g.add(gut);
+  });
+  [a, -a].forEach(function (x) {
+    var gut = new T.Mesh(new T.BoxGeometry(0.16, 0.16, B + 2 * o), mats.trim);
+    gut.position.set(x, y0 - 0.02, 0);
+    gut.castShadow = true; g.add(gut);
+  });
+}
+
+/* Maatlabels bij de gevels */
+function buildLabels(T, p) {
+  var g = new T.Group();
+  var order = facadeOrder(p.front);
+  order.forEach(function (fi, k) {
+    var len = fi < 2 ? p.L : p.W;
+    var sp = labelSprite(T, FACADE_NAMES[k] + " · " + fmtM(len) + " m", 0.62);
+    var off = 1.9;
+    if (fi === 0) sp.position.set(0, 0.5, p.W / 2 + off);
+    else if (fi === 1) sp.position.set(0, 0.5, -p.W / 2 - off);
+    else if (fi === 2) sp.position.set(p.L / 2 + off, 0.5, 0);
+    else sp.position.set(-p.L / 2 - off, 0.5, 0);
+    g.add(sp);
+  });
+  var hs = labelSprite(T, "Goot " + fmtM(p.eaves) + " m" + (p.roof !== "plat" ? " · nok " + fmtM(p.ridge) + " m" : ""), 0.62);
+  hs.position.set(0, p.ridge + 1.3, 0);
+  g.add(hs);
+  return g;
+}
+
+/* ---------- Omgeving: buurpanden als witte blokken ---------- */
+function newellN(r) {
+  var nx = 0, ny = 0, nz = 0;
+  for (var i = 0; i < r.length; i++) {
+    var a = r[i], b = r[(i + 1) % r.length];
+    nx += (a[1] - b[1]) * (a[2] + b[2]); ny += (a[2] - b[2]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[1] + b[1]);
+  }
+  var l = Math.hypot(nx, ny, nz) || 1;
+  return [nx / l, ny / l, nz / l];
+}
+
+/* 3D BAG: alle panden in de buurt met echte dakvormen (LoD 2.2) */
+function fetchNeighbours3d() {
+  var r = viz.rect;
+  if (!r) return Promise.reject(new Error("geen ligging"));
+  var bbox = [r.cx - 70, r.cy - 70, r.cx + 70, r.cy + 70].map(function (n) { return n.toFixed(1); }).join(",");
+  return withTimeout(fetch(BAG3D_ITEMS + "?bbox=" + bbox + "&limit=150").then(function (res) { if (!res.ok) throw new Error("HTTP " + res.status); return res.json(); }), 15000).then(function (d) {
+    var trH = findKeyDeep(d && d.metadata ? d.metadata : d, "transform");
+    var tr = trH && trH.transform && Array.isArray(trH.transform.scale) ? trH.transform : null;
+    var feats = Array.isArray(d && d.features) ? d.features : [];
+    var own = viz.bag && viz.bag.id ? String(viz.bag.id) : "";
+    var buildings = [];
+    feats.forEach(function (f) {
+      if (!f || !f.CityObjects || !Array.isArray(f.vertices)) return;
+      var ftr = (f.transform && Array.isArray(f.transform.scale)) ? f.transform : tr;
+      var V = f.vertices.map(function (v) { return ftr ? [v[0] * ftr.scale[0] + ftr.translate[0], v[1] * ftr.scale[1] + ftr.translate[1], v[2] * ftr.scale[2] + ftr.translate[2]] : v; });
+      var faces = [];
+      var isOwn = false;
+      Object.keys(f.CityObjects).forEach(function (oid) {
+        if (own && oid.indexOf(own) !== -1) isOwn = true;
+        var obj = f.CityObjects[oid];
+        var geoms = Array.isArray(obj.geometry) ? obj.geometry : [];
+        var best = geoms.find(function (gm) { return String(gm.lod) === "2.2"; }) || geoms.find(function (gm) { return String(gm.lod) === "1.2"; });
+        if (!best || best.type !== "Solid") return;
+        (best.boundaries[0] || []).forEach(function (srf) {
+          var rings = srf.map(function (ring) { return ring.map(function (ix) { return V[ix]; }).filter(Boolean); }).filter(function (q) { return q.length >= 3; });
+          if (rings.length) faces.push(rings);
+        });
       });
-      var stopSpin = function () { if (viz.spinning) { viz.spinning = false; refreshVizUi(viz.projId); } };
-      holder.addEventListener("pointerdown", stopSpin);
-      holder.addEventListener("wheel", stopSpin, { passive: true });
-      vizOverlay("");
+      if (!isOwn && faces.length) buildings.push(faces);
     });
+    if (!buildings.length) throw new Error("geen buurpanden");
+    return { kind: "3d", buildings: buildings };
+  });
+}
+
+function neighbourGeometry(T, data) {
+  var r = viz.rect;
+  var groundNap = viz.bag3d && viz.bag3d.groundNap !== null && isFinite(viz.bag3d.groundNap) ? viz.bag3d.groundNap : null;
+  var pos = [];
+  var pushPoly = function (pts) {
+    // pts in drie.js-coördinaten; driehoeken via ShapeUtils in het vlak van de veelhoek
+    var n = newellN(pts.map(function (q) { return [q.x, q.y, q.z]; }));
+    var N = new T.Vector3(n[0], n[1], n[2]);
+    var up = new T.Vector3(0, 1, 0);
+    var ax = Math.abs(N.y) < 0.9 ? new T.Vector3().crossVectors(up, N).normalize() : new T.Vector3(1, 0, 0);
+    var bx = new T.Vector3().crossVectors(N, ax).normalize();
+    var c2 = pts.map(function (q) { return new T.Vector2(q.dot(ax), q.dot(bx)); });
+    var tris;
+    try { tris = T.ShapeUtils.triangulateShape(c2, []); } catch (e) { tris = []; }
+    tris.forEach(function (t) {
+      var A = pts[t[0]], B = pts[t[1]], C = pts[t[2]];
+      if (!A || !B || !C) return;
+      var cr = new T.Vector3().subVectors(B, A).cross(new T.Vector3().subVectors(C, A));
+      if (cr.dot(N) < 0) { var tmp = B; B = C; C = tmp; }
+      pos.push(A.x, A.y, A.z, B.x, B.y, B.z, C.x, C.y, C.z);
+    });
+  };
+  if (data.kind === "3d") {
+    var gz = groundNap;
+    if (gz === null) {
+      var zs = [];
+      data.buildings.forEach(function (faces) { faces.forEach(function (rings) { rings[0].forEach(function (p) { zs.push(p[2]); }); }); });
+      zs.sort(function (a, b) { return a - b; });
+      gz = zs.length ? zs[Math.floor(zs.length * 0.05)] : 0;
+    }
+    data.buildings.forEach(function (faces) {
+      faces.forEach(function (rings) {
+        var pts = rings[0].map(function (p) { return new T.Vector3(p[0] - r.cx, p[2] - gz, -(p[1] - r.cy)); });
+        if (pts.length > 3 && pts[0].distanceTo(pts[pts.length - 1]) < 1e-6) pts.pop();
+        if (pts.length >= 3) pushPoly(pts);
+      });
+    });
+  } else {
+    // Alleen plattegronden (BAG): als blok optrekken tot ca. 6,5 m
+    data.rings.forEach(function (ring) {
+      var xy = ring.slice(0, -1).map(function (c) { var q = wgsToRd(c[1], c[0]); return [q.x - r.cx, -(q.y - r.cy)]; });
+      var hgt = 6.5;
+      var top = xy.map(function (q) { return new T.Vector3(q[0], hgt, q[1]); });
+      var area = 0;
+      for (var i = 0; i < xy.length; i++) { var a = xy[i], b = xy[(i + 1) % xy.length]; area += a[0] * b[1] - b[0] * a[1]; }
+      if (area > 0) top.reverse();
+      pushPoly(top);
+      for (var j = 0; j < xy.length; j++) {
+        var p1 = xy[j], p2 = xy[(j + 1) % xy.length];
+        pushPoly([new T.Vector3(p1[0], 0, p1[1]), new T.Vector3(p2[0], 0, p2[1]), new T.Vector3(p2[0], hgt, p2[1]), new T.Vector3(p1[0], hgt, p1[1])]);
+      }
+    });
+  }
+  var geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function showNeighbours(on) {
+  var st = viz.three;
+  if (!st) return;
+  var T = window.THREE;
+  if (!on) {
+    if (st.neighbours) st.neighbours.visible = false;
+    st.updateSun();
+    return;
+  }
+  if (st.neighbours) { st.neighbours.visible = true; st.updateSun(); return; }
+  var token = viz.token;
+  var useData = function (data) {
+    if (token !== viz.token || !viz.three) return;
+    var geo = neighbourGeometry(T, data);
+    var grp = new T.Group();
+    var mesh = new T.Mesh(geo, new T.MeshStandardMaterial({ color: CLAY.neighbour, roughness: 0.95, side: T.DoubleSide }));
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    grp.add(mesh);
+    grp.add(new T.LineSegments(new T.EdgesGeometry(geo, 25), new T.LineBasicMaterial({ color: 0x8a847c, transparent: true, opacity: 0.25 })));
+    grp.visible = !!prefs.vizNeighbours;
+    viz.three.scene.add(grp);
+    viz.three.neighbours = grp;
+    viz.three.updateSun();
+  };
+  if (viz.nbData) return useData(viz.nbData);
+  viz.nbLoading = true;
+  refreshVizUi(viz.projId);
+  vizOverlay("Omgeving laden…");
+  fetchNeighbours3d().catch(function () {
+    if (!viz.others || !viz.others.length) throw new Error("Geen buurpanden gevonden.");
+    return { kind: "2d", rings: viz.others.map(function (o) { return o.ring; }) };
+  }).then(function (data) {
+    if (token !== viz.token) return;
+    viz.nbData = data;
+    if (viz.dest && bldgCache[viz.dest.toLowerCase()]) bldgCache[viz.dest.toLowerCase()].nbData = data;
+    viz.nbLoading = false;
+    vizOverlay("");
+    useData(data);
+    refreshVizUi(viz.projId);
+  }).catch(function (err) {
+    if (token !== viz.token) return;
+    viz.nbLoading = false;
+    vizOverlay((err && err.message) || "Omgeving kon niet laden.", true);
+    setTimeout(function () { if (token === viz.token) vizOverlay(""); }, 5000);
+    refreshVizUi(viz.projId);
   });
 }
 
 /* ---------- Opruimen ---------- */
 function destroyEngines() {
   var t = viz.three;
-  if (t) {
-    t.dead = true;
-    cancelAnimationFrame(t.raf);
-    if (t.ro) t.ro.disconnect();
-    try { t.controls.dispose(); } catch (e) {}
-    try {
-      t.scene.traverse(function (o) {
-        if (o.geometry) o.geometry.dispose();
-        if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) { if (m.map) m.map.dispose(); if (m.alphaMap) m.alphaMap.dispose(); m.dispose(); }); }
-      });
-    } catch (e) {}
-    try { t.renderer.dispose(); t.renderer.forceContextLoss(); } catch (e) {}
-    if (t.renderer.domElement && t.renderer.domElement.parentNode) t.renderer.domElement.parentNode.removeChild(t.renderer.domElement);
-    viz.three = null;
-  }
-  var c = viz.cesium;
-  if (c) {
-    try { c.viewer.destroy(); } catch (e) {}
-    if (c.holder && c.holder.parentNode) c.holder.parentNode.removeChild(c.holder);
-    viz.cesium = null;
-  }
+  if (!t) return;
+  t.dead = true;
+  cancelAnimationFrame(t.raf);
+  if (t.ro) t.ro.disconnect();
+  try { t.controls.dispose(); } catch (e) {}
+  try {
+    t.scene.traverse(function (o) {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) { if (m.map) m.map.dispose(); m.dispose(); }); }
+    });
+    if (t.scene.background && t.scene.background.dispose) t.scene.background.dispose();
+  } catch (e) {}
+  try { t.renderer.dispose(); t.renderer.forceContextLoss(); } catch (e) {}
+  if (t.renderer.domElement && t.renderer.domElement.parentNode) t.renderer.domElement.parentNode.removeChild(t.renderer.domElement);
+  viz.three = null;
 }
 
 function destroyViz() {
   viz.token++;
   destroyEngines();
   viz.projId = ""; viz.dest = ""; viz.pt = null; viz.loading = false; viz.spinning = false;
-  viz.bag = null; viz.bag3d = null;
+  viz.bag = null; viz.bag3d = null; viz.others = []; viz.rect = null; viz.nbData = null; viz.nbLoading = false;
+}
+
+var vizRebuildTimer = null;
+function scheduleVizRebuild() {
+  clearTimeout(vizRebuildTimer);
+  vizRebuildTimer = setTimeout(function () { if (viz.three) viz.three.rebuild(); }, 120);
 }
 
 /* ================= Projectpagina-tabbladen + bouwplaatsfuncties ================= */
@@ -7566,12 +7669,18 @@ document.addEventListener("input", function (e) {
       if (editRow(selProj.id, "photos", e.target.dataset.photoCaption, "caption", e.target.value)) scheduleProjectAutosave(selProj.id, 800, "photos");
       return;
     }
-    if (e.target.dataset.vizHeight) {
-      var vhKey = e.target.dataset.vizHeight;
-      var vhVal = String(e.target.value || "").replace(",", ".").trim();
+    if (e.target.dataset.vizParam) {
+      var vpKey = e.target.dataset.vizParam;
+      var vpVal = e.target.type === "checkbox" ? !!e.target.checked : String(e.target.value || "").replace(",", ".").trim();
+      if (e.target.type === "number" && vpVal !== "" && !isFinite(+vpVal)) return;
       if (editSite(selProj.id, function (sp) {
-        if (vhVal === "" || !isFinite(+vhVal)) delete sp.heights[vhKey]; else sp.heights[vhKey] = +vhVal;
-      })) scheduleProjectAutosave(selProj.id, 700, "siteplan");
+        if (vpVal === "") delete sp.model[vpKey];
+        else sp.model[vpKey] = (e.target.type === "number" || vpKey === "front") ? +vpVal : vpVal;
+        if (vpKey === "eaves" || vpKey === "ridge") delete sp.heights[vpKey];
+      })) {
+        scheduleProjectAutosave(selProj.id, 700, "siteplan");
+        scheduleVizRebuild();
+      }
       return;
     }
     if (e.target.id === "maint-years") {
@@ -7814,15 +7923,17 @@ document.addEventListener("click", function (e) {
       return;
     }
     if (d.photoOpen !== undefined) return openLightbox(+d.photoOpen);
-    if (d.vizEngine) {
-      if (d.vizEngine === "photo" && !googleKey()) {
-        toast("Voor de fotorealistische weergave is een Google-sleutel nodig: Instellingen → 3D-weergave.", { err: true, ms: 8000 });
-        return;
-      }
-      prefs.vizEngine = d.vizEngine;
+    if (t.id === "viz-neighbours") {
+      prefs.vizNeighbours = !prefs.vizNeighbours;
       savePrefs();
-      refreshVizUi(activeProjId);
-      return restartEngine();
+      showNeighbours(prefs.vizNeighbours);
+      return refreshVizUi(activeProjId);
+    }
+    if (t.id === "viz-labels") {
+      prefs.vizLabels = prefs.vizLabels === false;
+      savePrefs();
+      if (viz.three && viz.three.labels) viz.three.labels.visible = prefs.vizLabels !== false;
+      return refreshVizUi(activeProjId);
     }
     if (t.id === "viz-spin") {
       viz.spinning = !viz.spinning;
@@ -7832,8 +7943,16 @@ document.addEventListener("click", function (e) {
     if (t.id === "viz-reset") {
       viz.spinning = false;
       if (viz.three) { viz.three.controls.autoRotate = false; viz.three.home(); }
-      if (viz.cesium && viz.cesium.home) viz.cesium.home();
       return refreshVizUi(activeProjId);
+    }
+    if (t.id === "viz-reset-dims" && activeProjId) {
+      if (editSite(activeProjId, function (sp) { sp.model = {}; sp.heights = {}; })) {
+        commitProjectAutosave(activeProjId, { silentRender: true, noCoalesce: true });
+        if (viz.three) { viz.three.rebuild(); viz.three.home(); }
+        var sideEl = document.getElementById("viz-side");
+        if (sideEl) sideEl.innerHTML = vizSideHtml(activeProjId);
+      }
+      return;
     }
     if (t.id === "travel-reset-start") {
       travel.start = "";
@@ -8078,17 +8197,21 @@ document.addEventListener("change", function (e) {
     }
     return;
   }
-  if (e.target.dataset && e.target.dataset.vizHeight && activeProjId) {
+  if (e.target.dataset && e.target.dataset.vizParam && activeProjId) {
+    var vk = e.target.dataset.vizParam;
+    if (e.target.tagName === "SELECT" || e.target.type === "checkbox") {
+      var vv = e.target.type === "checkbox" ? !!e.target.checked : e.target.value;
+      if (editSite(activeProjId, function (sp) { sp.model[vk] = vk === "front" ? +vv : vv; })) {
+        if (vk === "front" && viz.three) setTimeout(function () { viz.three.home(); }, 150);
+      }
+      scheduleVizRebuild();
+    }
     flushPendingProjectAutosave();
-    setTimeout(function () { refreshVizUi(activeProjId); }, 0);
+    setTimeout(function () {
+      var sideEl = document.getElementById("viz-side");
+      if (sideEl && !(document.activeElement && sideEl.contains(document.activeElement))) sideEl.innerHTML = vizSideHtml(activeProjId);
+    }, 0);
     return;
-  }
-  if (e.target.id === "pref-google3dKey") {
-    prefs.google3dKey = String(e.target.value || "").trim();
-    if (!prefs.google3dKey && prefs.vizEngine === "photo") prefs.vizEngine = "model";
-    savePrefs();
-    toast(prefs.google3dKey ? "Google-sleutel opgeslagen." : "Google-sleutel verwijderd.");
-    return render();
   }
   if (e.target.id === "maint-years" && activeProjId) {
     flushPendingProjectAutosave();
