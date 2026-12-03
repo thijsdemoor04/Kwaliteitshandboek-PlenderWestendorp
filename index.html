@@ -1523,6 +1523,9 @@ input,select,textarea,button{color:inherit;}
 .adv-tips{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:13.5px;}
 @media(max-width:900px){.viz-layout{grid-template-columns:1fr;}.viz-side{max-height:none;}}
 @media(max-width:760px){.viz-map-wrap{height:340px;}.site-row{grid-template-columns:24px 1fr 30px;}.site-row .step-note{grid-column:2 / 4;}}
+.outlook-bar.planned-start,.tl-bar.planned-start .tl-bar-label{color:#1f2937;text-shadow:none;}
+.outlook-bar.planned-start .bar-prio{background:rgba(31,41,55,.15);}
+.status-chip.planned-chip{cursor:default;}
 </style>
 </head>
 <body>
@@ -6284,25 +6287,31 @@ function statusOnDate(p, iso, hist) {
   return st;
 }
 
-/* Achtergrond van een balk: per dag de kleur van de status die toen gold */
+/* Achtergrond van een balk: per dag de kleur van de status die die dag gold.
+   Dagen na vandaag zijn nog niet gebeurd: die zijn altijd gearceerd grijs ("staat ingepland"). */
+var PLANNED_HATCH = "repeating-linear-gradient(135deg,#bcc5cf 0 6px,#ced5dc 6px 12px)";
+
 function statusGradient(p, fromIso, dayCount) {
   var hist = getStatusHistory(p);
+  var today = todayIso();
   var segs = [];
   for (var i = 0; i < dayCount; i++) {
-    var st = statusOnDate(p, addDaysIso(fromIso, i), hist);
+    var iso = addDaysIso(fromIso, i);
+    var st = iso > today ? "planned" : statusOnDate(p, iso, hist);
     if (segs.length && segs[segs.length - 1].st === st) segs[segs.length - 1].n++;
     else segs.push({ st: st, n: 1 });
   }
-  if (segs.length === 1) return projectStatusBarColor(segs[0].st);
+  var hasPlanned = segs.some(function (sg) { return sg.st === "planned"; });
+  if (segs.length === 1) return hasPlanned ? PLANNED_HATCH : projectStatusBarColor(segs[0].st);
   var pos = 0;
-  var stops = segs.map(function (s) {
+  var stops = segs.map(function (sg) {
     var a = (pos / dayCount * 100).toFixed(3);
-    pos += s.n;
+    pos += sg.n;
     var b = (pos / dayCount * 100).toFixed(3);
-    var c = projectStatusBarColor(s.st);
+    var c = sg.st === "planned" ? "transparent" : projectStatusBarColor(sg.st);
     return c + " " + a + "% " + b + "%";
   });
-  return "linear-gradient(to right," + stops.join(",") + ")";
+  return "linear-gradient(to right," + stops.join(",") + ")" + (hasPlanned ? "," + PLANNED_HATCH : "");
 }
 
 function statusHistoryText(p) {
@@ -6350,7 +6359,9 @@ function planToolbar(monthItems, monthOpenCount, years) {
     '<div class="status-chips">' + PROJECT_STATUSES.map(function (s) {
       return '<button type="button" class="status-chip' + (hidden[s.key] ? ' off' : '') + '" data-plan-status="' + s.key + '" title="Klik om ' + esc(s.label) + ' te tonen/verbergen">' +
         '<i class="dot" style="background:' + s.barColor + '"></i>' + esc(s.label) + '</button>';
-    }).join("") + '</div>' +
+    }).join("") +
+    (planColorMode() === "status" ? '<span class="status-chip planned-chip" title="Dagen die nog moeten komen. Deze kleur kun je niet als status kiezen."><i class="dot" style="background:' + PLANNED_HATCH + '"></i>Staat ingepland</span>' : '') +
+    '</div>' +
     '</div>' +
     '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:13.5px;font-weight:700;color:var(--muted);">' +
     '<span>Deze maand: <strong style="color:var(--ink);">' + monthItems.length + '</strong> · open: <strong style="color:var(--ink);">' + monthOpenCount + '</strong></span>' +
@@ -6468,11 +6479,12 @@ function planMonthGrid(datedProjects, todayStr) {
           (p.contact ? (" · Contact: " + p.contact) : "") +
           " · Verloop: " + statusHistoryText(p) + " — Klik om te openen";
         var byProject = planColorMode() === "project";
-        var cls = "outlook-bar" + (bar.contLeft ? " cont-left" : "") + (bar.contRight ? " cont-right" : "") + (byProject ? "" : " has-pc");
+        var plannedStart = !byProject && segStart > todayStr;
+        var cls = "outlook-bar" + (bar.contLeft ? " cont-left" : "") + (bar.contRight ? " cont-right" : "") + (plannedStart ? " planned-start" : "");
         var bg = byProject ? projColor(p) : statusGradient(p, segStart, bar.colEnd - bar.colStart + 1);
         return '<div class="' + cls + '" data-open-proj="' + esc(p.id) + '" data-hl-pid="' + esc(p.id) + '" title="' + esc(tip) + '"' +
           ' style="grid-column:' + bar.colStart + ' / ' + (bar.colEnd + 1) + ';background:' + bg + ';--pc:' + projColor(p) + ';">' +
-          (p.priority === "Hoog" ? '<span class="bar-prio">!</span>' : '') + '<span>' + esc(titleText) + '</span></div>';
+          (p.priority === "Hoog" ? '<span class="bar-prio">!</span>' : '') + '<span>' + esc(titleText) + (plannedStart ? ' · staat ingepland' : '') + '</span></div>';
       }).join("") + '</div>';
     }).join("");
 
@@ -6567,8 +6579,8 @@ function planTimeline(monthItems, todayStr) {
       '<span><i class="tl-dot" style="background:' + dotColor + '"></i>' + (p.priority === "Hoog" ? '<span class="tl-prio" title="Prioriteit hoog">!</span>' : '') + esc(formatProjectTitle(p)) + '</span>' +
       '<small>' + esc(period) + (p.contact ? ' · ' + esc(p.contact) : '') + ' · ' + esc(projectStatusLabel(st)) + '</small></div>' +
       cells +
-      '<div class="' + cls + (byProject ? '' : ' has-pc') + '" data-open-proj="' + esc(p.id) + '" title="' + esc(formatProjectTitle(p) + " · " + period + " · Verloop: " + statusHistoryText(p)) + '" style="grid-column:' + c1 + ' / ' + c2 + ';background:' + (byProject ? projColor(p) : statusGradient(p, s, diffDaysBetween(s, e) + 1)) + ';--pc:' + projColor(p) + ';">' +
-      (c2 - c1 >= 3 ? '<span class="tl-bar-label">' + esc(label) + '</span>' : '') + '</div>' +
+      '<div class="' + cls + (!byProject && s > todayStr ? ' planned-start' : '') + '" data-open-proj="' + esc(p.id) + '" title="' + esc(formatProjectTitle(p) + " · " + period + " · Verloop: " + statusHistoryText(p)) + '" style="grid-column:' + c1 + ' / ' + c2 + ';background:' + (byProject ? projColor(p) : statusGradient(p, s, diffDaysBetween(s, e) + 1)) + ';--pc:' + projColor(p) + ';">' +
+      (c2 - c1 >= 3 ? '<span class="tl-bar-label">' + esc(label) + (!byProject && s > todayStr && c2 - c1 >= 7 ? ' · staat ingepland' : '') + '</span>' : '') + '</div>' +
       '</div>';
   }).join("");
 
@@ -6606,6 +6618,7 @@ function dashPlanning() {
         var p = entry.proj;
         var sp = entry.span;
         var st = planSelectedDate ? statusOnDate(p, planSelectedDate) : normalizeProjectStatus(p.status);
+        var futureDay = !!planSelectedDate && planSelectedDate > todayStr;
         return '<div class="dl-item" data-open-proj="' + esc(p.id) + '">' +
           '<div class="dl-main">' +
           '<div class="dl-title">' + esc(formatProjectTitle(p)) + '</div>' +
@@ -6616,7 +6629,9 @@ function dashPlanning() {
           '</div>' +
           '<div class="dl-right">' +
           (p.priority === "Hoog" ? '<span class="prio-pill hoog">Hoog</span>' : '') +
-          '<span class="proj-status-pill"><i class="dot" style="background:' + projectStatusColor(st) + '"></i>' + esc(projectStatusLabel(st)) + (planSelectedDate ? ' op deze dag' : '') + '</span>' +
+          (futureDay
+            ? '<span class="proj-status-pill"><i class="dot" style="background:' + PLANNED_HATCH + '"></i>Staat ingepland</span>'
+            : '<span class="proj-status-pill"><i class="dot" style="background:' + projectStatusColor(st) + '"></i>' + esc(projectStatusLabel(st)) + (planSelectedDate ? ' op deze dag' : '') + '</span>') +
           '</div></div>';
       }).join("") + '</div>'
     : '<div style="font-size:14px;color:var(--muted);padding:6px 2px;">Geen projecten voor deze selectie.</div>';
@@ -6624,7 +6639,7 @@ function dashPlanning() {
   var isTimeline = prefs.planView === "tijdlijn";
   var body = isTimeline ? planTimeline(monthItems, todayStr) : planMonthGrid(datedProjects, todayStr);
   hlPid = "";
-  var legendHtml = monthItems.length
+  var legendHtml = monthItems.length && planColorMode() === "project"
     ? '<div class="plan-legend">' + monthItems.map(function (entry) {
         var p = entry.proj;
         return '<button type="button" class="plan-legend-item" data-open-proj="' + esc(p.id) + '" data-hl-pid="' + esc(p.id) + '" title="Klik om te openen">' +
@@ -6646,7 +6661,7 @@ function dashPlanning() {
     '</span></div>' +
     '<p class="plan-hint">' + (planColorMode() === "project"
       ? 'Elk project heeft een eigen kleur. Ga met de muis over een balk of naam om dat project overal op te lichten.'
-      : 'De balkkleur volgt per dag de status die toen gold. Het gekleurde streepje links is de eigen kleur van het project; ga met de muis over een balk om dat project overal op te lichten.') + '</p>' +
+      : 'Kleur per dag: de status die die dag gold. Pas je de status vandaag aan, dan verandert alleen vandaag en verder. Dagen die nog moeten komen zijn gearceerd grijs: staat ingepland.') + '</p>' +
     '<div id="plan-body">' + body + legendHtml + '</div>' +
     '</div>' +
     '<div class="panel-card">' +
