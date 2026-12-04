@@ -1483,6 +1483,16 @@ input,select,textarea,button{color:inherit;}
 .viz-heights label{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);display:flex;flex-direction:column;gap:5px;}
 .viz-heights .num-field input{width:100%;}
 .viz-facades{display:flex;flex-direction:column;gap:5px;}
+.viz-walls{display:flex;flex-direction:column;gap:5px;}
+.viz-wall{border-radius:8px;background:var(--surface);border:1px solid var(--faint);font-size:13.5px;}
+.viz-wall summary{display:flex;justify-content:space-between;gap:8px;padding:5px 9px;cursor:pointer;list-style:none;}
+.viz-wall summary::-webkit-details-marker{display:none;}
+.viz-wall summary span{color:var(--muted,#6b6b6b);text-align:right;}
+.viz-wall-body{display:flex;flex-direction:column;gap:6px;padding:4px 9px 9px;}
+.viz-open-row{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.viz-open-row label{display:flex;align-items:center;gap:6px;}
+.viz-open-num{width:64px;}
+.viz-open-pos{width:auto;min-width:92px;}
 .viz-facade{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;padding:5px 9px;border-radius:8px;background:var(--surface);border:1px solid var(--faint);}
 .viz-facade span{color:var(--muted);}
 .viz-bottom{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;}
@@ -1830,7 +1840,7 @@ var ermState = { loading: false, error: null, data: null, offline: false, newCou
 var APP_CONFIG = {
   title: "Kwaliteitshandboek",
   subtitle: "Monumentaal schilderwerk",
-  version: "4.0.0",
+  version: "4.1.0",
   calendarName: "Projecten · Kwaliteitshandboek"
 };
 var PREFS_KEY = "cobalt_kwaliteit_prefs_v1";
@@ -6217,36 +6227,136 @@ function archWindow(B, e, s0, s1, h0, h1, isDoor) {
 }
 
 /* Ramen en deur op de buitengevels, verdeeld per bouwlaag */
-function archFacades(B, info, ctx) {
-  var floors = Math.max(1, Math.min(6, ctx.floors || 0));
-  var frontDir = ctx.frontDir;
-  var frontEdge = null, bestDot = 0.6;
+/* ---------- Gevelopeningen ----------
+   Ramen, deuren en garagedeuren worden NIET meer verzonnen. Alleen wat per gevel is
+   ingevoerd (model.openings) wordt getekend; een gevel zonder invoer blijft dicht. */
+var OPEN_POS = [["l", "links"], ["m", "midden"], ["r", "rechts"]];
+var FLOOR_NAMES = ["Begane grond", "1e verdieping", "2e verdieping", "3e verdieping", "4e verdieping", "5e verdieping"];
+
+/* Kandidaat-gevels van het eigen ontwerp (DSM-pad) */
+function archFacades(B, info, ctx, out) {
   info.edges.forEach(function (e) {
-    if (e.party || e.internal) return;
-    var dot = -(e.nx * frontDir.x + e.ny * frontDir.y);
-    if (dot > bestDot && e.len >= 2.5) { bestDot = dot; frontEdge = e; }
-  });
-  info.edges.forEach(function (e) {
-    if (e.party || e.internal || e.len < 1.8) return;
+    if (e.party || e.internal || e.len < 1.4) return;
     var wallTop = Math.min.apply(null, e.top.map(function (q) { return q[1]; }));
-    var nf = ctx.floors ? floors : Math.max(1, Math.round((wallTop - 0.4) / 3));
+    var wallMax = Math.max.apply(null, e.top.map(function (q) { return q[1]; }));
+    var nf = ctx.floors ? Math.max(1, Math.min(6, ctx.floors)) : Math.max(1, Math.round((wallTop - 0.4) / 3));
     var fh = (wallTop - 0.4) / nf;
     if (fh < 2.3) { nf = Math.max(1, Math.floor((wallTop - 0.4) / 2.6)); fh = (wallTop - 0.4) / nf; }
-    var bays = Math.max(1, Math.floor((e.len - 0.4) / 1.75)), bay = e.len / bays;
-    var isFront = e === frontEdge;
-    var doorBay = isFront ? Math.max(0, Math.floor((bays - 1) / 2)) : -1;
-    for (var f = 0; f < nf; f++) {
+    var topAt = function (s) {
+      var t = e.top;
+      for (var k = 1; k < t.length; k++) if (s <= t[k][0]) { var a = t[k - 1], b = t[k], u = (s - a[0]) / ((b[0] - a[0]) || 1e-9); return a[1] + u * (b[1] - a[1]); }
+      return t[t.length - 1][1];
+    };
+    var floors = [];
+    for (var f = 0; f < 6; f++) {
       var y0 = 0.4 + f * fh;
-      for (var b = 0; b < bays; b++) {
-        var c = (b + 0.5) * bay, w = Math.min(1.2, bay - 0.7);
-        if (w < 0.6) continue;
-        if (f === 0 && b === doorBay) { archWindowStyled(B, e, c - 0.55, c + 0.55, 0.05, Math.min(fh - 0.25, 2.5), true, (+ctx.bouwjaar || 0) >= 1950); continue; }
-        var h0 = y0 + (f === 0 ? 0.6 : 0.55), h1 = Math.min(y0 + fh - 0.35, h0 + Math.min(2.0, fh * 0.62));
-        if (h1 - h0 < 0.8) continue;
-        archWindowStyled(B, e, c - w / 2, c + w / 2, h0, h1, false, (+ctx.bouwjaar || 0) >= 1950);
+      var h0 = y0 + (f === 0 ? 0.6 : 0.55), h1 = Math.min(y0 + fh - 0.35, h0 + Math.min(2.0, fh * 0.62));
+      if (f >= nf) { h1 = h0 + 1.2; if (h1 > wallMax - 0.2) break; }
+      if (h1 - h0 < 0.8) break;
+      floors.push({ idx: f, h0: h0, h1: h1, fh: fh });
+    }
+    out.push({
+      e: e, len: e.len, out: [-e.nx, -e.ny], floors: floors, low: wallMax <= 3.8, high: false,
+      inside: function (s, h) { return s >= 0 && s <= e.len && h >= 0 && h <= topAt(s) - 0.1; }
+    });
+  });
+}
+
+/* Openingen plaatsen op alle kandidaat-gevels; geeft de gevellijst voor het zijpaneel terug */
+function archPlaceOpenings(B, cands, ctx) {
+  var modern = (+ctx.bouwjaar || 0) >= 1950;
+  var spec = ctx.openings || {};
+  var fd = ctx.frontDir || { x: 0, y: -1 };
+  cands.forEach(function (c) {
+    var L = Math.hypot(c.out[0], c.out[1]) || 1;
+    c.out = [c.out[0] / L, c.out[1] / L];
+    c.dir = compassLabel(Math.atan2(c.out[0], c.out[1]) * 180 / Math.PI);
+    c.front = c.out[0] * fd.x + c.out[1] * fd.y > 0.6;
+  });
+  var byDir = {};
+  cands.forEach(function (c) { (byDir[c.dir] = byDir[c.dir] || []).push(c); });
+  Object.keys(byDir).forEach(function (d) {
+    byDir[d].sort(function (a, b) { return b.len - a.len; }).forEach(function (c, i) { c.key = d + (i + 1); });
+  });
+  var list = [];
+  cands.forEach(function (c) {
+    var sp = spec[c.key];
+    list.push({ street: !!c.street, key: c.key, dir: c.dir, len: c.len, floors: c.floors.map(function (fl) { return fl.idx; }), front: c.front, low: c.low, high: c.high });
+    if (!sp || !ctx.windows) return;
+    var e = c.e, len = c.len;
+    var right = [-c.out[1], c.out[0]];
+    var flip = e.ux * right[0] + e.uy * right[1] < 0;
+    var toS = function (a, b) { return flip ? [len - b, len - a] : [a, b]; };
+    var fits = function (a, b, h0, h1) {
+      var m = 0.12, r = toS(a, b);
+      return c.inside(r[0] - m, h0 - m) && c.inside(r[1] + m, h0 - m) && c.inside(r[0] - m, h1 + m) && c.inside(r[1] + m, h1 + m) && c.inside((r[0] + r[1]) / 2, h1 + m);
+    };
+    var posOf = function (p, w) { return p === "l" ? Math.min(0.5, (len - w) / 2) : p === "r" ? Math.max((len - w) / 2, len - w - 0.5) : (len - w) / 2; };
+    var blocks = [];
+    var fh0 = c.floors.length ? c.floors[0].fh : 2.8;
+    var hasGround = c.floors.some(function (fl) { return fl.idx === 0; });
+    if (!hasGround) { sp = { f: sp.f }; }
+    if (sp.g) {
+      var gw = Math.min(2.6, len - 0.6);
+      if (gw >= 1.8) {
+        var ga = posOf(sp.gp || "m", gw), gh = 2.15;
+        while (gh > 1.7 && !fits(ga, ga + gw, 0.25, gh)) gh -= 0.1;
+        if (gh > 1.7) { var gr = toS(ga, ga + gw); archGarageDoor(B, e, gr[0], gr[1], 0.02, gh); blocks.push([ga - 0.3, ga + gw + 0.3]); }
       }
     }
+    if (sp.d) {
+      var dw = 1.0, da = posOf(sp.dp || "m", dw);
+      if (blocks.some(function (b) { return da + dw > b[0] && da < b[1]; })) {
+        var gb = blocks[0];
+        da = gb[0] - dw > 0.4 ? gb[0] - dw : gb[1];
+      }
+      var dh = Math.min(2.35, fh0 - 0.25);
+      while (dh > 1.9 && !fits(da, da + dw, 0.25, dh)) dh -= 0.1;
+      if (dh > 1.9 && da >= 0.2 && da + dw <= len - 0.2) {
+        var dr = toS(da, da + dw);
+        archWindowStyled(B, e, dr[0], dr[1], 0.02, dh, true, modern);
+        B.edgeBox("cornice", e, dr[0] - 0.3, dr[1] + 0.3, 0, 0.6, dh + 0.25, dh + 0.37);
+        blocks.push([da - 0.35, da + dw + 0.35]);
+      }
+    }
+    var counts = Array.isArray(sp.f) ? sp.f : [];
+    c.floors.forEach(function (fl, fi) {
+      var n = Math.max(0, Math.min(12, counts[fl.idx] | 0));
+      if (!n) return;
+      var free = [[0.3, len - 0.3]];
+      if (fl.idx === 0) blocks.forEach(function (b) {
+        var nxt = [];
+        free.forEach(function (iv) {
+          if (b[1] <= iv[0] || b[0] >= iv[1]) { nxt.push(iv); return; }
+          if (b[0] > iv[0]) nxt.push([iv[0], b[0]]);
+          if (b[1] < iv[1]) nxt.push([b[1], iv[1]]);
+        });
+        free = nxt;
+      });
+      free = free.filter(function (iv) { return iv[1] - iv[0] >= 0.6; });
+      var F = free.reduce(function (s, iv) { return s + iv[1] - iv[0]; }, 0);
+      if (F <= 0) return;
+      var w0 = Math.max(0.5, Math.min(1.3, F / n - 0.45));
+      for (var k = 0; k < n; k++) {
+        var t = (k + 0.5) * F / n, iv = null;
+        for (var q = 0; q < free.length; q++) { var Lq = free[q][1] - free[q][0]; if (t <= Lq || q === free.length - 1) { iv = free[q]; break; } t -= Lq; }
+        var w = Math.min(w0, iv[1] - iv[0] - 0.2);
+        if (w < 0.45) continue;
+        var cS = Math.max(iv[0] + w / 2 + 0.1, Math.min(iv[1] - w / 2 - 0.1, iv[0] + t));
+        var h0 = fl.h0, h1 = fl.h1;
+        if (!fits(cS - w / 2, cS + w / 2, h0, h1)) {
+          // topgevel of schuine wand: kleiner raam, anders overslaan (nooit buiten de muur)
+          var w2 = Math.min(w, 0.8), h2 = h0 + Math.min(1.0, (h1 - h0) * 0.7);
+          if (!fits(cS - w2 / 2, cS + w2 / 2, h0, h2)) continue;
+          w = w2; h1 = h2;
+        }
+        var r = toS(cS - w / 2, cS + w / 2);
+        archWindowStyled(B, e, r[0], r[1], h0, h1, false, modern);
+      }
+    });
   });
+  var rank = function (w) { return (w.front ? 0 : 10) + (w.high ? 5 : 0) + (w.low ? 2 : 0); };
+  return list.sort(function (a, b) { return rank(a) - rank(b) || b.len - a.len; });
 }
 
 /* Zonnepanelen: donkerblauwe vlakken op de luchtfoto worden echte panelen op het dakvlak */
@@ -6316,24 +6426,25 @@ function archOwnBuilding(T, ctx) {
   var poly = archPoly(ctx.ring).P;
   var parts = archSplitParts(poly, ctx.dsm, ctx.gz, ctx.rect);
   var B = new ArchBuilder(T, ctx.rect);
-  var infos = [];
+  var infos = [], cands = [];
   parts.forEach(function (P, idx) {
     var ownRings = parts.filter(function (_, k) { return k !== idx; }).map(function (q) { return q.concat([q[0]]); });
     var info = archDesign(T, B, P, { dsm: ctx.dsm, gz: ctx.gz, detail: true, neighbourRings: ctx.neighbourRings || [], ownRings: ownRings, rect: ctx.rect });
     if (!info) return;
     infos.push(info);
     archRoofFeatures(T, B, info, { dsm: ctx.dsm, rect: ctx.rect, windows: ctx.windows });
-    archMansardDormers(B, info, ctx);
-    if (ctx.windows) archFacades(B, info, ctx);
+    // geen vaste regel meer voor dakkapellen op mansardes: alleen wat de hoogtemeting laat zien (archRoofFeatures)
+    archFacades(B, info, ctx, cands);
   });
   var slopePolys = [];
   infos.forEach(function (info) { info.regions.forEach(function (rg) { if (!rg.plane.cap) slopePolys.push(rg.poly); }); });
   var rgb = archRoofRgb(ctx.aerial, ctx.rect, slopePolys);
   var panels = 0;
   infos.forEach(function (info) { panels += archSolar(T, B, info, ctx); });
+  var wallList = archPlaceOpenings(B, cands, ctx);
   var mats = archMaterials(T, rgb, ctx.facade || "rood");
   var g = B.build(mats);
-  g.userData = { parts: parts.length, panels: panels, roofs: infos.map(function (i) { return { top: i.roof.top, planes: i.roof.planes.map(function (p) { return [p.e.len.toFixed(1), p.h, +(Math.atan(p.s) * 180 / Math.PI).toFixed(0)]; }) }; }) };
+  g.userData = { walls: wallList, parts: parts.length, panels: panels, roofs: infos.map(function (i) { return { top: i.roof.top, planes: i.roof.planes.map(function (p) { return [p.e.len.toFixed(1), p.h, +(Math.atan(p.s) * 180 / Math.PI).toFixed(0)]; }) }; }) };
   return g;
 }
 
@@ -6408,7 +6519,7 @@ function archPanelMask(img, r, cellsXY) {
     if (u < 0 || v < 0 || u >= PX || v >= PX) return 0;
     var k = (v * PX + u) * 4, R = img.data[k], G = img.data[k + 1], B = img.data[k + 2];
     var lum = (0.299 * R + 0.587 * G + 0.114 * B) / 255;
-    return lum > 0.2 && lum < 0.6 && B - R >= 8 && B - G >= 1 ? 1 : 0;
+    return lum > 0.18 && lum < 0.62 && B - R >= 4 && B - G >= -3 ? 1 : 0;
   });
 }
 /* Panelen op een willekeurig dakvlak: frame = {S, ux, uy, nx, ny} (n = omhoog langs de helling, horizontaal), planeH(x,y) */
@@ -6438,7 +6549,7 @@ function archPanelsOnPlane(B, img, r, poly, frame, su, planeH) {
       if (I < 0 || J < 0 || I >= na || J >= nd || !inside[J * na + I]) continue;
       tot++; cnt += raw[J * na + I];
     }
-    grid[j2 * na + i2] = tot && cnt / tot >= 0.6 ? 1 : 0;
+    grid[j2 * na + i2] = tot && cnt / tot >= 0.5 ? 1 : 0;
   }
   var seen = new Uint8Array(na * nd), count = 0;
   for (var k = 0; k < na * nd; k++) {
@@ -6457,7 +6568,7 @@ function archPanelsOnPlane(B, img, r, poly, frame, su, planeH) {
     cl.forEach(function (c2) { var a = c2 % na, b = (c2 / na) | 0; i0 = Math.min(i0, a); i1 = Math.max(i1, a); j0 = Math.min(j0, b); j1 = Math.max(j1, b); });
     var boxCells = (i1 - i0 + 1) * (j1 - j0 + 1);
     var areaM = cl.length * st * st * su;
-    if (areaM < 3.5 || cl.length / boxCells < 0.55) continue;
+    if (areaM < 3 || cl.length / boxCells < 0.45) continue;
     var A0 = minA + i0 * st, A1 = minA + (i1 + 1) * st, D0 = minD + j0 * st, D1 = minD + (j1 + 1) * st;
     var pw = 1.0, pl = 1.7 / su, gap = 0.03;
     var cols = Math.floor((A1 - A0 + gap) / (pw + gap)), rows = Math.floor((D1 - D0 + gap / su) / (pl + gap / su));
@@ -6532,6 +6643,22 @@ function archLodBuilding(T, ctx) {
   });
 
   // 1. Dakvlakken
+  // ligt een dakrand (A-C) op de bovenrand van een gevelvlak? Alleen dan is het een buitenrand (goot, windveer, daktrim)
+  var segDist3 = function (P, A, C) {
+    var vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2], L2 = vx * vx + vy * vy + vz * vz || 1e-9;
+    var t = Math.max(0, Math.min(1, ((P[0] - A[0]) * vx + (P[1] - A[1]) * vy + (P[2] - A[2]) * vz) / L2));
+    return Math.hypot(A[0] + t * vx - P[0], A[1] + t * vy - P[1], A[2] + t * vz - P[2]);
+  };
+  var onWallTop = function (A, C) {
+    var M = [(A[0] + C[0]) / 2, (A[1] + C[1]) / 2, (A[2] + C[2]) / 2];
+    return walls.some(function (w) {
+      var near = function (P) {
+        for (var k = 0; k < w.pts.length; k++) if (segDist3(P, w.pts[k], w.pts[(k + 1) % w.pts.length]) < 0.08) return true;
+        return false;
+      };
+      return near(A) && near(C) && near(M);
+    });
+  };
   var rgb = archRoofRgb(ctx.aerial, r, roofs.filter(function (f) { return f.n[2] < 0.97; }).map(function (f) { return f.pts.map(function (p) { return [p[0], p[1]]; }); }));
   var panels = 0;
   roofDefs.forEach(function (rd) {
@@ -6561,13 +6688,14 @@ function archLodBuilding(T, ctx) {
       var e = { S: [A[0], A[1]], ux: ex / el, uy: ey / el, nx: -ey / el, ny: ex / el, len: el };
       // binnenwaarts (n) moet naar het midden van het vlak wijzen
       if ((cxF - A[0]) * e.nx + (cyF - A[1]) * e.ny < 0) { e.nx = -e.nx; e.ny = -e.ny; }
-      var horiz = Math.abs(C[2] - A[2]) < 0.15;
+      var horiz = Math.abs(C[2] - A[2]) < Math.max(0.15, 0.12 * el); // kleine meetruis telt als horizontaal
+      if (!onWallTop(A, C)) continue; // naad tussen dakvlakken: geen afwerking
       if (flat) {
         // dakrand / daktrim
         if (horiz) B.edgeBox("gutter", e, 0, el, -0.04, 0.06, A[2] - 0.02, A[2] + 0.12);
         continue;
       }
-      if (horiz && Math.abs(A[2] - minZ) < 0.2 && Math.abs(e.ux * dx + e.uy * dy) < 0.4) {
+      if (horiz && Math.min(A[2], C[2]) - minZ < 0.35 && Math.abs(e.ux * dx + e.uy * dy) < 0.4) {
         // dakvoet: overstek, boeiboord en goot
         var o = 0.35, drop = o * Math.tan(ang * Math.PI / 180), hOut = A[2] - drop;
         var pt = function (s, off, h) { return [e.S[0] + e.ux * s - e.nx * off, e.S[1] + e.uy * s - e.ny * off, h]; };
@@ -6620,19 +6748,7 @@ function archLodBuilding(T, ctx) {
     var party = (ctx.neighbourRings || []).some(function (rg) { return pointInRing(mx + ox * 0.6, my + oy * 0.6, rg); });
     return { f: f, low: hMin < 0.3 && hMax <= 3.8, len: len, party: party, road: roadAhead(mx, my, ox, oy), dot: ox * ctx.frontDir.x + oy * ctx.frontDir.y };
   });
-  var garageWall = null;
-  wallInfo.filter(function (w) { return w.low && !w.party && w.len >= 2.7; }).forEach(function (w) {
-    var score = (isFinite(w.road) ? 40 - w.road : -100) + w.dot * 5;
-    if (!garageWall || score > garageWall.score) garageWall = { w: w, score: score };
-  });
-  if (garageWall && !isFinite(garageWall.w.road) && garageWall.w.dot < 0.3) garageWall = null;
-  var hasGarage = !!garageWall && ctx.windows;
-  // voordeur: op de hoge gevel die het meest naar de straat kijkt
-  var doorWall = null;
-  wallInfo.forEach(function (w) {
-    if (w.party || w.low || w.len < 2.2 || !w.f.pts.some(function (p) { return p[2] < 0.3; })) return;
-    if (w.dot >= 0.3 && (!doorWall || w.dot > doorWall.dot)) doorWall = w;
-  });
+  var cands = [];
   walls.forEach(function (f, wi) {
     var hz = Math.hypot(f.n[0], f.n[1]) || 1, ox = f.n[0] / hz, oy = f.n[1] / hz; // naar buiten
     var ux = -oy, uy = ox; // langs de gevel
@@ -6661,47 +6777,23 @@ function archLodBuilding(T, ctx) {
       B.edgeBox("plinth", e, 0, len, -0.02, 0.05, 0, plinthH);
       groundWalls.push({ e: e, len: len, top: hMax, lp: lp, inside: insideWall, out: [ox, oy], road: wallInfo[wi].road });
     }
-    if (hasGarage && garageWall.w.f === f) {
-      var gw = Math.min(2.6, len - 0.4), gs = (len - gw) / 2;
-      archGarageDoor(B, e, gs, gs + gw, 0.02, Math.min(2.2, hMax - 0.4));
-      return;
+    if (len < 1.4) return;
+    // kandidaat voor ramen/deuren: alleen wat per gevel is ingevoerd wordt getekend
+    var floors = [];
+    for (var fl = 0; fl * fh < maxH - 1 && fl < 6; fl++) {
+      var y0 = 0.15 + fl * fh, h0 = y0 + (fl === 0 ? 0.85 : 0.8), h1 = h0 + Math.min(1.5, fh * 0.55);
+      if (fl === 0) { h0 = 0.95; }
+      if (h0 < hMin + 0.3) continue;
+      if (![0.25, 0.5, 0.75].some(function (k) { return insideWall(len * k, h0) && insideWall(len * k, h0 + 0.6); })) continue;
+      floors.push({ idx: fl, h0: h0, h1: h1, fh: fh });
     }
-    if (hasGarage && wallInfo[wi].low) return; // garage/berging: geen ramen
-    if (!ctx.windows || len < 1.4) return;
-    var doorRange = null;
-    if (doorWall && doorWall.f === f) {
-      var dw = 1.0, ds = Math.min(len - dw - 0.5, Math.max(0.5, len * 0.25)), dh = Math.min(2.4, fh - 0.2);
-      archWindowStyled(B, e, ds, ds + dw, 0.02, dh, true, modern);
-      B.edgeBox("cornice", e, ds - 0.3, ds + dw + 0.3, 0, 0.6, dh + 0.25, dh + 0.37);
-      doorRange = [ds - 0.35, ds + dw + 0.35];
-    }
-    // ramen per bouwlaag, alleen waar het raam helemaal in de muur past
-    var bays = Math.max(1, Math.floor((len - 0.3) / 1.9)), bay = len / bays;
-    for (var fl = 0; fl * fh < maxH - 1; fl++) {
-      var y0 = 0.15 + fl * fh;
-      for (var b = 0; b < bays; b++) {
-        var cS = (b + 0.5) * bay, w = Math.min(1.1, bay - 0.7);
-        if (w < 0.55) continue;
-        var h0 = y0 + (fl === 0 ? 0.85 : 0.8), h1 = h0 + Math.min(1.5, fh * 0.55);
-        if (h0 < hMin + 0.3) continue;
-        if (fl === 0 && doorRange && cS + w / 2 > doorRange[0] && cS - w / 2 < doorRange[1]) continue;
-        var m = 0.25;
-        if (!(insideWall(cS - w / 2 - m, h0 - m) && insideWall(cS + w / 2 + m, h0 - m) && insideWall(cS - w / 2 - m, h1 + m) && insideWall(cS + w / 2 + m, h1 + m))) {
-          // in een topgevel: kleiner raam proberen
-          var w2 = Math.min(w, 0.8), h2 = h0 + Math.min(1.1, fh * 0.45);
-          if (insideWall(cS - w2 / 2 - m, h0 - m) && insideWall(cS + w2 / 2 + m, h0 - m) && insideWall(cS - w2 / 2 - m, h2 + m) && insideWall(cS + w2 / 2 + m, h2 + m) && bays <= 3 && b === Math.floor(bays / 2)) {
-            archWindowStyled(B, e, cS - w2 / 2, cS + w2 / 2, h0, h2, false, modern);
-          }
-          continue;
-        }
-        archWindowStyled(B, e, cS - w / 2, cS + w / 2, h0, h1, false, modern);
-      }
-    }
+    if (!floors.length) return;
+    cands.push({ e: e, len: len, out: [ox, oy], floors: floors, inside: insideWall, low: wallInfo[wi].low, high: hMin > 2.5, street: isFinite(wallInfo[wi].road) && wallInfo[wi].road < 20 });
   });
-
+  var wallList = archPlaceOpenings(B, cands, ctx);
   var mats = archMaterials(T, rgb, facadeKind);
   var grp = B.build(mats);
-  grp.userData = { source: "lod22", panels: panels, rgb: rgb, roofs: roofs.length, walls: walls.length };
+  grp.userData = { walls: wallList, eave: eave, ridge: maxH, source: "lod22", panels: panels, rgb: rgb, roofs: roofs.length, wallCount: walls.length };
   return grp;
 }
 
@@ -6729,6 +6821,23 @@ function archGarageDoor(B, e, s0, s1, h0, h1) {
   B.edgeBox("frame", e, s1, s1 + 0.08, 0, 0.05, h0, h1);
   var n = 4, ph = (h1 - h0) / n;
   for (var i = 0; i < n; i++) B.edgeBox("garage", e, s0, s1, 0, 0.02 + (i % 2) * 0.004, h0 + i * ph + 0.01, h0 + (i + 1) * ph - 0.01);
+}
+
+/* Goot- en nokhoogte van het hoofddak uit het 3D BAG-model (niet die van een garage of aanbouw) */
+function lodMainHeights(faces, gz) {
+  var best = null, bestA = 0, maxH = 0;
+  faces.forEach(function (f) {
+    var pts = f.rings[0];
+    pts.forEach(function (q) { maxH = Math.max(maxH, q[2] - gz); });
+    if (f.kind !== "roof") return;
+    var zs = pts.map(function (q) { return q[2]; });
+    if (Math.max.apply(null, zs) - Math.min.apply(null, zs) < 0.3) return;
+    var a = 0;
+    for (var i = 0; i < pts.length; i++) { var p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; }
+    a = Math.abs(a) / 2;
+    if (a > bestA) { bestA = a; best = Math.min.apply(null, zs) - gz; }
+  });
+  return { eave: best, ridge: maxH };
 }
 
 /* Kleinste omsluitende rechthoek van de plattegrond (RD): lengte, breedte, middelpunt, richting */
@@ -6768,9 +6877,10 @@ function vizParams(projId) {
   var W = clamp(numOr(m.width, r && r.W, 8), 3, 60);
   var bagRoof = b3 && b3.roof ? (/horizontal/.test(b3.roof) ? "plat" : "zadel") : "";
   var roof = ["zadel", "schild", "plat"].indexOf(m.roof) !== -1 ? m.roof : (bagRoof || "zadel");
-  var eaves = clamp(numOr(m.eaves, h.eaves, b3 && b3.eaves, 6), 2.2, 45);
+  var lodH = own && b3 && b3.faces && b3.faces.lod === "2.2" && b3.rmse22 !== null && b3.rmse22 <= 0.45 && b3.groundNap !== null ? lodMainHeights(b3.faces, b3.groundNap) : null;
+  var eaves = clamp(numOr(m.eaves, h.eaves, lodH && lodH.eave, b3 && b3.eaves, 6), 2.2, 45);
   var ridgeDefault = roof === "plat" ? eaves : eaves + Math.min(L, W) * 0.5;
-  var ridgeBag = b3 && b3.ridge !== null && (roof === "plat" || b3.ridge > eaves + 0.8) ? b3.ridge : null;
+  var ridgeBag = lodH && lodH.ridge ? lodH.ridge : (b3 && b3.ridge !== null && (roof === "plat" || b3.ridge > eaves + 0.8) ? b3.ridge : null);
   var ridge = clamp(numOr(m.ridge, h.ridge, ridgeBag, ridgeDefault), eaves, 60);
   if (roof !== "plat" && ridge < eaves + 0.6) ridge = eaves + 0.6;
   var floors = Math.round(clamp(numOr(m.floors, b3 && b3.floors, Math.round(eaves / 2.9)), 1, 15));
@@ -6780,7 +6890,7 @@ function vizParams(projId) {
   var manual = ["length", "width", "eaves", "ridge", "roof", "ridgeTurn"].some(function (k) { return isSet(m[k]); }) || numOr(h.eaves) !== null || numOr(h.ridge) !== null;
   var real = !manual && !!((own && viz.dsm && viz.bag && viz.bag.ring) || (b3 && b3.faces && b3.faces.length));
   var facade = FACADE_PALETTE[m.facade] ? m.facade : facadeDefault(own && viz.addr && viz.addr.bouwjaar);
-  return { L: L, W: W, eaves: eaves, ridge: ridge, roof: roof, floors: floors, front: front, ridgeTurn: !!m.ridgeTurn, manual: manual, real: real, facade: facade };
+  return { L: L, W: W, eaves: eaves, ridge: ridge, roof: roof, floors: floors, front: front, ridgeTurn: !!m.ridgeTurn, manual: manual, real: real, facade: facade, openings: (m.openings && typeof m.openings === "object") ? m.openings : {} };
 }
 
 /* Windrichting van een gevel (0 = voor/+z, 1 = achter/-z, 2 = rechts/+x, 3 = links/-x) */
@@ -6867,7 +6977,7 @@ function vizSideHtml(projId) {
   var facLen = function (fi) { return fi < 2 ? p.L : p.W; };
   var hasModel = viz.projId === projId && ((viz.bag3d && viz.bag3d.faces && viz.bag3d.faces.length) || viz.dsm);
   var src = (viz.projId === projId && viz.loading) ? '<div class="viz-src">3D BAG laden…</div>' :
-    p.real ? (vizUseLod() ? '<div class="viz-src"><b>Ontworpen op het 3D BAG-model</b> (gemiddeld ' + Math.round(viz.bag3d.rmse22 * 100) + ' cm afwijking van de laserhoogtes). Plattegrond, dakvlakken, aanbouw en garage uit de meting; dakkleur en zonnepanelen uit de luchtfoto. Gevelmateriaal, ramen en deuren zijn een ontwerp (gevel hieronder te kiezen).</div>' : viz.dsm ? '<div class="viz-src"><b>Ontworpen op de meetgegevens.</b> Plattegrond uit de BAG; hoogtes, dakhellingen, dakkapellen, schoorstenen en aanbouw afgeleid uit het AHN-hoogtebestand; dakkleur en zonnepanelen uit de luchtfoto. Gevels en ramen zijn een ontwerp. Pas je een maat aan, dan wordt het een eigen schets.</div>'
+    p.real ? (vizUseLod() ? '<div class="viz-src"><b>Ontworpen op het 3D BAG-model</b> (gemiddeld ' + Math.round(viz.bag3d.rmse22 * 100) + ' cm afwijking van de laserhoogtes). Plattegrond, dakvlakken, aanbouw en garage uit de meting; dakkleur en zonnepanelen uit de luchtfoto. Gevelmateriaal is te kiezen; ramen en deuren worden alleen getekend zoals je ze per gevel invult.</div>' : viz.dsm ? '<div class="viz-src"><b>Ontworpen op de meetgegevens.</b> Plattegrond uit de BAG; hoogtes, dakhellingen, dakkapellen, schoorstenen en aanbouw afgeleid uit het AHN-hoogtebestand; dakkleur en zonnepanelen uit de luchtfoto. Ramen en deuren alleen zoals je ze per gevel invult. Pas je een maat aan, dan wordt het een eigen schets.</div>'
       : '<div class="viz-src"><b>1-op-1 uit de 3D BAG.</b> Plattegrond uit de BAG; dakvorm en hoogtes gemeten met laserhoogtes (AHN). Pas je een maat aan, dan wordt het een eigen schets.</div>') :
     p.manual ? '<div class="viz-src"><b>Eigen schets.</b> Getekend met de maten hieronder (vereenvoudigde dakvorm).</div>' :
     '<div class="viz-src"><b>Schets.</b> Voor dit pand is geen 3D-model beschikbaar; getekend met de BAG-plattegrond en de hoogtes hieronder.</div>';
@@ -6895,7 +7005,42 @@ function vizSideHtml(projId) {
     '<div class="viz-facades">' + order.map(function (fi, k) {
       return '<div class="viz-facade"><b>' + FACADE_NAMES[k] + '</b><span>' + COMPASS_FULL[compassLabel(facadeAzimuth(fi))] + ' · ' + fmtM(facLen(fi)) + ' m · ± ' + Math.round(facLen(fi) * p.eaves) + ' m²</span></div>';
     }).join("") + '</div>' +
+    vizOpeningsHtml(projId, p, dis) +
     '</div>';
+}
+
+/* Ramen en deuren per gevel: alleen wat hier staat wordt getekend */
+function vizOpeningsHtml(projId, p, dis) {
+  var head = '<div class="set-label" style="margin-top:6px;">Ramen en deuren</div>';
+  var own = viz.projId === projId, wl = own ? viz.wallList : null;
+  if (!p.real) return head + '<div class="viz-src">Beschikbaar zodra het pand uit de meetgegevens is opgebouwd.</div>';
+  if (!wl) return head + '<div class="viz-src">Gevels laden…</div>';
+  if (!wl.length) return head + '<div class="viz-src">Geen vrije gevels gevonden (alles grenst aan de buren).</div>';
+  var opn = p.openings || {};
+  var capF = function (t) { t = String(t || ""); return t.charAt(0).toUpperCase() + t.slice(1); };
+  var posSel = function (key, field, val, on) {
+    return '<select class="p-sel viz-open-pos" data-viz-open="' + key + '" data-open-field="' + field + '"' + (on ? '' : ' disabled') + dis + '>' + OPEN_POS.map(function (o) {
+      return '<option value="' + o[0] + '"' + ((val || "m") === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+    }).join("") + '</select>';
+  };
+  return head +
+    '<div class="viz-src">Er wordt niets verzonnen: alleen wat je hier invult komt op de gevel, een gevel zonder invoer blijft dicht. Tel de ramen per bouwlaag op een foto of ter plekke. Links en rechts zoals je vanaf de straat/tuin tegen de gevel aankijkt.</div>' +
+    '<div class="viz-walls">' + wl.map(function (w) {
+      var sp = opn[w.key] || {}, f = Array.isArray(sp.f) ? sp.f : [];
+      var same = wl.filter(function (x) { return x.dir === w.dir; }).length;
+      var tags = [w.front ? 'straatkant' : '', w.high ? 'dakkapel of opbouw' : '', w.low ? 'aanbouw' + (w.street ? ' aan de straat' : '') : ''].filter(Boolean).join(' · ');
+      var total = w.floors.reduce(function (a, fi) { return a + (f[fi] | 0); }, 0) + (sp.d ? 1 : 0) + (sp.g ? 1 : 0);
+      var ground = w.floors.indexOf(0) !== -1;
+      return '<details class="viz-wall"' + (total ? ' open' : '') + '><summary><b>' + capF(COMPASS_FULL[w.dir]) + (same > 1 ? ' ' + w.key.replace(/^\D+/, '') : '') + '</b><span>' + fmtM(w.len) + ' m' + (tags ? ' · ' + tags : '') + ' · ' + (total ? total + (total === 1 ? ' opening' : ' openingen') : 'dicht') + '</span></summary>' +
+        '<div class="viz-wall-body">' +
+        w.floors.map(function (fi) {
+          return '<label class="viz-open-row">' + (FLOOR_NAMES[fi] || (fi + 'e verdieping')) + ' (ramen)<input type="number" min="0" max="12" step="1" class="viz-open-num" data-viz-open="' + w.key + '" data-open-field="f' + fi + '" value="' + (f[fi] | 0) + '"' + dis + '></label>';
+        }).join("") +
+        (ground ?
+          '<div class="viz-open-row"><label><input type="checkbox" data-viz-open="' + w.key + '" data-open-field="d"' + (sp.d ? ' checked' : '') + dis + '> Voordeur</label>' + posSel(w.key, "dp", sp.dp, sp.d) + '</div>' +
+          '<div class="viz-open-row"><label><input type="checkbox" data-viz-open="' + w.key + '" data-open-field="g"' + (sp.g ? ' checked' : '') + dis + '> Garagedeur</label>' + posSel(w.key, "gp", sp.gp, sp.g) + '</div>' : '') +
+        '</div></details>';
+    }).join("") + '</div>';
 }
 
 function refreshVizUi(projId) {
@@ -7161,6 +7306,8 @@ function buildScene(el, token) {
     if (!p.real) house.rotation.y = rect.ang;
     scene.add(house);
     state.house = house;
+    viz.wallList = (house.userData && house.userData.walls) || null;
+    refreshVizUi(viz.projId);
     if (state.labels) { disposeObject(state.labels); scene.remove(state.labels); }
     state.labels = buildLabels(T, p);
     state.labels.rotation.y = rect.ang;
@@ -7358,7 +7505,7 @@ function buildRealBuilding(T, mats) {
       return archLodBuilding(T, {
         faces: viz.bag3d.faces, gz: viz.bag3d.groundNap, rect: viz.rect, neighbourRings: nbRings,
         windows: prefs.vizWindows !== false, aerial: viz.aerialData, frontDir: { x: f0.x, y: -f0.z },
-        roads: viz.roadLines || [], facade: pp.facade, bouwjaar: viz.addr && viz.addr.bouwjaar
+        roads: viz.roadLines || [], facade: pp.facade, bouwjaar: viz.addr && viz.addr.bouwjaar, openings: pp.openings
       });
     } catch (err) { /* val terug op het eigen ontwerp */ }
   }
@@ -7367,7 +7514,7 @@ function buildRealBuilding(T, mats) {
       var f = vizFrontDir(viz.projId);
       var hRect = DSM_HALF - 3;
       return archOwnBuilding(T, {
-        facade: pp.facade, bouwjaar: viz.addr && viz.addr.bouwjaar,
+        facade: pp.facade, bouwjaar: viz.addr && viz.addr.bouwjaar, openings: pp.openings,
         ring: viz.bag.ring, dsm: viz.dsm, gz: dsmGroundLevel(), rect: viz.rect,
         neighbourRings: (viz.others || []).map(function (o) { return o.ring; }).filter(function (rg) { var c = ringCentroid(rg); return Math.abs(c[0] - viz.rect.cx) < hRect && Math.abs(c[1] - viz.rect.cy) < hRect; }),
         windows: prefs.vizWindows !== false,
@@ -9896,6 +10043,24 @@ document.addEventListener("change", function (e) {
       commitProjectAutosave(activeProjId, { silentRender: true, noCoalesce: true });
       render();
     }
+    return;
+  }
+  if (e.target.dataset && e.target.dataset.vizOpen && activeProjId) {
+    var okKey = e.target.dataset.vizOpen, ofld = e.target.dataset.openField || "";
+    var oval = e.target.type === "checkbox" ? (e.target.checked ? 1 : 0) : e.target.value;
+    editSite(activeProjId, function (sp) {
+      var o = Object.assign({}, sp.model.openings || {});
+      var w = Object.assign({}, o[okKey] || {});
+      w.f = Array.isArray(w.f) ? w.f.slice() : [];
+      if (/^f\d$/.test(ofld)) { var on = parseInt(oval, 10); w.f[+ofld.slice(1)] = isFinite(on) ? Math.max(0, Math.min(12, on)) : 0; for (var fz = 0; fz < w.f.length; fz++) w.f[fz] = w.f[fz] | 0; }
+      else if (ofld === "d" || ofld === "g") w[ofld] = oval ? 1 : 0;
+      else if (ofld === "dp" || ofld === "gp") w[ofld] = ["l", "m", "r"].indexOf(oval) !== -1 ? oval : "m";
+      o[okKey] = w;
+      sp.model.openings = o;
+    });
+    scheduleVizRebuild();
+    flushPendingProjectAutosave();
+    if (e.target.type === "checkbox") setTimeout(function () { var sideEl = document.getElementById("viz-side"); if (sideEl) sideEl.innerHTML = vizSideHtml(activeProjId); }, 0);
     return;
   }
   if (e.target.dataset && e.target.dataset.vizParam && activeProjId) {
