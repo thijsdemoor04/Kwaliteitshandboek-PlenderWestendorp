@@ -1545,6 +1545,14 @@ input,select,textarea,button{color:inherit;}
 .viz-sel-row{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);}
 .viz-heights select.p-sel{width:100%;font-size:13.5px;padding:7px 9px;}
 .viz-stage{background:#dcd6ce;}
+.viz-src-menu{position:relative;}
+.viz-src-menu summary{list-style:none;cursor:pointer;}
+.viz-src-menu summary::-webkit-details-marker{display:none;}
+.viz-src-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:30;background:var(--surface-elev);border:1px solid var(--faint);border-radius:12px;box-shadow:0 14px 32px rgba(15,23,42,.18);padding:6px;width:290px;display:flex;flex-direction:column;gap:2px;}
+.viz-src-pop a{display:flex;flex-direction:column;gap:1px;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none;}
+.viz-src-pop a:hover{background:var(--surface);}
+.viz-src-pop b{font-size:13.5px;}
+.viz-src-pop span{font-size:12px;color:var(--muted);}
 </style>
 </head>
 <body>
@@ -1822,7 +1830,7 @@ var ermState = { loading: false, error: null, data: null, offline: false, newCou
 var APP_CONFIG = {
   title: "Kwaliteitshandboek",
   subtitle: "Monumentaal schilderwerk",
-  version: "3.6.1",
+  version: "3.7.0",
   calendarName: "Projecten · Kwaliteitshandboek"
 };
 var PREFS_KEY = "cobalt_kwaliteit_prefs_v1";
@@ -4734,10 +4742,12 @@ function geocode(address) {
   var key = q.toLowerCase();
   if (geoCache[key]) return Promise.resolve(geoCache[key]);
   var pdok = "https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?rows=1&q=" + encodeURIComponent(q);
-  return fetch(pdok)
+  var firstDoc = function (d) { return d && d.response && d.response.docs && d.response.docs[0]; };
+  return fetch(pdok + "&fq=type:adres")
     .then(function (r) { return r.json(); })
+    .then(function (d) { return firstDoc(d) ? d : fetch(pdok).then(function (r) { return r.json(); }); })
     .then(function (d) {
-      var doc = d && d.response && d.response.docs && d.response.docs[0];
+      var doc = firstDoc(d);
       var m = doc && /POINT\(([-\d.]+) ([-\d.]+)\)/.exec(doc.centroide_ll || "");
       if (!m) throw new Error("niet gevonden");
       return { lon: +m[1], lat: +m[2], label: doc.weergavenaam || q };
@@ -5101,7 +5111,9 @@ var THREE_JS = "https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js";
 var THREE_ORBIT = "https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js";
 var PDOK_LUCHTFOTO_WMS = "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0";
 var AERIAL_HALF = 80;
-var viz = { projId: "", dest: "", pt: null, loading: false, bag: null, bag3d: null, others: [], rect: null, three: null, spinning: false, token: 0, nbData: null, nbLoading: false };
+var PDOK_LOCATIESERVER = "https://api.pdok.nl/bzk/locatieserver/search/v3_1/free";
+var PDOK_NWB_WFS = "https://service.pdok.nl/rws/nwbwegen/wfs/v1_0";
+var viz = { projId: "", dest: "", pt: null, loading: false, bag: null, bag3d: null, others: [], rect: null, three: null, spinning: false, token: 0, nbData: null, nbLoading: false, addr: null, autoFront: null, streetDist: null };
 var bldgCache = {};
 var ROOF_TYPES = [["zadel", "Zadeldak"], ["schild", "Schilddak"], ["plat", "Plat dak"]];
 var FACADE_NAMES = ["Voorgevel", "Achtergevel", "Rechter zijgevel", "Linker zijgevel"];
@@ -5191,7 +5203,81 @@ function compassLabel(az) { return ["N", "NO", "O", "ZO", "Z", "ZW", "W", "NW"][
 var COMPASS_FULL = { N: "noord", NO: "noordoost", O: "oost", ZO: "zuidoost", Z: "zuid", ZW: "zuidwest", W: "west", NW: "noordwest" };
 
 /* ---------- Gegevens ophalen ---------- */
-function fetchBagPand(pt) {
+/* Adres → verblijfsobject → exact pand (geen gok op basis van een punt bij de scheidingsmuur) */
+function fetchAddressInfo(dest) {
+  var empty = { pandId: "", street: "", vbo: null, bouwjaar: null, label: "" };
+  if (!dest) return Promise.resolve(empty);
+  var url = PDOK_LOCATIESERVER + "?rows=1&fq=type:adres&q=" + encodeURIComponent(dest);
+  return withTimeout(fetch(url).then(function (r) { return r.json(); }), 8000).then(function (d) {
+    var doc = d && d.response && d.response.docs && d.response.docs[0];
+    var vid = doc && doc.adresseerbaarobject_id;
+    if (!vid) return empty;
+    var filter = '<Filter xmlns="http://www.opengis.net/fes/2.0"><PropertyIsEqualTo><ValueReference>identificatie</ValueReference><Literal>' + String(vid).replace(/\D/g, "") + '</Literal></PropertyIsEqualTo></Filter>';
+    var wfs = PDOK_BAG_WFS + "?service=WFS&version=2.0.0&request=GetFeature&typeNames=bag:verblijfsobject&outputFormat=application/json&srsName=EPSG:4326&filter=" + encodeURIComponent(filter);
+    return withTimeout(fetch(wfs).then(function (r) { return r.json(); }), 8000).then(function (fc) {
+      var f = fc && fc.features && fc.features[0];
+      var p = (f && f.properties) || {};
+      var c = f && f.geometry && f.geometry.coordinates;
+      var vbo = c && isFinite(c[0]) && isFinite(c[1]) ? (c[0] > 40 ? { lat: +c[0], lon: +c[1] } : { lat: +c[1], lon: +c[0] }) : null;
+      return { pandId: String(p.pandidentificatie || ""), street: String(p.openbare_ruimte || doc.straatnaam || ""), vbo: vbo, bouwjaar: p.bouwjaar || null, label: String(doc.weergavenaam || "") };
+    });
+  }).catch(function () { return empty; });
+}
+
+/* Straat bij het pand (Nationaal Wegenbestand, PDOK) → welke gevel aan de straat ligt */
+function fetchStreetLines(street) {
+  var r = viz.rect;
+  if (!r) return Promise.resolve([]);
+  var url = PDOK_NWB_WFS + "?service=WFS&version=2.0.0&request=GetFeature&typeNames=wegvakken&outputFormat=application/json&srsName=EPSG:28992&count=60&bbox=" +
+    [r.cx - 60, r.cy - 60, r.cx + 60, r.cy + 60].map(function (n) { return n.toFixed(1); }).join(",") + ",urn:ogc:def:crs:EPSG::28992";
+  return withTimeout(fetch(url).then(function (res) { if (!res.ok) throw new Error("HTTP " + res.status); return res.json(); }), 9000).then(function (fc) {
+    var named = [], all = [];
+    var want = String(street || "").trim().toLowerCase();
+    ((fc && fc.features) || []).forEach(function (f) {
+      var g = f.geometry || {};
+      var parts = g.type === "LineString" ? [g.coordinates] : (g.type === "MultiLineString" ? g.coordinates : []);
+      var nm = String((f.properties && f.properties.sttNaam) || "").trim().toLowerCase();
+      parts.forEach(function (c) {
+        var ln = (c || []).map(function (q) { return { x: +q[0], y: +q[1] }; });
+        if (ln.length < 2) return;
+        all.push(ln);
+        if (want && nm === want) named.push(ln);
+      });
+    });
+    return named.length ? named : all;
+  });
+}
+
+function facadeNormal(fi, ang) {
+  var n = [[0, 1], [0, -1], [1, 0], [-1, 0]][fi];
+  return { x: n[0] * Math.cos(ang) + n[1] * Math.sin(ang), z: -n[0] * Math.sin(ang) + n[1] * Math.cos(ang) };
+}
+
+function frontFromStreet(lines) {
+  var r = viz.rect;
+  if (!r || !lines || !lines.length) return null;
+  var best = null, bd = Infinity;
+  lines.forEach(function (ln) {
+    for (var i = 0; i < ln.length - 1; i++) {
+      var a = ln[i], b = ln[i + 1], dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy || 1e-9;
+      var t = Math.max(0, Math.min(1, ((r.cx - a.x) * dx + (r.cy - a.y) * dy) / L2));
+      var px = a.x + t * dx, py = a.y + t * dy, d = Math.hypot(px - r.cx, py - r.cy);
+      if (d < bd) { bd = d; best = { x: px - r.cx, z: -(py - r.cy) }; }
+    }
+  });
+  if (!best || bd > 120) return null;
+  viz.streetDist = bd;
+  var l = Math.hypot(best.x, best.z) || 1;
+  var top = null, topDot = -Infinity;
+  for (var fi = 0; fi < 4; fi++) {
+    var n = facadeNormal(fi, r.ang);
+    var dot = (n.x * best.x + n.z * best.z) / l;
+    if (dot > topDot) { topDot = dot; top = fi; }
+  }
+  return top;
+}
+
+function fetchBagPand(pt, pandId) {
   var rd = wgsToRd(pt.lat, pt.lon);
   var url = PDOK_BAG_WFS + "?service=WFS&version=2.0.0&request=GetFeature&typeNames=bag:pand&outputFormat=application/json&srsName=EPSG:4326&count=120&bbox=" +
     [rd.x - 70, rd.y - 70, rd.x + 70, rd.y + 70].map(function (n) { return n.toFixed(1); }).join(",") + ",urn:ogc:def:crs:EPSG::28992";
@@ -5202,7 +5288,7 @@ function fetchBagPand(pt) {
       if (/gesloopt|niet gerealiseerd/i.test(String(p.status || ""))) return;
       outerRings(f.geometry).forEach(function (raw) { all.push({ id: String(p.identificatie || ""), ring: fixLonLat(raw) }); });
     });
-    var best = null, bestDist = Infinity;
+    var best = pandId ? (all.find(function (b) { return b.id === pandId; }) || null) : null, bestDist = best ? -2 : Infinity;
     all.forEach(function (b) {
       var inside = pointInRing(pt.lon, pt.lat, b.ring);
       var c = ringCentroid(b.ring);
@@ -5323,7 +5409,8 @@ function vizParams(projId) {
   var ridge = clamp(numOr(m.ridge, h.ridge, ridgeBag, ridgeDefault), eaves, 60);
   if (roof !== "plat" && ridge < eaves + 0.6) ridge = eaves + 0.6;
   var floors = Math.round(clamp(numOr(m.floors, b3 && b3.floors, Math.round(eaves / 2.9)), 1, 15));
-  var front = [0, 1, 2, 3].indexOf(+m.front) !== -1 && m.front !== "" && m.front !== null && m.front !== undefined ? +m.front : 0;
+  var autoF = own && [0, 1, 2, 3].indexOf(viz.autoFront) !== -1 ? viz.autoFront : 0;
+  var front = [0, 1, 2, 3].indexOf(+m.front) !== -1 && m.front !== "" && m.front !== null && m.front !== undefined ? +m.front : autoF;
   var isSet = function (v) { return v !== undefined && v !== null && v !== "" && v !== false; };
   var manual = ["length", "width", "eaves", "ridge", "roof", "ridgeTurn"].some(function (k) { return isSet(m[k]); }) || numOr(h.eaves) !== null || numOr(h.ridge) !== null;
   var real = !manual && !!(b3 && b3.faces && b3.faces.length);
@@ -5361,11 +5448,45 @@ function vizSectionHtml(draft, selected) {
 }
 
 function vizToolbarHtml() {
-  return '<button type="button" class="btn' + (prefs.vizNeighbours ? ' on' : '') + '" id="viz-neighbours">Omgeving' + (viz.nbLoading ? '…' : '') + '</button>' +
+  var links = vizSourceLinks();
+  return '<button type="button" class="btn' + (prefs.vizNeighbours !== false ? ' on' : '') + '" id="viz-neighbours">Omgeving' + (viz.nbLoading ? '…' : '') + '</button>' +
     '<button type="button" class="btn' + (prefs.vizAerial !== false ? ' on' : '') + '" id="viz-aerial">Luchtfoto</button>' +
     '<button type="button" class="btn' + (prefs.vizLabels !== false ? ' on' : '') + '" id="viz-labels">Maten</button>' +
+    '<button type="button" class="btn" id="viz-street">Straatbeeld</button>' +
     '<button type="button" class="btn' + (viz.spinning ? ' on' : '') + '" id="viz-spin">Rondkijken</button>' +
-    '<button type="button" class="btn" id="viz-reset">Beginpositie</button>';
+    '<button type="button" class="btn" id="viz-reset">Beginpositie</button>' +
+    (links.length ? '<details class="viz-src-menu"><summary class="btn">Bronnen</summary><div class="viz-src-pop">' + links.map(function (l) {
+      return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener"><b>' + esc(l.name) + '</b><span>' + esc(l.note) + '</span></a>';
+    }).join("") + '</div></details>' : '');
+}
+
+/* Richting van de voorgevel (wereld-x/z) en afstand van het midden tot die gevel */
+function vizFrontDir(projId) {
+  var p = vizParams(projId || viz.projId);
+  var n = facadeNormal(p.front, viz.rect ? viz.rect.ang : 0);
+  return { x: n.x, z: n.z, half: p.front < 2 ? p.W / 2 : p.L / 2 };
+}
+
+/* Links naar de gebruikte bronnen, direct op dit pand */
+function vizSourceLinks() {
+  if (!viz.bag || !viz.bag.id || !viz.rect || !viz.pt) return [];
+  var r = viz.rect, f = vizFrontDir(viz.projId);
+  var rdPt = wgsToRd(viz.pt.lat, viz.pt.lon);
+  var toLatLon = function (e, n) {
+    var dE = e - rdPt.x, dN = n - rdPt.y;
+    return { lat: viz.pt.lat + dN / 111320, lon: viz.pt.lon + dE / (111320 * Math.cos(viz.pt.lat * Math.PI / 180)) };
+  };
+  var eye = toLatLon(r.cx + f.x * (f.half + 9), r.cy - f.z * (f.half + 9));
+  var heading = Math.round((Math.atan2(-f.x, f.z) * 180 / Math.PI + 360) % 360);
+  var H = 45;
+  var wms = PDOK_LUCHTFOTO_WMS + "?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=Actueel_orthoHR&STYLES=&CRS=EPSG:28992&BBOX=" +
+    [r.cx - H, r.cy - H, r.cx + H, r.cy + H].map(function (n) { return n.toFixed(1); }).join(",") + "&WIDTH=1400&HEIGHT=1400&FORMAT=image/jpeg";
+  return [
+    { name: "3D BAG-viewer", note: "Het 3D-model van dit pand (TU Delft)", url: "https://3dbag.nl/nl/viewer?rdx=" + r.cx.toFixed(2) + "&rdy=" + r.cy.toFixed(2) + "&ox=" + (f.x * 70).toFixed(1) + "&oy=" + (-f.z * 70).toFixed(1) + "&oz=60&basemap=luchtfoto&lod=lod22" },
+    { name: "BAG-viewer (Kadaster)", note: "Pand " + viz.bag.id + (viz.addr && viz.addr.bouwjaar ? " · bouwjaar " + viz.addr.bouwjaar : ""), url: "https://bagviewer.kadaster.nl/lvbag/bag-viewer/?objectId=" + encodeURIComponent(viz.bag.id) },
+    { name: "Luchtfoto (PDOK)", note: "Actuele luchtfoto rond het pand", url: wms },
+    { name: "Street View", note: "Gevel vanaf de straat (opent Google Maps, geen koppeling)", url: "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" + eye.lat.toFixed(6) + "," + eye.lon.toFixed(6) + "&heading=" + heading + "&pitch=8&fov=80" }
+  ];
 }
 
 function vizSideHtml(projId) {
@@ -5382,7 +5503,9 @@ function vizSideHtml(projId) {
     p.real ? '<div class="viz-src"><b>1-op-1 uit de 3D BAG.</b> Plattegrond uit de BAG; dakvorm en hoogtes gemeten met laserhoogtes (AHN). Pas je een maat aan, dan wordt het een eigen schets.</div>' :
     p.manual ? '<div class="viz-src"><b>Eigen schets.</b> Getekend met de maten hieronder (vereenvoudigde dakvorm).</div>' :
     '<div class="viz-src"><b>Schets.</b> Voor dit pand is geen 3D-model beschikbaar; getekend met de BAG-plattegrond en de hoogtes hieronder.</div>';
-  return '<div class="viz-facts">' + src +
+  var own = viz.projId === projId;
+  var pandLine = own && viz.bag && viz.bag.id ? '<div class="viz-src">Pand ' + esc(viz.bag.id) + (viz.addr && viz.addr.bouwjaar ? ' · bouwjaar ' + esc(viz.addr.bouwjaar) : '') + (viz.addr && viz.addr.label ? '<br>' + esc(viz.addr.label) : '') + '</div>' : '';
+  return '<div class="viz-facts">' + src + pandLine +
     '<div class="set-label">Afmetingen</div>' +
     '<div class="viz-heights">' +
     num("length", "Lengte", p.L, 0.1, 3, 80) + num("width", "Breedte", p.W, 0.1, 3, 60) +
@@ -5451,7 +5574,7 @@ function initViz(projId) {
   var token = ++viz.token;
   viz.projId = projId; viz.dest = dest; viz.loading = true;
   var cached = bldgCache[dest.toLowerCase()];
-  if (cached) { viz.bag = cached.bag; viz.bag3d = cached.bag3d; viz.others = cached.others || []; viz.rect = cached.rect; viz.nbData = cached.nbData || null; }
+  if (cached) { viz.bag = cached.bag; viz.bag3d = cached.bag3d; viz.others = cached.others || []; viz.rect = cached.rect; viz.nbData = cached.nbData || null; viz.addr = cached.addr || null; viz.autoFront = cached.autoFront === undefined ? null : cached.autoFront; viz.streetDist = cached.streetDist || null; }
   vizOverlay("Pand opzoeken…");
   var loc = item.location && typeof item.location === "object" ? item.location : {};
   var ptP = (loc.address === dest && isFinite(loc.lat) && isFinite(loc.lon)) ? Promise.resolve({ lat: loc.lat, lon: loc.lon }) : geocode(dest);
@@ -5459,6 +5582,7 @@ function initViz(projId) {
     if (token !== viz.token) return;
     viz.pt = pt;
     if (pt.label !== undefined) saveProjectCoords(item, dest, pt);
+    if (cached && cached.pt) viz.pt = cached.pt;
     return cached ? null : loadBuildingData(dest, pt, token);
   }).then(function () {
     if (token !== viz.token) return;
@@ -5475,7 +5599,7 @@ function initViz(projId) {
       (viz.bag3d && viz.bag3d.faces && viz.bag3d.faces.length ? "" : "Geen 3D-model gevonden · schets op basis van de BAG-plattegrond");
     vizOverlay(vizMsg);
     if (vizMsg) setTimeout(function () { if (token === viz.token) vizOverlay(""); }, 6000);
-    if (prefs.vizNeighbours) showNeighbours(true);
+    if (prefs.vizNeighbours !== false) showNeighbours(true);
   }).catch(function (err) {
     if (token !== viz.token) return;
     viz.loading = false;
@@ -5486,17 +5610,30 @@ function initViz(projId) {
 
 function loadBuildingData(dest, pt, token) {
   var key = dest.toLowerCase();
-  return fetchBagPand(pt).then(function (bag) {
+  return fetchAddressInfo(dest).then(function (addr) {
     if (token !== viz.token) return;
-    viz.bag = { id: bag.id, ring: bag.ring };
-    viz.others = bag.others;
-    viz.rect = bagRect(bag.ring);
-    bldgCache[key] = { bag: viz.bag, bag3d: null, others: viz.others, rect: viz.rect };
-    return fetchBag3d(bag.id).then(function (b3) {
+    viz.addr = addr;
+    var p2 = addr.vbo || pt;
+    viz.pt = p2;
+    return fetchBagPand(p2, addr.pandId).then(function (bag) {
       if (token !== viz.token) return;
-      viz.bag3d = b3;
-      bldgCache[key].bag3d = b3;
-    }).catch(function () {});
+      viz.bag = { id: bag.id, ring: bag.ring };
+      viz.others = bag.others;
+      viz.rect = bagRect(bag.ring);
+      bldgCache[key] = { bag: viz.bag, bag3d: null, others: viz.others, rect: viz.rect, addr: addr, autoFront: null, pt: p2 };
+      var b3P = fetchBag3d(bag.id).then(function (b3) {
+        if (token !== viz.token) return;
+        viz.bag3d = b3;
+        bldgCache[key].bag3d = b3;
+      }).catch(function () {});
+      var stP = fetchStreetLines(addr.street).then(function (lines) {
+        if (token !== viz.token) return;
+        viz.autoFront = frontFromStreet(lines);
+        bldgCache[key].autoFront = viz.autoFront;
+        bldgCache[key].streetDist = viz.streetDist;
+      }).catch(function () {});
+      return Promise.all([b3P, stP]);
+    });
   }).catch(function () {
     if (token !== viz.token) return;
     var rd = wgsToRd(pt.lat, pt.lon);
@@ -5505,17 +5642,17 @@ function loadBuildingData(dest, pt, token) {
 }
 
 /* ---------- Scène ---------- */
-var CLAY = { wall: 0xf3f1ec, roof: 0xc9c2b8, ground: 0xe7e1d8, neighbour: 0xe9e5de };
+var CLAY = { wall: 0xf1e4d0, roof: 0xb7aea2, ground: 0xe2ddd4, nbWall: 0xe4e3e0, nbRoof: 0xd2cdc5 };
 
 function skyTexture(T) {
   var c = document.createElement("canvas");
   c.width = 8; c.height = 256;
   var g = c.getContext("2d");
   var gr = g.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, "#8ea0b5");
-  gr.addColorStop(0.5, "#c9d1da");
-  gr.addColorStop(0.78, "#e3ddd6");
-  gr.addColorStop(1, "#e7e1d8");
+  gr.addColorStop(0, "#9fb7cf");
+  gr.addColorStop(0.55, "#d3dde7");
+  gr.addColorStop(0.8, "#e6e3de");
+  gr.addColorStop(1, "#e2ddd4");
   g.fillStyle = gr;
   g.fillRect(0, 0, 8, 256);
   var tex = new T.CanvasTexture(c);
@@ -5527,12 +5664,12 @@ function labelSprite(T, text, scale) {
   var c = document.createElement("canvas");
   c.width = 512; c.height = 96;
   var g = c.getContext("2d");
-  g.font = "600 40px Calibri, Carlito, 'Segoe UI', sans-serif";
-  var w = Math.min(500, g.measureText(text).width + 48);
-  g.fillStyle = "rgba(31,36,43,.82)";
+  g.font = "600 36px Calibri, Carlito, 'Segoe UI', sans-serif";
+  var w = Math.min(500, g.measureText(text).width + 44);
+  g.fillStyle = "rgba(31,36,43,.74)";
   var x0 = (512 - w) / 2;
   g.beginPath();
-  if (g.roundRect) g.roundRect(x0, 14, w, 68, 34); else g.rect(x0, 14, w, 68);
+  if (g.roundRect) g.roundRect(x0, 18, w, 60, 30); else g.rect(x0, 18, w, 60);
   g.fill();
   g.fillStyle = "#fff";
   g.textAlign = "center";
@@ -5546,6 +5683,31 @@ function labelSprite(T, text, scale) {
   return sp;
 }
 
+/* Texturcoördinaten: de luchtfoto recht van boven op de dakvlakken */
+function aerialUv(pos) {
+  var H = AERIAL_HALF, uv = [];
+  for (var i = 0; i < pos.length; i += 3) uv.push((pos[i] + H) / (2 * H), (H - pos[i + 2]) / (2 * H));
+  return uv;
+}
+function meshFromPos(T, pos, mat, withUv) {
+  var geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  if (withUv) geo.setAttribute("uv", new T.Float32BufferAttribute(aerialUv(pos), 2));
+  geo.computeVertexNormals();
+  var m = new T.Mesh(geo, mat);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+function classifyPush(T, roofPos, wallPos, pts, kind) {
+  if (!kind) {
+    var n = newellN(pts.map(function (q) { return [q.x, q.y, q.z]; }));
+    kind = n[1] > 0.3 ? "roof" : (n[1] < -0.7 ? "ground" : "wall");
+  }
+  if (kind === "ground") return;
+  triPush(T, kind === "roof" ? roofPos : wallPos, pts);
+}
+
 function buildScene(el, token) {
   var T = window.THREE;
   var rect = viz.rect || { cx: 0, cy: 0, L: 10, W: 8, ang: 0 };
@@ -5555,7 +5717,7 @@ function buildScene(el, token) {
   renderer.setSize(w, h);
   renderer.outputEncoding = T.sRGBEncoding;
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 0.95;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.domElement.className = "viz-canvas";
@@ -5563,41 +5725,45 @@ function buildScene(el, token) {
 
   var scene = new T.Scene();
   scene.background = skyTexture(T);
-  scene.fog = new T.Fog(0xe5dfd7, 60, 260);
-  var camera = new T.PerspectiveCamera(36, w / h, 0.1, 2000);
+  scene.fog = new T.Fog(0xe2ddd4, 110, 330);
+  var camera = new T.PerspectiveCamera(40, w / h, 0.1, 2000);
 
-  scene.add(new T.HemisphereLight(0xe8eef7, 0xcbbca8, 0.95));
-  var sun = new T.DirectionalLight(0xfff3e2, 1.25);
+  scene.add(new T.HemisphereLight(0xf3f6fb, 0xb9ae9e, 0.7));
+  var sun = new T.DirectionalLight(0xfff0da, 1.25);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
-  sun.shadow.bias = -0.0003;
-  sun.shadow.normalBias = 0.025;
-  if (sun.shadow.radius !== undefined) sun.shadow.radius = 4;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.03;
+  if (sun.shadow.radius !== undefined) sun.shadow.radius = 3;
   scene.add(sun);
   scene.add(sun.target);
 
-  var ground = new T.Mesh(new T.CircleGeometry(400, 96), new T.MeshStandardMaterial({ color: CLAY.ground, roughness: 1 }));
+  var ground = new T.Mesh(new T.CircleGeometry(420, 96), new T.MeshStandardMaterial({ color: CLAY.ground, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
 
   var mats = {
-    wall: new T.MeshStandardMaterial({ color: CLAY.wall, roughness: 0.94, side: T.DoubleSide }),
-    roof: new T.MeshStandardMaterial({ color: CLAY.roof, roughness: 0.9, side: T.DoubleSide }),
-    gable: new T.MeshStandardMaterial({ color: CLAY.wall, roughness: 0.94, side: T.DoubleSide }),
-    line: new T.LineBasicMaterial({ color: 0x4a4540, transparent: true, opacity: 0.45 })
+    wall: new T.MeshStandardMaterial({ color: CLAY.wall, roughness: 0.92, side: T.DoubleSide }),
+    roof: new T.MeshStandardMaterial({ color: CLAY.roof, roughness: 0.85, side: T.DoubleSide }),
+    roofPlain: new T.MeshStandardMaterial({ color: CLAY.roof, roughness: 0.88, side: T.DoubleSide }),
+    gable: new T.MeshStandardMaterial({ color: CLAY.wall, roughness: 0.92, side: T.DoubleSide }),
+    line: new T.LineBasicMaterial({ color: 0x3b3732, transparent: true, opacity: 0.6 }),
+    nbWall: new T.MeshStandardMaterial({ color: CLAY.nbWall, roughness: 0.95 }),
+    nbRoof: new T.MeshStandardMaterial({ color: CLAY.nbRoof, roughness: 0.9 }),
+    nbLine: new T.LineBasicMaterial({ color: 0x7d776f, transparent: true, opacity: 0.3 })
   };
 
   var state = {
     renderer: renderer, scene: scene, camera: camera, controls: null, raf: 0, ro: null, el: el, dead: false,
-    house: null, labels: null, neighbours: null, sun: sun, mats: mats, size: 10
+    house: null, labels: null, neighbours: null, sun: sun, mats: mats, size: 10, aerial: null, roofTex: null, aerialRequested: false
   };
   viz.three = state;
 
   state.rebuild = function () {
     var p = vizParams(viz.projId);
     if (state.house) { disposeObject(state.house); scene.remove(state.house); }
-    var house = p.real ? buildRealBuilding(T, mats) : buildMassing(T, p, mats);
+    var house = p.real ? buildRealBuilding(T, mats) : buildMassing(T, p, Object.assign({}, mats, { roof: mats.roofPlain }));
     if (!p.real) house.rotation.y = rect.ang;
     scene.add(house);
     state.house = house;
@@ -5607,27 +5773,35 @@ function buildScene(el, token) {
     state.labels.visible = prefs.vizLabels !== false;
     scene.add(state.labels);
     state.size = Math.max(p.L, p.W, p.ridge, 6);
-    updateSun();
     state.params = p;
+    updateSun();
   };
   var updateSun = function () {
     var s = state.size;
-    var reach = (state.neighbours && state.neighbours.visible) ? Math.max(40, s * 2.5) : s * 1.6 + 4;
-    sun.position.set(-s * 1.2, s * 2.2 + 6, s * 1.4);
+    var reach = (state.neighbours && state.neighbours.visible) ? Math.max(45, s * 2.6) : s * 1.6 + 6;
+    var d = s * 2 + 14;
+    sun.position.set(-0.55 * d, 1.05 * d, 0.7 * d);
     sun.target.position.set(0, 0, 0);
     var sc = sun.shadow.camera;
-    sc.left = sc.bottom = -reach; sc.right = sc.top = reach; sc.near = 0.5; sc.far = s * 10 + 80;
+    sc.left = sc.bottom = -reach; sc.right = sc.top = reach; sc.near = 0.5; sc.far = d * 3 + 60;
     sc.updateProjectionMatrix();
   };
   state.updateSun = updateSun;
-  state.rebuild();
 
-  /* Luchtfoto (PDOK) als ondergrond, randen zacht laten overlopen in de grond */
-  state.aerial = null;
+  /* Luchtfoto: als ondergrond (randen zacht) en op de dakvlakken (echte dakkleur) */
+  state.applyRoofPhoto = function () {
+    var on = prefs.vizAerial !== false && !!state.roofTex;
+    [[mats.roof, CLAY.roof], [mats.nbRoof, CLAY.nbRoof]].forEach(function (x) {
+      x[0].map = on ? state.roofTex : null;
+      x[0].color.setHex(on ? 0xffffff : x[1]);
+      x[0].needsUpdate = true;
+    });
+  };
   state.setAerial = function (on) {
-    if (!on) { if (state.aerial) state.aerial.visible = false; return; }
-    if (state.aerial) { state.aerial.visible = true; return; }
-    if (!viz.rect) return;
+    if (state.aerial) state.aerial.visible = on;
+    state.applyRoofPhoto();
+    if (!on || state.aerialRequested || !viz.rect) return;
+    state.aerialRequested = true;
     var H = AERIAL_HALF, PX = 2048;
     var mesh = new T.Mesh(new T.PlaneGeometry(2 * H, 2 * H), new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0, depthWrite: false }));
     mesh.rotation.x = -Math.PI / 2;
@@ -5636,30 +5810,34 @@ function buildScene(el, token) {
     scene.add(mesh);
     state.aerial = mesh;
     var bbox = [rect.cx - H, rect.cy - H, rect.cx + H, rect.cy + H].map(function (n) { return n.toFixed(2); }).join(",");
-    var urlFor = function (layer) {
-      return PDOK_LUCHTFOTO_WMS + "?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=" + layer + "&STYLES=&CRS=EPSG:28992&BBOX=" + bbox + "&WIDTH=" + PX + "&HEIGHT=" + PX + "&FORMAT=image/jpeg";
-    };
     var tryLayer = function (layers) {
       var img = new Image();
       img.crossOrigin = "anonymous";
       img.onload = function () {
         if (state.dead) return;
-        var c = document.createElement("canvas");
-        c.width = c.height = PX;
-        var g = c.getContext("2d");
-        g.drawImage(img, 0, 0, PX, PX);
+        var plain = document.createElement("canvas");
+        plain.width = plain.height = PX;
+        plain.getContext("2d").drawImage(img, 0, 0, PX, PX);
+        var faded = document.createElement("canvas");
+        faded.width = faded.height = PX;
+        var g = faded.getContext("2d");
+        g.drawImage(plain, 0, 0);
         g.globalCompositeOperation = "destination-in";
         var gr = g.createRadialGradient(PX / 2, PX / 2, PX * 0.34, PX / 2, PX / 2, PX / 2);
         gr.addColorStop(0, "rgba(0,0,0,1)");
         gr.addColorStop(1, "rgba(0,0,0,0)");
         g.fillStyle = gr;
         g.fillRect(0, 0, PX, PX);
-        var tex = new T.CanvasTexture(c);
-        tex.encoding = T.sRGBEncoding;
-        tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-        mesh.material.map = tex;
+        var aniso = renderer.capabilities.getMaxAnisotropy();
+        var gt = new T.CanvasTexture(faded);
+        gt.encoding = T.sRGBEncoding; gt.anisotropy = aniso;
+        mesh.material.map = gt;
         mesh.material.opacity = 1;
         mesh.material.needsUpdate = true;
+        var rt = new T.CanvasTexture(plain);
+        rt.encoding = T.sRGBEncoding; rt.anisotropy = aniso;
+        state.roofTex = rt;
+        state.applyRoofPhoto();
       };
       img.onerror = function () {
         if (state.dead) return;
@@ -5667,33 +5845,45 @@ function buildScene(el, token) {
         vizOverlay("Luchtfoto kon niet laden", true);
         setTimeout(function () { if (!state.dead) vizOverlay(""); }, 4000);
       };
-      img.src = urlFor(layers[0]);
+      img.src = PDOK_LUCHTFOTO_WMS + "?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=" + layers[0] + "&STYLES=&CRS=EPSG:28992&BBOX=" + bbox + "&WIDTH=" + PX + "&HEIGHT=" + PX + "&FORMAT=image/jpeg";
     };
     tryLayer(["Actueel_orthoHR", "Actueel_ortho25"]);
   };
-  state.setAerial(prefs.vizAerial !== false);
+
+  state.rebuild();
 
   var controls = new T.OrbitControls(camera, renderer.domElement);
   state.controls = controls;
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.screenSpacePanning = true;
-  controls.maxPolarAngle = Math.PI * 0.495;
+  controls.maxPolarAngle = Math.PI * 0.62;
   controls.autoRotate = viz.spinning;
   controls.autoRotateSpeed = 1.0;
   state.home = function () {
-    var p = state.params, s = state.size;
-    controls.minDistance = s * 0.6;
-    controls.maxDistance = s * 9 + 60;
-    var n = [[0, 1], [0, -1], [1, 0], [-1, 0]][p.front];
-    var ang = rect.ang + Math.PI / 5;
-    var nx = n[0] * Math.cos(ang) + n[1] * Math.sin(ang), nz = -n[0] * Math.sin(ang) + n[1] * Math.cos(ang);
-    var dist = s * 2.3 + 4;
+    var p = state.params, s = state.size, f = vizFrontDir(viz.projId);
+    camera.fov = 40; camera.updateProjectionMatrix();
+    controls.minDistance = 2;
+    controls.maxDistance = s * 9 + 90;
+    var ang = Math.atan2(f.x, f.z) + 0.5;
+    var dist = s * 1.3 + 16;
     controls.target.set(0, p.eaves * 0.45, 0);
-    camera.position.set(nx * dist, p.ridge * 0.55 + s * 0.6, nz * dist);
+    camera.position.set(Math.sin(ang) * dist * 0.72, dist * 0.85, Math.cos(ang) * dist * 0.72);
+    controls.update();
+  };
+  /* Als voetganger aan de overkant van de straat, recht voor de voorgevel */
+  state.street = function () {
+    var p = state.params, f = vizFrontDir(viz.projId);
+    var toAxis = isFinite(viz.streetDist) && viz.streetDist ? viz.streetDist - f.half : 5;
+    var d = Math.max(10, Math.min(18, 2 * toAxis - 1.3));
+    var fx = f.x * f.half, fz = f.z * f.half;
+    camera.fov = 58; camera.updateProjectionMatrix();
+    controls.target.set(fx, p.ridge * 0.45, fz);
+    camera.position.set(fx + f.x * d, 1.7, fz + f.z * d);
     controls.update();
   };
   state.home();
+  state.setAerial(prefs.vizAerial !== false);
   controls.addEventListener("start", function () {
     if (viz.spinning) { viz.spinning = false; controls.autoRotate = false; refreshVizUi(viz.projId); }
   });
@@ -5703,6 +5893,7 @@ function buildScene(el, token) {
     if (state.dead) return;
     state.raf = requestAnimationFrame(tick);
     controls.update();
+    if (camera.position.y < 0.8) camera.position.y = 0.8;
     renderer.render(scene, camera);
     if (compass) compass.style.transform = "rotate(" + (controls.getAzimuthalAngle() * 180 / Math.PI).toFixed(1) + "deg)";
   };
@@ -5758,23 +5949,13 @@ function buildRealBuilding(T, mats) {
     var pts = f.rings[0].map(function (q) { return new T.Vector3(q[0] - r.cx, q[2] - gz, -(q[1] - r.cy)); });
     if (pts.length > 3 && pts[0].distanceTo(pts[pts.length - 1]) < 1e-6) pts.pop();
     if (pts.length < 3) return;
-    var kind = f.kind;
-    if (!kind) {
-      var n = newellN(pts.map(function (q) { return [q.x, q.y, q.z]; }));
-      kind = n[1] > 0.25 ? "roof" : (n[1] < -0.7 ? "ground" : "wall");
-    }
-    if (kind === "ground") return;
-    triPush(T, kind === "roof" ? roofPos : wallPos, pts);
+    classifyPush(T, roofPos, wallPos, pts, f.kind);
   });
-  [[wallPos, mats.wall], [roofPos, mats.roof]].forEach(function (x) {
+  [[wallPos, mats.wall, false], [roofPos, mats.roof, true]].forEach(function (x) {
     if (!x[0].length) return;
-    var geo = new T.BufferGeometry();
-    geo.setAttribute("position", new T.Float32BufferAttribute(x[0], 3));
-    geo.computeVertexNormals();
-    var m = new T.Mesh(geo, x[1]);
-    m.castShadow = true; m.receiveShadow = true;
+    var m = meshFromPos(T, x[0], x[1], x[2]);
     g.add(m);
-    g.add(new T.LineSegments(new T.EdgesGeometry(geo, 20), mats.line));
+    g.add(new T.LineSegments(new T.EdgesGeometry(m.geometry, 20), mats.line));
   });
   return g;
 }
@@ -5859,7 +6040,7 @@ function buildLabels(T, p) {
   var order = facadeOrder(p.front);
   order.forEach(function (fi, k) {
     var len = fi < 2 ? p.L : p.W;
-    var sp = labelSprite(T, FACADE_NAMES[k] + " · " + fmtM(len) + " m", 0.62);
+    var sp = labelSprite(T, FACADE_NAMES[k] + " · " + fmtM(len) + " m", 0.85);
     var off = 1.9;
     if (fi === 0) sp.position.set(0, 0.5, p.W / 2 + off);
     else if (fi === 1) sp.position.set(0, 0.5, -p.W / 2 - off);
@@ -5867,7 +6048,7 @@ function buildLabels(T, p) {
     else sp.position.set(-p.L / 2 - off, 0.5, 0);
     g.add(sp);
   });
-  var hs = labelSprite(T, "Goot " + fmtM(p.eaves) + " m" + (p.roof !== "plat" ? " · nok " + fmtM(p.ridge) + " m" : ""), 0.62);
+  var hs = labelSprite(T, "Goot " + fmtM(p.eaves) + " m" + (p.roof !== "plat" ? " · nok " + fmtM(p.ridge) + " m" : ""), 0.85);
   hs.position.set(0, p.ridge + 1.3, 0);
   g.add(hs);
   return g;
@@ -5884,35 +6065,47 @@ function newellN(r) {
   return [nx / l, ny / l, nz / l];
 }
 
-/* 3D BAG: alle panden in de buurt met echte dakvormen (LoD 2.2) */
+/* 3D BAG: alle panden in de buurt met echte dakvormen (LoD 2.2); de API levert per pagina max. 25-50 panden */
+function bag3dPage(url) {
+  return withTimeout(fetch(url).then(function (res) { if (!res.ok) throw new Error("HTTP " + res.status); return res.json(); }), 15000);
+}
 function fetchNeighbours3d() {
   var r = viz.rect;
   if (!r) return Promise.reject(new Error("geen ligging"));
-  var bbox = [r.cx - 70, r.cy - 70, r.cx + 70, r.cy + 70].map(function (n) { return n.toFixed(1); }).join(",");
-  return withTimeout(fetch(BAG3D_ITEMS + "?bbox=" + bbox + "&limit=150").then(function (res) { if (!res.ok) throw new Error("HTTP " + res.status); return res.json(); }), 15000).then(function (d) {
-    var trH = findKeyDeep(d && d.metadata ? d.metadata : d, "transform");
-    var tr = trH && trH.transform && Array.isArray(trH.transform.scale) ? trH.transform : null;
-    var feats = Array.isArray(d && d.features) ? d.features : [];
+  var base = BAG3D_ITEMS + "?bbox=" + [r.cx - 45, r.cy - 45, r.cx + 45, r.cy + 45].map(function (n) { return n.toFixed(1); }).join(",") + "&limit=50&offset=";
+  return bag3dPage(base + "1").then(function (first) {
+    var total = Math.min(+first.numberMatched || 0, 400);
+    var more = [];
+    for (var off = 51; off <= total; off += 50) more.push(bag3dPage(base + off).catch(function () { return null; }));
+    return Promise.all(more).then(function (pages) { return [first].concat(pages.filter(Boolean)); });
+  }).then(function (pages) {
     var own = viz.bag && viz.bag.id ? String(viz.bag.id) : "";
+    var seen = {};
     var buildings = [];
-    feats.forEach(function (f) {
-      if (!f || !f.CityObjects || !Array.isArray(f.vertices)) return;
-      var ftr = (f.transform && Array.isArray(f.transform.scale)) ? f.transform : tr;
-      var V = f.vertices.map(function (v) { return ftr ? [v[0] * ftr.scale[0] + ftr.translate[0], v[1] * ftr.scale[1] + ftr.translate[1], v[2] * ftr.scale[2] + ftr.translate[2]] : v; });
-      var faces = [];
-      var isOwn = false;
-      Object.keys(f.CityObjects).forEach(function (oid) {
-        if (own && oid.indexOf(own) !== -1) isOwn = true;
-        var obj = f.CityObjects[oid];
-        var geoms = Array.isArray(obj.geometry) ? obj.geometry : [];
-        var best = geoms.find(function (gm) { return String(gm.lod) === "2.2"; }) || geoms.find(function (gm) { return String(gm.lod) === "1.2"; });
-        if (!best || best.type !== "Solid") return;
-        (best.boundaries[0] || []).forEach(function (srf) {
-          var rings = srf.map(function (ring) { return ring.map(function (ix) { return V[ix]; }).filter(Boolean); }).filter(function (q) { return q.length >= 3; });
-          if (rings.length) faces.push(rings);
+    pages.forEach(function (d) {
+      var trH = findKeyDeep(d && d.metadata ? d.metadata : d, "transform");
+      var tr = trH && trH.transform && Array.isArray(trH.transform.scale) ? trH.transform : null;
+      (Array.isArray(d && d.features) ? d.features : []).forEach(function (f) {
+        if (!f || !f.CityObjects || !Array.isArray(f.vertices)) return;
+        var fid = String(f.id || Object.keys(f.CityObjects)[0] || "");
+        if (seen[fid]) return;
+        seen[fid] = 1;
+        var ftr = (f.transform && Array.isArray(f.transform.scale)) ? f.transform : tr;
+        var V = f.vertices.map(function (v) { return ftr ? [v[0] * ftr.scale[0] + ftr.translate[0], v[1] * ftr.scale[1] + ftr.translate[1], v[2] * ftr.scale[2] + ftr.translate[2]] : v; });
+        var faces = [], isOwn = false;
+        Object.keys(f.CityObjects).forEach(function (oid) {
+          if (own && oid.indexOf(own) !== -1) isOwn = true;
+          var obj = f.CityObjects[oid];
+          var geoms = Array.isArray(obj.geometry) ? obj.geometry : [];
+          var best = geoms.find(function (gm) { return String(gm.lod) === "2.2"; }) || geoms.find(function (gm) { return String(gm.lod) === "1.2"; });
+          if (!best || best.type !== "Solid") return;
+          (best.boundaries[0] || []).forEach(function (srf) {
+            var rings = srf.map(function (ring) { return ring.map(function (ix) { return V[ix]; }).filter(Boolean); }).filter(function (q) { return q.length >= 3; });
+            if (rings.length) faces.push(rings);
+          });
         });
+        if (!isOwn && faces.length) buildings.push(faces);
       });
-      if (!isOwn && faces.length) buildings.push(faces);
     });
     if (!buildings.length) throw new Error("geen buurpanden");
     return { kind: "3d", buildings: buildings };
@@ -5921,6 +6114,11 @@ function fetchNeighbours3d() {
 
 /* Veelhoek (drie.js-coördinaten) opdelen in driehoeken in het vlak van de veelhoek */
 function triPush(T, pos, pts) {
+    var clean = [];
+    pts.forEach(function (q) { if (!clean.length || clean[clean.length - 1].distanceTo(q) > 1e-4) clean.push(q); });
+    if (clean.length > 3 && clean[0].distanceTo(clean[clean.length - 1]) < 1e-4) clean.pop();
+    pts = clean;
+    if (pts.length < 3) return;
     var n = newellN(pts.map(function (q) { return [q.x, q.y, q.z]; }));
     var N = new T.Vector3(n[0], n[1], n[2]);
     var up = new T.Vector3(0, 1, 0);
@@ -5929,6 +6127,7 @@ function triPush(T, pos, pts) {
     var c2 = pts.map(function (q) { return new T.Vector2(q.dot(ax), q.dot(bx)); });
     var tris;
     try { tris = T.ShapeUtils.triangulateShape(c2, []); } catch (e) { tris = []; }
+    if (!tris || tris.length < pts.length - 2) { tris = []; for (var ti = 1; ti < pts.length - 1; ti++) tris.push([0, ti, ti + 1]); }
     tris.forEach(function (t) {
       var A = pts[t[0]], B = pts[t[1]], C = pts[t[2]];
       if (!A || !B || !C) return;
@@ -5941,8 +6140,8 @@ function triPush(T, pos, pts) {
 function neighbourGeometry(T, data) {
   var r = viz.rect;
   var groundNap = viz.bag3d && viz.bag3d.groundNap !== null && isFinite(viz.bag3d.groundNap) ? viz.bag3d.groundNap : null;
-  var pos = [];
-  var pushPoly = function (pts) { triPush(T, pos, pts); };
+  var walls = [], roofs = [];
+  var pushPoly = function (pts) { classifyPush(T, roofs, walls, pts, ""); };
   if (data.kind === "3d") {
     var gz = groundNap;
     if (gz === null) {
@@ -5974,10 +6173,7 @@ function neighbourGeometry(T, data) {
       }
     });
   }
-  var geo = new T.BufferGeometry();
-  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-  geo.computeVertexNormals();
-  return geo;
+  return { walls: walls, roofs: roofs };
 }
 
 function showNeighbours(on) {
@@ -5993,13 +6189,16 @@ function showNeighbours(on) {
   var token = viz.token;
   var useData = function (data) {
     if (token !== viz.token || !viz.three) return;
-    var geo = neighbourGeometry(T, data);
+    var nb = neighbourGeometry(T, data);
+    var mats = viz.three.mats;
     var grp = new T.Group();
-    var mesh = new T.Mesh(geo, new T.MeshStandardMaterial({ color: CLAY.neighbour, roughness: 0.95, side: T.DoubleSide }));
-    mesh.castShadow = true; mesh.receiveShadow = true;
-    grp.add(mesh);
-    grp.add(new T.LineSegments(new T.EdgesGeometry(geo, 25), new T.LineBasicMaterial({ color: 0x8a847c, transparent: true, opacity: 0.25 })));
-    grp.visible = !!prefs.vizNeighbours;
+    [[nb.walls, mats.nbWall, false], [nb.roofs, mats.nbRoof, true]].forEach(function (x) {
+      if (!x[0].length) return;
+      var m = meshFromPos(T, x[0], x[1], x[2]);
+      grp.add(m);
+      grp.add(new T.LineSegments(new T.EdgesGeometry(m.geometry, 25), mats.nbLine));
+    });
+    grp.visible = prefs.vizNeighbours !== false;
     viz.three.scene.add(grp);
     viz.three.neighbours = grp;
     viz.three.updateSun();
@@ -6052,7 +6251,7 @@ function destroyViz() {
   viz.token++;
   destroyEngines();
   viz.projId = ""; viz.dest = ""; viz.pt = null; viz.loading = false; viz.spinning = false;
-  viz.bag = null; viz.bag3d = null; viz.others = []; viz.rect = null; viz.nbData = null; viz.nbLoading = false;
+  viz.bag = null; viz.bag3d = null; viz.others = []; viz.rect = null; viz.nbData = null; viz.nbLoading = false; viz.addr = null; viz.autoFront = null; viz.streetDist = null;
 }
 
 var vizRebuildTimer = null;
@@ -7956,9 +8155,9 @@ document.addEventListener("click", function (e) {
     }
     if (d.photoOpen !== undefined) return openLightbox(+d.photoOpen);
     if (t.id === "viz-neighbours") {
-      prefs.vizNeighbours = !prefs.vizNeighbours;
+      prefs.vizNeighbours = prefs.vizNeighbours === false;
       savePrefs();
-      showNeighbours(prefs.vizNeighbours);
+      showNeighbours(prefs.vizNeighbours !== false);
       return refreshVizUi(activeProjId);
     }
     if (t.id === "viz-aerial") {
@@ -7976,6 +8175,11 @@ document.addEventListener("click", function (e) {
     if (t.id === "viz-spin") {
       viz.spinning = !viz.spinning;
       if (viz.three) viz.three.controls.autoRotate = viz.spinning;
+      return refreshVizUi(activeProjId);
+    }
+    if (t.id === "viz-street") {
+      viz.spinning = false;
+      if (viz.three) { viz.three.controls.autoRotate = false; viz.three.street(); }
       return refreshVizUi(activeProjId);
     }
     if (t.id === "viz-reset") {
