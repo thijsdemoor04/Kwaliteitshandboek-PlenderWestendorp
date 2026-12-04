@@ -1830,7 +1830,7 @@ var ermState = { loading: false, error: null, data: null, offline: false, newCou
 var APP_CONFIG = {
   title: "Kwaliteitshandboek",
   subtitle: "Monumentaal schilderwerk",
-  version: "3.7.0",
+  version: "3.8.0",
   calendarName: "Projecten · Kwaliteitshandboek"
 };
 var PREFS_KEY = "cobalt_kwaliteit_prefs_v1";
@@ -5113,7 +5113,9 @@ var PDOK_LUCHTFOTO_WMS = "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0";
 var AERIAL_HALF = 80;
 var PDOK_LOCATIESERVER = "https://api.pdok.nl/bzk/locatieserver/search/v3_1/free";
 var PDOK_NWB_WFS = "https://service.pdok.nl/rws/nwbwegen/wfs/v1_0";
-var viz = { projId: "", dest: "", pt: null, loading: false, bag: null, bag3d: null, others: [], rect: null, three: null, spinning: false, token: 0, nbData: null, nbLoading: false, addr: null, autoFront: null, streetDist: null };
+var PDOK_AHN_WCS = "https://service.pdok.nl/rws/ahn/wcs/v1_0";
+var DSM_HALF = 55;
+var viz = { projId: "", dest: "", pt: null, loading: false, bag: null, bag3d: null, others: [], rect: null, three: null, spinning: false, token: 0, nbData: null, nbLoading: false, addr: null, autoFront: null, streetDist: null, dsm: null };
 var bldgCache = {};
 var ROOF_TYPES = [["zadel", "Zadeldak"], ["schild", "Schilddak"], ["plat", "Plat dak"]];
 var FACADE_NAMES = ["Voorgevel", "Achtergevel", "Rechter zijgevel", "Linker zijgevel"];
@@ -5279,20 +5281,20 @@ function frontFromStreet(lines) {
 
 function fetchBagPand(pt, pandId) {
   var rd = wgsToRd(pt.lat, pt.lon);
-  var url = PDOK_BAG_WFS + "?service=WFS&version=2.0.0&request=GetFeature&typeNames=bag:pand&outputFormat=application/json&srsName=EPSG:4326&count=120&bbox=" +
+  var url = PDOK_BAG_WFS + "?service=WFS&version=2.0.0&request=GetFeature&typeNames=bag:pand&outputFormat=application/json&srsName=EPSG:28992&count=200&bbox=" +
     [rd.x - 70, rd.y - 70, rd.x + 70, rd.y + 70].map(function (n) { return n.toFixed(1); }).join(",") + ",urn:ogc:def:crs:EPSG::28992";
   return withTimeout(fetch(url).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }), 9000).then(function (fc) {
     var all = [];
     (fc && fc.features || []).forEach(function (f) {
       var p = f.properties || {};
       if (/gesloopt|niet gerealiseerd/i.test(String(p.status || ""))) return;
-      outerRings(f.geometry).forEach(function (raw) { all.push({ id: String(p.identificatie || ""), ring: fixLonLat(raw) }); });
+      outerRings(f.geometry).forEach(function (raw) { all.push({ id: String(p.identificatie || ""), ring: raw.map(function (c) { return [+c[0], +c[1]]; }) }); });
     });
     var best = pandId ? (all.find(function (b) { return b.id === pandId; }) || null) : null, bestDist = best ? -2 : Infinity;
     all.forEach(function (b) {
-      var inside = pointInRing(pt.lon, pt.lat, b.ring);
+      var inside = pointInRing(rd.x, rd.y, b.ring);
       var c = ringCentroid(b.ring);
-      var d = inside ? -1 : Math.hypot((c[0] - pt.lon) * Math.cos(pt.lat * Math.PI / 180), c[1] - pt.lat);
+      var d = inside ? -1 : Math.hypot(c[0] - rd.x, c[1] - rd.y);
       if (d < bestDist) { bestDist = d; best = b; }
     });
     if (!best) throw new Error("Geen pand gevonden op dit adres.");
@@ -5366,10 +5368,336 @@ function ownBuildingFaces(d) {
   return faces;
 }
 
+/* ---------- AHN-hoogtebestand (laser, 50 cm): echte dakvorm met dakkapellen, schilden en schoorstenen ---------- */
+function inflateBytes(u8) {
+  if (typeof DecompressionStream === "undefined") return Promise.reject(new Error("browser te oud"));
+  var stream = new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate"));
+  return new Response(stream).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+}
+/* Eenvoudige lezer voor de GeoTIFF van PDOK (float32, deflate, eventueel met predictor) */
+function readFloatTiff(buf) {
+  var dv = new DataView(buf);
+  var le = dv.getUint16(0) === 0x4949;
+  var u16 = function (o) { return dv.getUint16(o, le); }, u32 = function (o) { return dv.getUint32(o, le); };
+  var ifd = u32(4), n = u16(ifd), tags = {};
+  for (var i = 0; i < n; i++) {
+    var e = ifd + 2 + i * 12, tag = u16(e), type = u16(e + 2), cnt = u32(e + 4);
+    var size = type === 3 ? 2 : (type === 4 || type === 11 ? 4 : (type === 12 ? 8 : 1));
+    var off = cnt * size > 4 ? u32(e + 8) : e + 8;
+    var vals = [];
+    for (var k = 0; k < Math.min(cnt, 100000); k++) {
+      vals.push(type === 3 ? u16(off + k * 2) : type === 4 ? u32(off + k * 4) : type === 12 ? dv.getFloat64(off + k * 8, le) : type === 11 ? dv.getFloat32(off + k * 4, le) : dv.getUint8(off + k));
+    }
+    tags[tag] = vals;
+  }
+  var W = tags[256][0], Hh = tags[257][0], comp = (tags[259] || [1])[0], pred = (tags[317] || [1])[0], bps = (tags[258] || [32])[0];
+  if (bps !== 32) return Promise.reject(new Error("onbekend formaat"));
+  var tiled = !!tags[322];
+  var offs = tiled ? tags[324] : tags[273], cnts = tiled ? tags[325] : tags[279];
+  var tw = tiled ? tags[322][0] : W, th = tiled ? tags[323][0] : (tags[278] || [Hh])[0];
+  var nodata = tags[42113] ? parseFloat(String.fromCharCode.apply(null, tags[42113]).replace(/\0/g, "")) : NaN;
+  var out = new Float32Array(W * Hh).fill(NaN);
+  return Promise.all(offs.map(function (o, idx) {
+    var raw = new Uint8Array(buf, o, cnts[idx]);
+    return (comp === 8 || comp === 32946 ? inflateBytes(raw) : Promise.resolve(raw)).then(function (b) { return { idx: idx, b: b }; });
+  })).then(function (parts) {
+    var across = Math.ceil(W / tw);
+    parts.forEach(function (p) {
+      var b = p.b, rowBytes = tw * 4, rows = Math.floor(b.length / rowBytes);
+      if (pred === 3) for (var r = 0; r < rows; r++) { var base = r * rowBytes; for (var c = 1; c < rowBytes; c++) b[base + c] = (b[base + c] + b[base + c - 1]) & 255; }
+      var tdv = new DataView(b.buffer, b.byteOffset, b.byteLength), q = new DataView(new ArrayBuffer(4));
+      var tx = tiled ? (p.idx % across) * tw : 0, ty = tiled ? Math.floor(p.idx / across) * th : p.idx * th;
+      for (var r2 = 0; r2 < rows; r2++) {
+        for (var c2 = 0; c2 < tw; c2++) {
+          var X = tx + c2, Y = ty + r2;
+          if (X >= W || Y >= Hh) continue;
+          var v;
+          if (pred === 3) { for (var bb = 0; bb < 4; bb++) q.setUint8(bb, b[r2 * rowBytes + bb * tw + c2]); v = q.getFloat32(0, false); }
+          else v = tdv.getFloat32((r2 * tw + c2) * 4, le);
+          if (!isFinite(v) || v === nodata || v < -100 || v > 1000) v = NaN;
+          out[Y * W + X] = v;
+        }
+      }
+    });
+    return { w: W, h: Hh, data: out };
+  });
+}
+function fetchDsm(rect) {
+  var H = DSM_HALF;
+  var x0 = Math.floor((rect.cx - H) * 2) / 2, y0 = Math.floor((rect.cy - H) * 2) / 2, x1 = x0 + 2 * H, y1 = y0 + 2 * H;
+  var url = PDOK_AHN_WCS + "?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=dsm_05m&FORMAT=image/tiff&SUBSET=x(" + x0 + "," + x1 + ")&SUBSET=y(" + y0 + "," + y1 + ")";
+  return withTimeout(fetch(url).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.arrayBuffer(); }), 15000).then(readFloatTiff).then(function (g) {
+    var valid = 0;
+    for (var i = 0; i < g.data.length; i++) if (!isNaN(g.data[i])) valid++;
+    if (valid < g.data.length * 0.3) throw new Error("geen hoogtegegevens");
+    return { x0: x0, y1: y1, rx: (x1 - x0) / g.w, ry: (y1 - y0) / g.h, w: g.w, h: g.h, data: g.data };
+  });
+}
+
+/* Clip een veelhoek tegen een rechthoek (Sutherland-Hodgman) */
+function clipToBox(P, xa, ya, xb, yb) {
+  var edges = [[0, xa, 1], [0, xb, -1], [1, ya, 1], [1, yb, -1]];
+  var out = P;
+  edges.forEach(function (e) {
+    if (!out.length) return;
+    var inp = out; out = [];
+    var ins = function (p) { return e[2] > 0 ? p[e[0]] >= e[1] : p[e[0]] <= e[1]; };
+    for (var i = 0; i < inp.length; i++) {
+      var a = inp[i], b = inp[(i + 1) % inp.length], ia = ins(a), ib = ins(b);
+      if (ia) out.push(a);
+      if (ia !== ib) {
+        var t = (e[1] - a[e[0]]) / ((b[e[0]] - a[e[0]]) || 1e-12);
+        out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+      }
+    }
+  });
+  return out;
+}
+
+/* Eén pand uit het hoogtebestand: dak = gemeten hoogtes binnen de BAG-plattegrond (gladgestreken),
+   gevels = plattegrond tot de rechtgetrokken dakrand (kroonlijst, topgevel) */
+function dsmBuildingMesh(T, ring, dsm, gz, r, acc) {
+  var P = ring.slice(0, -1).map(function (c) { return [+c[0], +c[1]]; });
+  if (P.length < 3) return;
+  var area = 0;
+  for (var a = 0; a < P.length; a++) { var p1 = P[a], p2 = P[(a + 1) % P.length]; area += p1[0] * p2[1] - p2[0] * p1[1]; }
+  if (Math.abs(area) < 4) return;
+  if (area < 0) P.reverse();
+  var ringC = P.concat([P[0]]);
+  var minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
+  P.forEach(function (q) { minx = Math.min(minx, q[0]); maxx = Math.max(maxx, q[0]); miny = Math.min(miny, q[1]); maxy = Math.max(maxy, q[1]); });
+  var rx = dsm.rx, ry = dsm.ry;
+  var i0 = Math.max(0, Math.floor((minx - dsm.x0) / rx) - 2), i1 = Math.min(dsm.w - 1, Math.ceil((maxx - dsm.x0) / rx) + 2);
+  var j0 = Math.max(0, Math.floor((dsm.y1 - maxy) / ry) - 2), j1 = Math.min(dsm.h - 1, Math.ceil((dsm.y1 - miny) / ry) + 2);
+  if (i1 - i0 < 2 || j1 - j0 < 2) return;
+  var W = i1 - i0 + 1, Hn = j1 - j0 + 1;
+  var px = function (ii) { return dsm.x0 + (ii + i0 + 0.5) * rx; }, py = function (jj) { return dsm.y1 - (jj + j0 + 0.5) * ry; };
+  var edgeDist = function (x, y) {
+    var d = Infinity;
+    for (var k = 0; k < P.length; k++) {
+      var A = P[k], B = P[(k + 1) % P.length], dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy || 1e-9;
+      var t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (y - A[1]) * dy) / L2));
+      d = Math.min(d, Math.hypot(A[0] + t * dx - x, A[1] + t * dy - y));
+    }
+    return d;
+  };
+  var inside = new Uint8Array(W * Hn), core = new Uint8Array(W * Hn), anyCore = false, anyIn = false;
+  for (var jj = 0; jj < Hn; jj++) for (var ii = 0; ii < W; ii++) {
+    var v = dsm.data[(jj + j0) * dsm.w + ii + i0];
+    if (isNaN(v)) continue;
+    var x = px(ii), y = py(jj);
+    if (!pointInRing(x, y, ringC)) continue;
+    inside[jj * W + ii] = 1; anyIn = true;
+    if (edgeDist(x, y) >= 0.4) { core[jj * W + ii] = 1; anyCore = true; }
+  }
+  if (!anyIn) return;
+  var mask = anyCore ? core : inside;
+  // 3x3-mediaan binnen het pand: ruis (antennes, losse meetpunten) eruit, randen blijven scherp
+  var hv = new Float32Array(W * Hn).fill(NaN), win = [];
+  for (var j2 = 0; j2 < Hn; j2++) for (var i2 = 0; i2 < W; i2++) {
+    if (!mask[j2 * W + i2]) continue;
+    win.length = 0;
+    for (var dj = -1; dj <= 1; dj++) for (var di = -1; di <= 1; di++) {
+      var I = i2 + di, J = j2 + dj;
+      if (I < 0 || J < 0 || I >= W || J >= Hn || !mask[J * W + I]) continue;
+      win.push(dsm.data[(J + j0) * dsm.w + I + i0]);
+    }
+    win.sort(function (p, q) { return p - q; });
+    hv[j2 * W + i2] = win[win.length >> 1];
+  }
+  var minH = 2.2;
+  var sample = function (x, y) {
+    var fx = (x - dsm.x0) / rx - 0.5 - i0, fy = (dsm.y1 - y) / ry - 0.5 - j0;
+    var ia = Math.floor(fx), ja = Math.floor(fy), sx = fx - ia, sy = fy - ja, sw = 0, sv = 0;
+    [[0, 0, (1 - sx) * (1 - sy)], [1, 0, sx * (1 - sy)], [0, 1, (1 - sx) * sy], [1, 1, sx * sy]].forEach(function (q) {
+      var I3 = ia + q[0], J3 = ja + q[1];
+      if (I3 < 0 || J3 < 0 || I3 >= W || J3 >= Hn || !mask[J3 * W + I3]) return;
+      var w = q[2] + 1e-3;
+      sw += w; sv += w * hv[J3 * W + I3];
+    });
+    var h;
+    if (sw > 0) h = sv / sw;
+    else {
+      var best = null, bd = Infinity, ci = Math.round(fx), cj = Math.round(fy);
+      for (var dj2 = -5; dj2 <= 5; dj2++) for (var di2 = -5; di2 <= 5; di2++) {
+        var I4 = ci + di2, J4 = cj + dj2;
+        if (I4 < 0 || J4 < 0 || I4 >= W || J4 >= Hn || !mask[J4 * W + I4]) continue;
+        var dd = di2 * di2 + dj2 * dj2;
+        if (dd < bd) { bd = dd; best = hv[J4 * W + I4]; }
+      }
+      h = best === null ? gz + 6 : best;
+    }
+    return Math.max(minH, h - gz);
+  };
+  // Ruwe meting binnen het pand (ook de smalle rand langs de gevel)
+  var sampleEdge = function (x, y) {
+    var fx = (x - dsm.x0) / rx - 0.5 - i0, fy = (dsm.y1 - y) / ry - 0.5 - j0;
+    var ia = Math.floor(fx), ja = Math.floor(fy), sx = fx - ia, sy = fy - ja, sw = 0, sv = 0;
+    [[0, 0, (1 - sx) * (1 - sy)], [1, 0, sx * (1 - sy)], [0, 1, (1 - sx) * sy], [1, 1, sx * sy]].forEach(function (q) {
+      var I3 = ia + q[0], J3 = ja + q[1];
+      if (I3 < 0 || J3 < 0 || I3 >= W || J3 >= Hn || !inside[J3 * W + I3]) return;
+      var w = q[2] + 1e-3;
+      sw += w; sv += w * dsm.data[(J3 + j0) * dsm.w + I3 + i0];
+    });
+    return sw > 0 ? Math.max(minH, sv / sw - gz) : sample(x, y);
+  };
+  // Dakrand per gevel: gladgestreken en vereenvoudigd tot rechte kroonlijsten en topgevels
+  var simplify = function (pts, tol) {
+    if (pts.length < 3) return pts;
+    var keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+    var stack = [[0, pts.length - 1]];
+    while (stack.length) {
+      var s = stack.pop(), a0 = pts[s[0]], b0 = pts[s[1]], md = 0, mi = -1;
+      for (var k = s[0] + 1; k < s[1]; k++) {
+        var t = (pts[k][0] - a0[0]) / ((b0[0] - a0[0]) || 1e-9);
+        var d = Math.abs(pts[k][1] - (a0[1] + t * (b0[1] - a0[1])));
+        if (d > md) { md = d; mi = k; }
+      }
+      if (md > tol && mi > 0) { keep[mi] = 1; stack.push([s[0], mi], [mi, s[1]]); }
+    }
+    return pts.filter(function (_, k) { return keep[k]; });
+  };
+  var prof = P.map(function (S, e) {
+    var E = P[(e + 1) % P.length], len = Math.hypot(E[0] - S[0], E[1] - S[1]);
+    var steps = Math.max(1, Math.ceil(len / 0.5)), raw = [];
+    // Gevelrand vlak achter de gevellijn meten: zo blijft een kroonlijst een kroonlijst en wordt een mansardekap dak
+    var inX = -(E[1] - S[1]) / (len || 1), inY = (E[0] - S[0]) / (len || 1);
+    for (var st = 0; st <= steps; st++) {
+      var f = st / steps, bx0 = S[0] + f * (E[0] - S[0]), by0 = S[1] + f * (E[1] - S[1]);
+      var hs4 = [0.15, 0.4, 0.8, 1.2].map(function (o) { return sampleEdge(bx0 + inX * o, by0 + inY * o); }).sort(function (p, q) { return p - q; });
+      raw.push(hs4[1]);
+    }
+    var med = raw.map(function (_, k) { var wv = raw.slice(Math.max(0, k - 3), k + 4).sort(function (p, q) { return p - q; }); return wv[wv.length >> 1]; });
+    return { S: S, E: E, len: len, pts: simplify(med.map(function (h, k) { return [k / steps * len, h]; }), 0.35) };
+  });
+  for (var c0 = 0; c0 < prof.length; c0++) {
+    var pa = prof[(c0 + prof.length - 1) % prof.length].pts, pb = prof[c0].pts;
+    var hc = (pa[pa.length - 1][1] + pb[0][1]) / 2;
+    pa[pa.length - 1][1] = hc; pb[0][1] = hc;
+  }
+  var edgeH = function (e, dpos) {
+    var pts = prof[e].pts;
+    for (var k = 1; k < pts.length; k++) if (dpos <= pts[k][0] + 1e-9) { var t = (dpos - pts[k - 1][0]) / ((pts[k][0] - pts[k - 1][0]) || 1e-9); return pts[k - 1][1] + t * (pts[k][1] - pts[k - 1][1]); }
+    return pts[pts.length - 1][1];
+  };
+  var heightAt = function (x, y) {
+    for (var e = 0; e < prof.length; e++) {
+      var S = prof[e].S, E = prof[e].E, dx = E[0] - S[0], dy = E[1] - S[1], L = prof[e].len || 1e-9;
+      var t = ((x - S[0]) * dx + (y - S[1]) * dy) / (L * L);
+      if (t < -1e-6 || t > 1 + 1e-6) continue;
+      if (Math.abs((x - S[0]) * dy - (y - S[1]) * dx) / L < 0.003) return edgeH(e, Math.max(0, Math.min(1, t)) * L);
+    }
+    return sample(x, y);
+  };
+  var X = function (x) { return x - r.cx; }, Z = function (y) { return -(y - r.cy); };
+  var vmap = {}, pos = acc.pos, idx = [];
+  var vid = function (x, y) {
+    var key = Math.round(x * 1000) + "," + Math.round(y * 1000);
+    if (vmap[key] !== undefined) return vmap[key];
+    var id = pos.length / 3;
+    pos.push(X(x), heightAt(x, y), Z(y));
+    vmap[key] = id;
+    return id;
+  };
+  var tri2d = function (poly) {
+    if (poly.length < 3) return;
+    var ids = poly.map(function (q) { return vid(q[0], q[1]); });
+    var tris;
+    if (poly.length === 3) tris = [[0, 1, 2]];
+    else {
+      try { tris = T.ShapeUtils.triangulateShape(poly.map(function (q) { return new T.Vector2(q[0], q[1]); }), []); } catch (e) { tris = []; }
+      if (!tris || tris.length < poly.length - 2) { tris = []; for (var k = 1; k < poly.length - 1; k++) tris.push([0, k, k + 1]); }
+    }
+    tris.forEach(function (t) { idx.push(ids[t[0]], ids[t[1]], ids[t[2]]); });
+  };
+  for (var cj = 0; cj < Hn - 1; cj++) for (var ci = 0; ci < W - 1; ci++) {
+    var xa = px(ci), xb = px(ci + 1), ya = py(cj + 1), yb = py(cj);
+    if (xb < minx || xa > maxx || yb < miny || ya > maxy) continue;
+    var c4 = [[xa, ya], [xb, ya], [xb, yb], [xa, yb]];
+    var all4 = c4.every(function (q) { return pointInRing(q[0], q[1], ringC); });
+    var vin = all4 && P.some(function (q) { return q[0] > xa && q[0] < xb && q[1] > ya && q[1] < yb; });
+    if (all4 && !vin) { tri2d([c4[0], c4[1], c4[2]]); tri2d([c4[0], c4[2], c4[3]]); continue; }
+    var cl = clipToBox(P, xa, ya, xb, yb);
+    var ar = 0;
+    for (var k2 = 0; k2 < cl.length; k2++) { var q1 = cl[k2], q2 = cl[(k2 + 1) % cl.length]; ar += q1[0] * q2[1] - q2[0] * q1[1]; }
+    if (Math.abs(ar) > 1e-4) tri2d(cl);
+  }
+  for (var t3 = 0; t3 < idx.length; t3 += 3) {
+    var A = idx[t3], B = idx[t3 + 1], C = idx[t3 + 2];
+    var ax = pos[B * 3] - pos[A * 3], ay = pos[B * 3 + 1] - pos[A * 3 + 1], az = pos[B * 3 + 2] - pos[A * 3 + 2];
+    var bx = pos[C * 3] - pos[A * 3], by = pos[C * 3 + 1] - pos[A * 3 + 1], bz = pos[C * 3 + 2] - pos[A * 3 + 2];
+    var nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+    if (ny < 0) { var tmp = B; B = C; C = tmp; ny = -ny; }
+    var ln = Math.hypot(nx, ny, nz) || 1;
+    (ny / ln < 0.17 ? acc.steep : acc.roof).push(A, B, C);
+  }
+  // Gevels: plattegrond tot de (rechtgetrokken) dakrand
+  var wp = acc.wall, lines = acc.lines;
+  prof.forEach(function (pr) {
+    var S = pr.S, E = pr.E, L = pr.len || 1e-9;
+    var nX = (E[1] - S[1]) / L, nZ = (E[0] - S[0]) / L;
+    var at = function (q) { var f = q[0] / L; return [X(S[0] + f * (E[0] - S[0])), q[1], Z(S[1] + f * (E[1] - S[1]))]; };
+    for (var k = 1; k < pr.pts.length; k++) {
+      var prev = at(pr.pts[k - 1]), cur = at(pr.pts[k]);
+      var q0 = [prev[0], 0, prev[2]], q1b = [cur[0], 0, cur[2]];
+      [[q0, q1b, cur], [q0, cur, prev]].forEach(function (tr) {
+        var a1 = [tr[1][0] - tr[0][0], tr[1][1] - tr[0][1], tr[1][2] - tr[0][2]], b1 = [tr[2][0] - tr[0][0], tr[2][1] - tr[0][1], tr[2][2] - tr[0][2]];
+        var cx3 = a1[1] * b1[2] - a1[2] * b1[1], cz3 = a1[0] * b1[1] - a1[1] * b1[0];
+        if (cx3 * nX + cz3 * nZ < 0) tr = [tr[0], tr[2], tr[1]];
+        tr.forEach(function (v3) { wp.push(v3[0], v3[1], v3[2]); });
+      });
+      lines.push(prev[0], prev[1], prev[2], cur[0], cur[1], cur[2]);
+    }
+    var s0 = at(pr.pts[0]);
+    lines.push(s0[0], 0, s0[2], s0[0], s0[1], s0[2]);
+  });
+}
+
+/* Panden samenvoegen tot een paar meshes (snel tekenen) */
+function dsmGroup(T, rings, dsm, gz, mats, own) {
+  var acc = { pos: [], roof: [], steep: [], wall: [], lines: [] };
+  rings.forEach(function (ring) { try { dsmBuildingMesh(T, ring, dsm, gz, viz.rect, acc); } catch (e) {} });
+  var g = new T.Group();
+  if (acc.pos.length) {
+    var posAttr = new T.Float32BufferAttribute(acc.pos, 3);
+    var uvAttr = new T.Float32BufferAttribute(aerialUv(acc.pos), 2);
+    var all = new T.BufferGeometry();
+    all.setAttribute("position", posAttr);
+    all.setIndex(acc.roof.concat(acc.steep));
+    all.computeVertexNormals();
+    var nAttr = all.getAttribute("normal");
+    [[acc.roof, own ? mats.roof : mats.nbRoof], [acc.steep, own ? mats.wall : mats.nbWall]].forEach(function (x) {
+      if (!x[0].length) return;
+      var geo = new T.BufferGeometry();
+      geo.setAttribute("position", posAttr);
+      geo.setAttribute("normal", nAttr);
+      geo.setAttribute("uv", uvAttr);
+      geo.setIndex(x[0]);
+      var m = new T.Mesh(geo, x[1]);
+      m.castShadow = true; m.receiveShadow = true;
+      g.add(m);
+    });
+  }
+  if (acc.wall.length) g.add(meshFromPos(T, acc.wall, own ? mats.wall : mats.nbWall, false));
+  if (acc.lines.length) {
+    var lg = new T.BufferGeometry();
+    lg.setAttribute("position", new T.Float32BufferAttribute(acc.lines, 3));
+    g.add(new T.LineSegments(lg, own ? mats.line : mats.nbLine));
+  }
+  return g;
+}
+function dsmGroundLevel() {
+  if (viz.bag3d && viz.bag3d.groundNap !== null && isFinite(viz.bag3d.groundNap)) return viz.bag3d.groundNap;
+  var d = viz.dsm, vals = [];
+  for (var i = 0; i < d.data.length; i += 7) if (!isNaN(d.data[i])) vals.push(d.data[i]);
+  vals.sort(function (a, b) { return a - b; });
+  return vals.length ? vals[Math.floor(vals.length * 0.05)] : 0;
+}
+
 /* Kleinste omsluitende rechthoek van de plattegrond (RD): lengte, breedte, middelpunt, richting */
 function bagRect(ringLonLat) {
   if (!ringLonLat || ringLonLat.length < 4) return null;
-  var pts = ringLonLat.slice(0, -1).map(function (c) { var r = wgsToRd(c[1], c[0]); return [r.x, r.y]; });
+  var pts = ringLonLat.slice(0, -1).map(function (c) { return [c[0], c[1]]; });
   var best = null;
   for (var i = 0; i < pts.length; i++) {
     var a = pts[i], b = pts[(i + 1) % pts.length];
@@ -5413,7 +5741,7 @@ function vizParams(projId) {
   var front = [0, 1, 2, 3].indexOf(+m.front) !== -1 && m.front !== "" && m.front !== null && m.front !== undefined ? +m.front : autoF;
   var isSet = function (v) { return v !== undefined && v !== null && v !== "" && v !== false; };
   var manual = ["length", "width", "eaves", "ridge", "roof", "ridgeTurn"].some(function (k) { return isSet(m[k]); }) || numOr(h.eaves) !== null || numOr(h.ridge) !== null;
-  var real = !manual && !!(b3 && b3.faces && b3.faces.length);
+  var real = !manual && !!((own && viz.dsm && viz.bag && viz.bag.ring) || (b3 && b3.faces && b3.faces.length));
   return { L: L, W: W, eaves: eaves, ridge: ridge, roof: roof, floors: floors, front: front, ridgeTurn: !!m.ridgeTurn, manual: manual, real: real };
 }
 
@@ -5498,9 +5826,10 @@ function vizSideHtml(projId) {
   };
   var order = facadeOrder(p.front);
   var facLen = function (fi) { return fi < 2 ? p.L : p.W; };
-  var hasModel = viz.projId === projId && viz.bag3d && viz.bag3d.faces && viz.bag3d.faces.length;
+  var hasModel = viz.projId === projId && ((viz.bag3d && viz.bag3d.faces && viz.bag3d.faces.length) || viz.dsm);
   var src = (viz.projId === projId && viz.loading) ? '<div class="viz-src">3D BAG laden…</div>' :
-    p.real ? '<div class="viz-src"><b>1-op-1 uit de 3D BAG.</b> Plattegrond uit de BAG; dakvorm en hoogtes gemeten met laserhoogtes (AHN). Pas je een maat aan, dan wordt het een eigen schets.</div>' :
+    p.real ? (viz.dsm ? '<div class="viz-src"><b>1-op-1 gemeten.</b> Plattegrond uit de BAG; dakvorm, dakkapellen en schoorstenen uit het AHN-hoogtebestand (laser, 50 cm); dakkleur uit de luchtfoto. Pas je een maat aan, dan wordt het een eigen schets.</div>'
+      : '<div class="viz-src"><b>1-op-1 uit de 3D BAG.</b> Plattegrond uit de BAG; dakvorm en hoogtes gemeten met laserhoogtes (AHN). Pas je een maat aan, dan wordt het een eigen schets.</div>') :
     p.manual ? '<div class="viz-src"><b>Eigen schets.</b> Getekend met de maten hieronder (vereenvoudigde dakvorm).</div>' :
     '<div class="viz-src"><b>Schets.</b> Voor dit pand is geen 3D-model beschikbaar; getekend met de BAG-plattegrond en de hoogtes hieronder.</div>';
   var own = viz.projId === projId;
@@ -5574,7 +5903,7 @@ function initViz(projId) {
   var token = ++viz.token;
   viz.projId = projId; viz.dest = dest; viz.loading = true;
   var cached = bldgCache[dest.toLowerCase()];
-  if (cached) { viz.bag = cached.bag; viz.bag3d = cached.bag3d; viz.others = cached.others || []; viz.rect = cached.rect; viz.nbData = cached.nbData || null; viz.addr = cached.addr || null; viz.autoFront = cached.autoFront === undefined ? null : cached.autoFront; viz.streetDist = cached.streetDist || null; }
+  if (cached) { viz.bag = cached.bag; viz.bag3d = cached.bag3d; viz.others = cached.others || []; viz.rect = cached.rect; viz.nbData = cached.nbData || null; viz.addr = cached.addr || null; viz.autoFront = cached.autoFront === undefined ? null : cached.autoFront; viz.streetDist = cached.streetDist || null; viz.dsm = cached.dsm || null; }
   vizOverlay("Pand opzoeken…");
   var loc = item.location && typeof item.location === "object" ? item.location : {};
   var ptP = (loc.address === dest && isFinite(loc.lat) && isFinite(loc.lon)) ? Promise.resolve({ lat: loc.lat, lon: loc.lon }) : geocode(dest);
@@ -5596,7 +5925,7 @@ function initViz(projId) {
     if (!el) return;
     buildScene(el, token);
     var vizMsg = !viz.bag ? "Pand niet gevonden in de BAG · standaardmaten gebruikt" :
-      (viz.bag3d && viz.bag3d.faces && viz.bag3d.faces.length ? "" : "Geen 3D-model gevonden · schets op basis van de BAG-plattegrond");
+      ((viz.bag3d && viz.bag3d.faces && viz.bag3d.faces.length) || viz.dsm ? "" : "Geen 3D-model gevonden · schets op basis van de BAG-plattegrond");
     vizOverlay(vizMsg);
     if (vizMsg) setTimeout(function () { if (token === viz.token) vizOverlay(""); }, 6000);
     if (prefs.vizNeighbours !== false) showNeighbours(true);
@@ -5632,7 +5961,12 @@ function loadBuildingData(dest, pt, token) {
         bldgCache[key].autoFront = viz.autoFront;
         bldgCache[key].streetDist = viz.streetDist;
       }).catch(function () {});
-      return Promise.all([b3P, stP]);
+      var dsmP = fetchDsm(viz.rect).then(function (d) {
+        if (token !== viz.token) return;
+        viz.dsm = d;
+        bldgCache[key].dsm = d;
+      }).catch(function () {});
+      return Promise.all([b3P, stP, dsmP]);
     });
   }).catch(function () {
     if (token !== viz.token) return;
@@ -5780,7 +6114,7 @@ function buildScene(el, token) {
     var s = state.size;
     var reach = (state.neighbours && state.neighbours.visible) ? Math.max(45, s * 2.6) : s * 1.6 + 6;
     var d = s * 2 + 14;
-    sun.position.set(-0.55 * d, 1.05 * d, 0.7 * d);
+    sun.position.set(-0.6 * d, 0.78 * d, 0.75 * d);
     sun.target.position.set(0, 0, 0);
     var sc = sun.shadow.camera;
     sc.left = sc.bottom = -reach; sc.right = sc.top = reach; sc.near = 0.5; sc.far = d * 3 + 60;
@@ -5941,6 +6275,7 @@ function addEdgeLines(T, g, mats, angle) {
 
 /* 1-op-1: de echte gevels en dakvlakken uit de 3D BAG, zonder ramen of deuren */
 function buildRealBuilding(T, mats) {
+  if (viz.dsm && viz.bag && viz.bag.ring) return dsmGroup(T, [viz.bag.ring], viz.dsm, dsmGroundLevel(), mats, true);
   var g = new T.Group();
   var r = viz.rect, b3 = viz.bag3d;
   var gz = b3.groundNap;
@@ -6160,7 +6495,7 @@ function neighbourGeometry(T, data) {
   } else {
     // Alleen plattegronden (BAG): als blok optrekken tot ca. 6,5 m
     data.rings.forEach(function (ring) {
-      var xy = ring.slice(0, -1).map(function (c) { var q = wgsToRd(c[1], c[0]); return [q.x - r.cx, -(q.y - r.cy)]; });
+      var xy = ring.slice(0, -1).map(function (c) { return [c[0] - r.cx, -(c[1] - r.cy)]; });
       var hgt = 6.5;
       var top = xy.map(function (q) { return new T.Vector3(q[0], hgt, q[1]); });
       var area = 0;
@@ -6203,6 +6538,19 @@ function showNeighbours(on) {
     viz.three.neighbours = grp;
     viz.three.updateSun();
   };
+  if (viz.dsm && viz.others && viz.others.length) {
+    var H2 = DSM_HALF - 3, rr = viz.rect;
+    var rings = viz.others.map(function (o) { return o.ring; }).filter(function (ring) {
+      var c = ringCentroid(ring);
+      return Math.abs(c[0] - rr.cx) < H2 && Math.abs(c[1] - rr.cy) < H2;
+    });
+    var grpD = dsmGroup(T, rings, viz.dsm, dsmGroundLevel(), st.mats, false);
+    grpD.visible = prefs.vizNeighbours !== false;
+    st.scene.add(grpD);
+    st.neighbours = grpD;
+    st.updateSun();
+    return;
+  }
   if (viz.nbData) return useData(viz.nbData);
   viz.nbLoading = true;
   refreshVizUi(viz.projId);
@@ -6251,7 +6599,7 @@ function destroyViz() {
   viz.token++;
   destroyEngines();
   viz.projId = ""; viz.dest = ""; viz.pt = null; viz.loading = false; viz.spinning = false;
-  viz.bag = null; viz.bag3d = null; viz.others = []; viz.rect = null; viz.nbData = null; viz.nbLoading = false; viz.addr = null; viz.autoFront = null; viz.streetDist = null;
+  viz.bag = null; viz.bag3d = null; viz.others = []; viz.rect = null; viz.nbData = null; viz.nbLoading = false; viz.addr = null; viz.autoFront = null; viz.streetDist = null; viz.dsm = null;
 }
 
 var vizRebuildTimer = null;
