@@ -1840,7 +1840,7 @@ var ermState = { loading: false, error: null, data: null, offline: false, newCou
 var APP_CONFIG = {
   title: "Kwaliteitshandboek",
   subtitle: "Monumentaal schilderwerk",
-  version: "4.1.0",
+  version: "4.1.1",
   calendarName: "Projecten · Kwaliteitshandboek"
 };
 var PREFS_KEY = "cobalt_kwaliteit_prefs_v1";
@@ -5866,9 +5866,30 @@ function archSplitParts(P, dsm, gz, rect) {
     var run = 0, k = dir > 0 ? 0 : med.length - 1;
     while (k >= 0 && k < med.length && (isNaN(med[k]) || med[k] < top - 1.8)) { run++; k += dir; }
     var lenRun = run * step;
-    if (lenRun >= 2 && lenRun <= (umax - umin) * 0.7) cuts.push(dir > 0 ? umin + lenRun : umax - lenRun);
+    if (lenRun >= 2 && lenRun <= (umax - umin) * 0.7) cuts.push({ u: dir > 0 ? umin + lenRun : umax - lenRun, dir: dir });
   });
   if (!cuts.length) return parts;
+  // de scheiding op een hoek van de plattegrond leggen: de hoek die de hoogtes het zuiverst scheidt
+  var vu = P.map(function (q) { return (q[0] - rect.cx) * ux + (q[1] - rect.cy) * uy; });
+  var lowLevel = top - 1.8;
+  cuts = cuts.map(function (c) {
+    var cost = function (u) {
+      var n = 0;
+      patch.pts.forEach(function (p, k2) {
+        var lowSide = c.dir > 0 ? us[k2] < u : us[k2] > u;
+        if (lowSide && p.h > lowLevel) n++;
+        if (!lowSide && p.h < lowLevel) n += 0.5;
+      });
+      return n;
+    };
+    var bestU = c.u, bc = cost(c.u);
+    vu.forEach(function (v) {
+      if (Math.abs(v - c.u) > 3 || v < umin + 1.5 || v > umax - 1.5) return;
+      var cv = cost(v);
+      if (cv <= bc * 1.15) { if (cv < bc || Math.abs(v - c.u) < Math.abs(bestU - c.u) + 0.01) { bc = Math.min(bc, cv); bestU = v; } }
+    });
+    return bestU;
+  });
   var out = [];
   var pieces = [P];
   cuts.forEach(function (cu) {
@@ -5891,9 +5912,29 @@ function archFitRoof(P, edges, patch, opts) {
   if (hs.length < 6) return null;
   var top = hs[Math.floor(hs.length * 0.93)], med = hs[hs.length >> 1];
   var planes = [];
-  edges.forEach(function (e) {
-    e.kind = "wall";
-    if (e.len < 2.2 || e.party) return;
+  // elk meetpunt hoort bij de dichtstbijzijnde gevel (zo valt een schilddak vanzelf in vlakken uiteen)
+  patch.pts.forEach(function (pt) {
+    var best = Infinity, bi = -1;
+    edges.forEach(function (e, k) {
+      var t = Math.max(0, Math.min(e.len, (pt.x - e.S[0]) * e.ux + (pt.y - e.S[1]) * e.uy));
+      var d = Math.hypot(e.S[0] + e.ux * t - pt.x, e.S[1] + e.uy * t - pt.y);
+      if (d < best) { best = d; bi = k; }
+    });
+    pt.ek = bi; pt.ed = best;
+  });
+  // nokhoogte zonder de punten bij een binnenmuur (daar kan het dak van het hoofdgebouw overhangen)
+  var outer = patch.pts.filter(function (p) { return p.ek >= 0 && !edges[p.ek].internal && !edges[p.ek].party; });
+  if (outer.length >= patch.pts.length * 0.5 && outer.length >= 6) {
+    var ho = outer.map(function (p) { return p.h; }).sort(function (a, b) { return a - b; });
+    top = Math.min(top, ho[Math.floor(ho.length * 0.93)]);
+    med = ho[ho.length >> 1];
+  }
+  var round5 = function (s) {
+    var deg = Math.round(Math.atan(Math.min(s, 3.2)) * 180 / Math.PI / 5) * 5;
+    return Math.tan(Math.max(15, Math.min(75, deg)) * Math.PI / 180);
+  };
+  // 1. profiel loodrecht op de gevel (werkt goed voor zadel- en mansardedaken)
+  var profileFit = function (e) {
     var prof = [];
     for (var d = 0.35; d <= 7; d += 0.25) {
       var vals = [];
@@ -5906,26 +5947,110 @@ function archFitRoof(P, edges, patch, opts) {
       vals.sort(function (a, b) { return a - b; });
       prof.push([d, vals[vals.length >> 1]]);
     }
-    if (prof.length < 3) return;
+    if (prof.length < 3) return null;
     var h0 = prof[0][1];
-    if (h0 >= top - 0.4) return;
-    if (opts && opts.skipLow && h0 < med - 2.2 && prof[prof.length - 1][1] - h0 < 0.8) return;
+    if (h0 >= top - 0.4) return null;
+    // een dakvlak begint bij de muur te stijgen; eerst plat en dan omhoog is een ander bouwdeel
+    var h16 = null;
+    for (var q16 = 0; q16 < prof.length; q16++) if (prof[q16][0] >= 1.6) { h16 = prof[q16][1]; break; }
+    if (h16 !== null && h16 - h0 < 0.25) return null;
+    if (opts && opts.skipLow && h0 < med - 2.2 && prof[prof.length - 1][1] - h0 < 0.8) return null;
     var fit = [];
     for (var k = 0; k < prof.length; k++) { fit.push(prof[k]); if (prof[k][1] >= top - 0.3) break; }
-    if (fit.length < 2) return;
+    if (fit.length < 2) return null;
     var n = fit.length, sx = 0, sy = 0, sxx = 0, sxy = 0;
     fit.forEach(function (q) { sx += q[0]; sy += q[1]; sxx += q[0] * q[0]; sxy += q[0] * q[1]; });
     var s = (n * sxy - sx * sy) / ((n * sxx - sx * sx) || 1e-9), a = (sy - s * sx) / n;
-    if (!(s > 0.15)) return;
-    s = Math.min(s, 3.2);
-    // nette hellingen: afronden op 5 graden
-    var deg = Math.round(Math.atan(s) * 180 / Math.PI / 5) * 5;
-    s = Math.tan(Math.max(15, Math.min(75, deg)) * Math.PI / 180);
+    if (!(s > 0.15)) return null;
+    return { s: s, a: a };
+  };
+  // 2. vlak door de eigen meetpunten van de gevel, robuust (schoorsteen, dakraam en ruis vallen weg)
+  var regionFit = function (e, k) {
+    var own = patch.pts.filter(function (p) { return p.ek === k && p.ed > 0.3 && p.h < top - 0.1 && p.h > 1.5; });
+    if (own.length < 8) return null;
+    var use = own, s = 0, a = 0;
+    for (var it = 0; it < 4; it++) {
+      var n = use.length, sx = 0, sy = 0, sxx = 0, sxy = 0;
+      use.forEach(function (p) { sx += p.ed; sy += p.h; sxx += p.ed * p.ed; sxy += p.ed * p.h; });
+      s = (n * sxy - sx * sy) / ((n * sxx - sx * sx) || 1e-9); a = (sy - s * sx) / n;
+      var res = own.map(function (p) { return Math.abs(p.h - (a + s * p.ed)); });
+      var sorted = res.slice().sort(function (x, y) { return x - y; });
+      var lim = Math.max(0.25, 2.5 * sorted[sorted.length >> 1]);
+      use = own.filter(function (p, i) { return res[i] < lim; });
+      if (use.length < 6) return null;
+    }
+    var spread = Math.max.apply(null, use.map(function (p) { return p.ed; })) - Math.min.apply(null, use.map(function (p) { return p.ed; }));
+    if (use.length < own.length * 0.6 || spread < 1.2 || !(s > 0.25)) return null;
+    return { s: s, a: a };
+  };
+  edges.forEach(function (e, k) {
+    e.kind = "wall";
+    if (e.len < 2.2 || e.party) return;
+    var r = profileFit(e), via = "profiel";
+    if (!r) { r = regionFit(e, k); via = "vlak"; }
+    if (!r) return;
     e.kind = "slope";
-    planes.push({ e: e, h: Math.max(2.4, Math.round(a * 10) / 10), s: s });
+    planes.push({ e: e, k: k, via: via, h: Math.max(2.4, Math.round(r.a * 10) / 10), s: r.s });
   });
+  // schilddak: de kopse vlakken hebben dezelfde goothoogte als de langsvlakken; helling opnieuw passen
+  var prof = planes.filter(function (p) { return p.via === "profiel"; });
+  if (prof.length) {
+    var eaves = prof.map(function (p) { return p.h; }).sort(function (a, b) { return a - b; });
+    var ref = eaves[eaves.length >> 1];
+    planes.forEach(function (p) {
+      if (p.via !== "vlak" || Math.abs(p.h - ref) > 1.5) return;
+      var num = 0, den = 0;
+      patch.pts.forEach(function (q) { if (q.ek === p.k && q.ed > 0.3 && q.h < top - 0.1 && q.h > ref) { num += q.ed * (q.h - ref); den += q.ed * q.ed; } });
+      if (den > 0 && num / den > 0.25) { p.h = ref; p.s = num / den; }
+    });
+  }
+  // samen bijstellen: alle vlakken tegelijk zo passen dat het dak op alle meetpunten zo goed mogelijk aansluit
+  var fitPts = patch.pts.filter(function (p) { return p.ek >= 0 && !edges[p.ek].internal && p.ed > 0.4; });
+  if (fitPts.length >= 20 && planes.length) {
+    var hsF = fitPts.map(function (p) { return p.h; }).sort(function (x, y) { return x - y; });
+    var err = function (pl, tp) {
+      var sum = 0;
+      for (var i = 0; i < fitPts.length; i++) {
+        var q = fitPts[i], h = tp;
+        for (var j = 0; j < pl.length; j++) { var v = pl[j].h + pl[j].s * ((q.x - pl[j].e.S[0]) * pl[j].e.nx + (q.y - pl[j].e.S[1]) * pl[j].e.ny); if (v < h) h = v; }
+        sum += Math.min(1.5, Math.abs(q.h - h));
+      }
+      return sum;
+    };
+    var tops = [0.9, 0.93, 0.96, 0.98].map(function (f) { return hsF[Math.floor(hsF.length * f)]; });
+    var bestE = err(planes, top);
+    tops.forEach(function (tp) { var e2 = err(planes, tp); if (e2 < bestE) { bestE = e2; top = tp; } });
+    for (var it = 0; it < 3; it++) {
+      planes.forEach(function (p) {
+        var h0 = p.h, s0 = p.s, bh = h0, bs = s0;
+        // een gemeten profiel ligt al goed: alleen fijn bijstellen; een vlak-schatting mag verder schuiven
+        if (p.via === "profiel") return; // een gemeten profiel blijft zoals het is
+        if (p.d00 === undefined) { p.d00 = Math.atan(s0) * 180 / Math.PI; p.h00 = h0; }
+        var wide = true;
+        var dMin = wide ? 15 : Math.max(15, p.d00 - 8), dMax = wide ? 80 : Math.min(80, p.d00 + 8), hR = wide ? 1.2 : 0.4;
+        for (var deg = dMin; deg <= dMax + 0.01; deg += 2.5) {
+          p.s = Math.tan(deg * Math.PI / 180);
+          for (var dh = -hR; dh <= hR + 0.01; dh += 0.1) {
+            p.h = p.h00 + dh;
+            var e3 = err(planes, top);
+            if (e3 < bestE - 1e-6) { bestE = e3; bh = p.h; bs = p.s; }
+          }
+        }
+        p.h = bh; p.s = bs;
+      });
+      // een vlak dat niets bijdraagt (topgevel) weglaten
+      for (var d = planes.length - 1; d >= 0; d--) {
+        var rest = planes.slice(0, d).concat(planes.slice(d + 1));
+        if (!rest.length) continue;
+        var e4 = err(rest, top);
+        if (e4 < bestE) { planes = rest; bestE = e4; }
+      }
+      tops.forEach(function (tp) { var e5 = err(planes, tp); if (e5 < bestE) { bestE = e5; top = tp; } });
+    }
+  }
+  planes.forEach(function (p) { p.s = round5(p.s); });
   top = Math.max(2.6, Math.round(top * 10) / 10);
-  planes.forEach(function (p) { if (p.h > top - 0.3) p.h = top - 0.3; });
+  planes.forEach(function (p) { p.h = Math.max(2.4, Math.round(p.h * 10) / 10); if (p.h > top - 0.3) p.h = top - 0.3; });
   return { top: top, planes: planes };
 }
 function archPlaneH(p, x, y) { return p.cap ? p.h : p.h + p.s * ((x - p.e.S[0]) * p.e.nx + (y - p.e.S[1]) * p.e.ny); }
@@ -5934,6 +6059,57 @@ function archRoofH(roof, x, y) {
   roof.planes.forEach(function (p) { h = Math.min(h, archPlaneH(p, x, y)); });
   return h;
 }
+/* Plat volgens de hoogtemeting, maar de (nieuwere) luchtfoto laat losse dakvlakken zien: dan is het dak
+   vernieuwd. Elk vlak van een schilddak krijgt een eigen helderheid door de zon; dat wordt hier getoetst. */
+function archAerialHip(P, edges, roof, ctx) {
+  var img = ctx.aerial, r = ctx.rect;
+  if (!img || !r) return null;
+  var free = edges.filter(function (e) { return !e.party && !e.internal && e.len >= 2.2; });
+  if (free.length < 2) return null;
+  var s = Math.tan(35 * Math.PI / 180), eave = Math.max(2.4, roof.top);
+  var cand = { top: eave + 20, planes: free.map(function (e) { return { e: e, h: eave, s: s, via: "luchtfoto" }; }) };
+  var regs = archRoofRegions(P, cand).filter(function (rg) { return !rg.plane.cap; });
+  if (regs.length < 2) return null;
+  var H = AERIAL_HALF, PX = img.width;
+  var lumAt = function (x, y) {
+    var u = Math.floor((x - (r.cx - H)) / (2 * H) * PX), v = Math.floor(((r.cy + H) - y) / (2 * H) * PX);
+    if (u < 0 || v < 0 || u >= PX || v >= PX) return NaN;
+    var k = (v * PX + u) * 4;
+    return 0.299 * img.data[k] + 0.587 * img.data[k + 1] + 0.114 * img.data[k + 2];
+  };
+  var all = [], stats = [];
+  regs.forEach(function (rg) {
+    var ring = rg.poly.concat([rg.poly[0]]), vals = [];
+    var minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
+    rg.poly.forEach(function (q) { minx = Math.min(minx, q[0]); maxx = Math.max(maxx, q[0]); miny = Math.min(miny, q[1]); maxy = Math.max(maxy, q[1]); });
+    for (var x = minx; x <= maxx; x += 0.2) for (var y = miny; y <= maxy; y += 0.2) {
+      if (!pointInRing(x, y, ring)) continue;
+      // niet vlak bij een rand (hoekkeper, goot)
+      var near = false;
+      for (var k = 0; k < rg.poly.length && !near; k++) {
+        var A = rg.poly[k], C = rg.poly[(k + 1) % rg.poly.length], dx = C[0] - A[0], dy = C[1] - A[1], L2 = dx * dx + dy * dy || 1e-9;
+        var t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (y - A[1]) * dy) / L2));
+        if (Math.hypot(A[0] + t * dx - x, A[1] + t * dy - y) < 0.45) near = true;
+      }
+      if (near) continue;
+      var l = lumAt(x, y);
+      if (isFinite(l)) { vals.push(l); all.push(l); }
+    }
+    if (vals.length < 12) return;
+    vals.sort(function (a, b) { return a - b; });
+    var m = vals[vals.length >> 1], q1 = vals[Math.floor(vals.length * 0.25)], q3 = vals[Math.floor(vals.length * 0.75)];
+    stats.push({ m: m, iqr: q3 - q1 });
+  });
+  if (stats.length < 2 || all.length < 30) return null;
+  all.sort(function (a, b) { return a - b; });
+  var iqrAll = all[Math.floor(all.length * 0.75)] - all[Math.floor(all.length * 0.25)];
+  var ms = stats.map(function (q) { return q.m; });
+  var spread = Math.max.apply(null, ms) - Math.min.apply(null, ms);
+  var within = stats.reduce(function (a, q) { return a + q.iqr; }, 0) / stats.length;
+  if (spread < 22 || within > iqrAll * 0.7) return null;
+  return cand;
+}
+
 /* Dakvlakken als nette veelhoeken: elk vlak waar het het laagst is (zo ontstaan nok, hoekkepers en plat) */
 function archRoofRegions(P, roof) {
   var all = roof.planes.concat([{ cap: true, h: roof.top, s: 0 }]);
@@ -6015,6 +6191,10 @@ function archDesign(T, B, P, ctx) {
   });
   var roof = archFitRoof(P, edges, patch, { skipLow: !ctx.detail });
   if (!roof) return null;
+  if (ctx.detail && ctx.aerial && !roof.planes.length) {
+    var hip = archAerialHip(P, edges, roof, ctx);
+    if (hip) { roof = hip; roof.fromAerial = true; }
+  }
   var regions = archRoofRegions(P, roof);
   var rh = function (x, y) { return archRoofH(roof, x, y); };
   var detail = ctx.detail;
@@ -6429,11 +6609,11 @@ function archOwnBuilding(T, ctx) {
   var infos = [], cands = [];
   parts.forEach(function (P, idx) {
     var ownRings = parts.filter(function (_, k) { return k !== idx; }).map(function (q) { return q.concat([q[0]]); });
-    var info = archDesign(T, B, P, { dsm: ctx.dsm, gz: ctx.gz, detail: true, neighbourRings: ctx.neighbourRings || [], ownRings: ownRings, rect: ctx.rect });
+    var info = archDesign(T, B, P, { dsm: ctx.dsm, gz: ctx.gz, detail: true, neighbourRings: ctx.neighbourRings || [], ownRings: ownRings, rect: ctx.rect, aerial: ctx.aerial });
     if (!info) return;
     infos.push(info);
-    archRoofFeatures(T, B, info, { dsm: ctx.dsm, rect: ctx.rect, windows: ctx.windows });
-    // geen vaste regel meer voor dakkapellen op mansardes: alleen wat de hoogtemeting laat zien (archRoofFeatures)
+    if (!info.roof.fromAerial) archRoofFeatures(T, B, info, { dsm: ctx.dsm, rect: ctx.rect, windows: ctx.windows });
+    if (!info.roof.fromAerial) archMansardDormers(B, info, ctx);
     archFacades(B, info, ctx, cands);
   });
   var slopePolys = [];
@@ -6977,7 +7157,7 @@ function vizSideHtml(projId) {
   var facLen = function (fi) { return fi < 2 ? p.L : p.W; };
   var hasModel = viz.projId === projId && ((viz.bag3d && viz.bag3d.faces && viz.bag3d.faces.length) || viz.dsm);
   var src = (viz.projId === projId && viz.loading) ? '<div class="viz-src">3D BAG laden…</div>' :
-    p.real ? (vizUseLod() ? '<div class="viz-src"><b>Ontworpen op het 3D BAG-model</b> (gemiddeld ' + Math.round(viz.bag3d.rmse22 * 100) + ' cm afwijking van de laserhoogtes). Plattegrond, dakvlakken, aanbouw en garage uit de meting; dakkleur en zonnepanelen uit de luchtfoto. Gevelmateriaal is te kiezen; ramen en deuren worden alleen getekend zoals je ze per gevel invult.</div>' : viz.dsm ? '<div class="viz-src"><b>Ontworpen op de meetgegevens.</b> Plattegrond uit de BAG; hoogtes, dakhellingen, dakkapellen, schoorstenen en aanbouw afgeleid uit het AHN-hoogtebestand; dakkleur en zonnepanelen uit de luchtfoto. Ramen en deuren alleen zoals je ze per gevel invult. Pas je een maat aan, dan wordt het een eigen schets.</div>'
+    p.real ? (vizUseLod() ? '<div class="viz-src"><b>Ontworpen op het 3D BAG-model</b> (gemiddeld ' + Math.round(viz.bag3d.rmse22 * 100) + ' cm afwijking van de laserhoogtes). Plattegrond, dakvlakken, aanbouw en garage uit de meting; dakkleur en zonnepanelen uit de luchtfoto. Gevelmateriaal is te kiezen; ramen en deuren worden alleen getekend zoals je ze per gevel invult.</div>' : viz.dsm ? '<div class="viz-src"><b>Ontworpen op de meetgegevens.</b> Plattegrond uit de BAG; hoogtes, dakhellingen, dakkapellen, schoorstenen en aanbouw afgeleid uit het AHN-hoogtebestand; dakkleur en zonnepanelen uit de luchtfoto. Is een dak na de hoogtemeting vernieuwd (plat in de meting, dakvlakken op de nieuwere luchtfoto), dan volgt het model de luchtfoto. Ramen en deuren alleen zoals je ze per gevel invult. Pas je een maat aan, dan wordt het een eigen schets.</div>'
       : '<div class="viz-src"><b>1-op-1 uit de 3D BAG.</b> Plattegrond uit de BAG; dakvorm en hoogtes gemeten met laserhoogtes (AHN). Pas je een maat aan, dan wordt het een eigen schets.</div>') :
     p.manual ? '<div class="viz-src"><b>Eigen schets.</b> Getekend met de maten hieronder (vereenvoudigde dakvorm).</div>' :
     '<div class="viz-src"><b>Schets.</b> Voor dit pand is geen 3D-model beschikbaar; getekend met de BAG-plattegrond en de hoogtes hieronder.</div>';
