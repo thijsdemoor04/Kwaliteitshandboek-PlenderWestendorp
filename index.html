@@ -1094,6 +1094,8 @@ button.proj-autosave-pill:hover{border-color:var(--line);}
 :root[data-theme="donker"][data-accent="inkt"],:root[data-theme="donker"]:not([data-accent]){--accent:#E7E8EA;--on-accent:#111316;}
 .wrap{zoom:var(--zoom);}
 :root[data-motion="off"] *{transition:none !important;animation:none !important;}
+:root[data-motion="off"] *:active{transform:none !important;}
+:root[data-motion="off"] .dc:hover,:root[data-motion="off"] .proj-row-btn:hover,:root[data-motion="off"] .route-item:hover{transform:none;}
 body{transition:background .25s,color .25s;}
 input,select,textarea,button{color:inherit;}
 .proj-pdf-frame,.totp-qr-only,.totp-secret{background:#fff;color:#111;}
@@ -1939,7 +1941,7 @@ var DEFAULT_PREFS = {
   theme: "klassiek",
   accent: "inkt",
   zoom: 1,
-  motion: true,
+  anim: false, // animaties standaard uit (sinds 7-12-2026; oude instelling "motion" telt niet meer)
   avatarColor: "#2563a8",
   startView: "d",
   startAddress: "Betonstraat 7, Kampen",
@@ -2051,7 +2053,7 @@ function applyPrefs() {
   var root = document.documentElement;
   root.setAttribute("data-theme", prefs.theme || "klassiek");
   root.setAttribute("data-accent", prefs.accent || "inkt");
-  root.setAttribute("data-motion", prefs.motion ? "on" : "off");
+  root.setAttribute("data-motion", prefs.anim ? "on" : "off");
   root.style.setProperty("--zoom", String(prefs.zoom || 1));
   var meta = document.getElementById("meta-theme-color");
   if (meta) {
@@ -2322,7 +2324,7 @@ function settingsView() {
     [[0.9, "Compact"], [1, "Normaal"], [1.1, "Groot"], [1.25, "Extra groot"]].map(function (z) {
       return '<button type="button" class="' + (+prefs.zoom === z[0] ? 'on' : '') + '" data-pref="zoom" data-val="' + z[0] + '">' + z[1] + '</button>';
     }).join("") + '</div></div>' +
-    '<label class="toggle">Animaties en overgangen<input type="checkbox" data-pref-toggle="motion"' + (prefs.motion ? ' checked' : '') + '></label>' +
+    '<label class="toggle">Animaties en overgangen<input type="checkbox" data-pref-toggle="anim"' + (prefs.anim ? ' checked' : '') + '></label>' +
     '<div class="btn-row"><button type="button" class="btn" id="prefs-reset">Standaardweergave herstellen</button></div>' +
     '</div>';
 
@@ -5477,12 +5479,12 @@ function runTravel(projId, mode) {
         setOverlay("");
         placeMarkers(map);
         var cam = cameraForRoutes(map);
-        var fast = mode !== "intro" || !prefs.motion;
+        var fast = mode !== "intro" || !prefs.anim;
         map.flyTo({
           center: cam.center, zoom: cam.zoom, pitch: cam.pitch, bearing: cam.bearing,
           duration: fast ? 750 : 1500, curve: 1.25, essential: true
         });
-        setTimeout(function () { animateDraw(map, runId, prefs.motion ? 900 : 0); }, fast ? 150 : 550);
+        setTimeout(function () { animateDraw(map, runId, prefs.anim ? 900 : 0); }, fast ? 150 : 550);
         refreshTravelUi(projId);
       });
     }).catch(function (err) {
@@ -9937,7 +9939,7 @@ function go(v) {
 var TAP_SEL = ".btn,.btn-dark,.dash-sw-btn,.erm-bar,.seg button,.theme-tile,.proj-tab";
 var lastTap = null;
 function tapAllowed() {
-  if (!prefs.motion) return false;
+  if (!prefs.anim) return false;
   try { if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false; } catch (e) {}
   return true;
 }
@@ -9971,7 +9973,7 @@ var animFlags = {};
 function animOnce(key) {
   if (!animFlags[key]) return false;
   animFlags[key] = false;
-  return !!prefs.motion;
+  return !!prefs.anim;
 }
 var lastNavKey = "";
 function navKey() {
@@ -9979,7 +9981,7 @@ function navKey() {
 }
 function animateSub() {
   var el = document.getElementById("v");
-  if (!el || !prefs.motion || view === "p" || el.classList.contains("view-enter")) return;
+  if (!el || !prefs.anim || view === "p" || el.classList.contains("view-enter")) return;
   el.classList.remove("sub-enter");
   void el.offsetWidth;
   el.classList.add("sub-enter");
@@ -9987,7 +9989,7 @@ function animateSub() {
 
 function animateView() {
   var el = document.getElementById("v");
-  if (!el || !prefs.motion) return;
+  if (!el || !prefs.anim) return;
   el.classList.remove("view-enter", "sub-enter");
   void el.offsetWidth;
   el.classList.add("view-enter");
@@ -10446,7 +10448,7 @@ document.addEventListener("click", function (e) {
       go("s");
       setTimeout(function () {
         var setEl = document.getElementById("set-" + d.gotoSet);
-        if (setEl) setEl.scrollIntoView({ behavior: prefs.motion ? "smooth" : "auto", block: "start" });
+        if (setEl) setEl.scrollIntoView({ behavior: prefs.anim ? "smooth" : "auto", block: "start" });
       }, 60);
       return;
     }
