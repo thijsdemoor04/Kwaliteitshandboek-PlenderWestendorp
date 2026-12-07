@@ -1116,6 +1116,7 @@ input,select,textarea,button{color:inherit;}
 .sync-pill.error .sync-dot{background:var(--todo);}
 .sync-pill.error{border-color:var(--todo);}
 .sync-pill.offline .sync-dot{background:var(--hold);}
+.sync-pill.live .sync-dot{background:#2e9d5b;box-shadow:0 0 0 3px rgba(46,157,91,.18);}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
 
 /* Weergave-overgang */
@@ -1605,6 +1606,11 @@ input,select,textarea,button{color:inherit;}
         <input id="login-totp-input" type="text" inputmode="numeric" pattern="[0-9 ]*" maxlength="8" autocomplete="one-time-code" placeholder="Bijv. 123456">
       </div>
 
+      <div id="register-code-box" style="display:none;flex-direction:column;gap:8px;">
+        <label for="register-code-input">Registratiecode (krijg je van de beheerder)</label>
+        <input id="register-code-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Registratiecode">
+      </div>
+
       <div id="register-totp-section" class="totp-box" style="display:none;">
         <div style="font-size:13.5px;font-weight:700;color:var(--ink);">
           Authenticator verplicht (Google Authenticator / iPhone / Samsung)
@@ -1645,7 +1651,6 @@ input,select,textarea,button{color:inherit;}
 <div id="cmdk-root"></div>
 <script>
 var HANDBOOK_WORKER_API = "https://kwaliteit-account-data.thijsdemoor.workers.dev";
-var AUTH_API = "https://kwaliteit-auth-code.thijsdemoor.workers.dev";
 var ACCOUNT_DATA_API = HANDBOOK_WORKER_API;
 var ERM_API = "https://erm-updates.thijsdemoor.workers.dev";
 var SHARED_SCOPE = "shared_handbook_v1";
@@ -2074,9 +2079,10 @@ function renderSyncPill() {
     warn: "Server-update nodig",
     local: "Alleen lokaal"
   };
-  pill.className = "sync-pill " + (st === "warn" ? "error" : st);
-  txt.textContent = labels[st] || st;
+  pill.className = "sync-pill " + (st === "warn" ? "error" : st) + (st === "ok" && liveIsUp() ? " live" : "");
+  txt.textContent = (st === "ok" && liveIsUp()) ? "Live" : (labels[st] || st);
   pill.title = (syncState.message ? syncState.message + " · " : "") +
+    (liveIsUp() ? ("Live verbonden: wijzigingen van anderen verschijnen direct" + (live.online.length ? " · Nu online: " + live.online.join(", ") : "") + " · ") : "") +
     (syncState.lastOkAt ? ("Laatst gesynchroniseerd: " + fmtTime(syncState.lastOkAt)) : "Nog niet gesynchroniseerd") +
     " · Klik om nu te synchroniseren";
 }
@@ -2245,7 +2251,12 @@ function settingsView() {
     }).join("") + '</div></div>' +
     '<label class="toggle">Ingelogd blijven op dit apparaat<input type="checkbox" id="remember-toggle"' + (remembered ? ' checked' : '') + '></label>' +
     '<div class="btn-row"><button type="button" class="btn" id="settings-logout">Uitloggen</button></div>' +
-    '<p class="note-mini">Wachtwoord wijzigen of de authenticator opnieuw koppelen kan pas als de auth-worker daar een functie voor krijgt.</p></div>';
+    '<details class="acct-pw"><summary style="cursor:pointer;font-weight:700;margin-top:10px;">Wachtwoord wijzigen</summary>' +
+    '<div class="proj-field"><label for="pw-old">Huidig wachtwoord</label><input type="password" id="pw-old" autocomplete="current-password"></div>' +
+    '<div class="proj-field"><label for="pw-new">Nieuw wachtwoord (minimaal 8 tekens)</label><input type="password" id="pw-new" autocomplete="new-password"></div>' +
+    '<div class="btn-row"><button type="button" class="btn" data-acct="change_password">Wachtwoord opslaan</button></div>' +
+    '<p class="note-mini">Na het wijzigen word je op je andere apparaten uitgelogd.</p></details>' +
+    '<p class="note-mini">Authenticator kwijt of wachtwoord vergeten? Vraag de beheerder je account te verwijderen en maak daarna opnieuw een account aan met dezelfde naam.</p></div>';
 
   var agenda = '<div class="set-card"><h3>Agenda koppelen</h3>' +
     '<p class="hint">Open een project en gebruik bij de datums de knoppen <strong>Outlook</strong>, <strong>Google Agenda</strong> of <strong>.ics</strong>. De einddatum van dat project komt dan als hele-dag-afspraak in je agenda, met de werklocatie erbij.</p>' + '</div>';
@@ -3491,6 +3502,112 @@ function saveLocal() {
   }
 }
 
+/* ---------- Live samenwerken (WebSocket naar de Durable Object van de worker) ----------
+ * Zodra iemand iets opslaat stuurt de server meteen een seintje naar alle andere open apps.
+ * Die halen dan direct de nieuwste stand op. Ben je zelf aan het typen, dan wacht de app tot je
+ * klaar bent (zodat je eigen invoer nooit wordt overschreven) en werkt daarna meteen bij.
+ * Valt de verbinding weg, dan verbindt de app automatisch opnieuw en haalt intussen elke 5 s op.
+ */
+var LIVE_CLIENT_ID = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+var live = { ws: null, up: false, retry: 0, retryTimer: null, pingTimer: null, lastMsgAt: 0, online: [], loadTimer: null, lastPollAt: 0, stopped: true };
+
+function liveIsUp() { return !!(typeof live !== "undefined" && live && live.ws && live.up); }
+
+function liveUrl() {
+  var base = ACCOUNT_DATA_API.trim().replace(/\/+$/, "").replace(/^http/i, "ws");
+  return base + "/live?client=" + encodeURIComponent(LIVE_CLIENT_ID) +
+    "&actor=" + encodeURIComponent(currentUser || "") +
+    (sessionToken ? "&token=" + encodeURIComponent(sessionToken) : "");
+}
+
+function startLive() {
+  if (!hasSync() || !currentUser || typeof WebSocket === "undefined") return;
+  if (!(FEATURES && FEATURES.live)) return;
+  if (live.ws && (live.ws.readyState === 0 || live.ws.readyState === 1)) return;
+  live.stopped = false;
+  clearTimeout(live.retryTimer);
+  var ws;
+  try { ws = new WebSocket(liveUrl()); } catch (e) { liveScheduleReconnect(); return; }
+  live.ws = ws;
+  ws.onopen = function () {
+    live.up = true;
+    live.retry = 0;
+    live.lastMsgAt = Date.now();
+    clearInterval(live.pingTimer);
+    live.pingTimer = setInterval(function () {
+      if (!live.ws || live.ws.readyState !== 1) return;
+      if (Date.now() - live.lastMsgAt > 65000) { try { live.ws.close(); } catch (e) {} return; }
+      try { live.ws.send("ping"); } catch (e) {}
+    }, 25000);
+    renderSyncPill();
+  };
+  ws.onmessage = function (ev) {
+    live.lastMsgAt = Date.now();
+    if (ev.data === "pong") return;
+    var msg;
+    try { msg = JSON.parse(ev.data); } catch (e) { return; }
+    if (!msg || !msg.type) return;
+    if (msg.type === "hello") {
+      if (Array.isArray(msg.online)) live.online = msg.online;
+      // Na (her)verbinden: alles ophalen wat we misschien gemist hebben
+      liveRequestLoad(0);
+      renderSyncPill();
+    } else if (msg.type === "presence") {
+      if (Array.isArray(msg.online)) live.online = msg.online;
+      renderSyncPill();
+    } else if (msg.type === "changed") {
+      if (msg.clientId && msg.clientId === LIVE_CLIENT_ID) return; // eigen wijziging, al verwerkt
+      liveRequestLoad(150);
+    }
+  };
+  ws.onclose = function (ev) {
+    if (live.ws === ws) { live.ws = null; live.up = false; }
+    if (ev && ev.code === 4001) liveRequestLoad(0); // toegang ingetrokken: de volgende ophaalactie logt uit
+    clearInterval(live.pingTimer);
+    renderSyncPill();
+    if (!live.stopped) liveScheduleReconnect();
+  };
+  ws.onerror = function () { try { ws.close(); } catch (e) {} };
+}
+
+function liveScheduleReconnect() {
+  clearTimeout(live.retryTimer);
+  if (live.stopped || !currentUser) return;
+  var wait = Math.min(30000, 1000 * Math.pow(2, Math.min(live.retry, 5))) + Math.floor(Math.random() * 500);
+  live.retry++;
+  live.retryTimer = setTimeout(function () {
+    if (document.visibilityState === "hidden") { live.retry = Math.max(0, live.retry - 1); liveScheduleReconnect(); return; }
+    if (navigator.onLine === false) { liveScheduleReconnect(); return; }
+    startLive();
+  }, wait);
+}
+
+function stopLive() {
+  live.stopped = true;
+  clearTimeout(live.retryTimer);
+  clearTimeout(live.loadTimer);
+  clearInterval(live.pingTimer);
+  var ws = live.ws;
+  live.ws = null;
+  live.up = false;
+  live.online = [];
+  if (ws) { try { ws.close(1000, "uitgelogd"); } catch (e) {} }
+}
+
+/* Nieuwe stand ophalen; als je zelf bezig bent (typen/opslaan) wordt het kort uitgesteld en opnieuw geprobeerd. */
+function liveRequestLoad(delay) {
+  clearTimeout(live.loadTimer);
+  live.loadTimer = setTimeout(function () {
+    if (!currentUser) return;
+    if (savingInFlight || saveQueued || projAutosaveTimer || hasAnyDirtyProjectDraft()) {
+      liveRequestLoad(1200);
+      return;
+    }
+    live.lastPollAt = Date.now();
+    loadAccountData(false);
+  }, delay || 0);
+}
+
 function hasSync() {
   return typeof ACCOUNT_DATA_API === "string" && /^https?:\/\//i.test(ACCOUNT_DATA_API.trim());
 }
@@ -3535,7 +3652,8 @@ function save(opts) {
       readByUser: readByUser,
       readIds: getUserReadIds(currentUser),
       logs: L,
-      updatedAt: lastUpdatedAt
+      updatedAt: lastUpdatedAt,
+      clientId: LIVE_CLIENT_ID
     })
   })
     .then(function (res) {
@@ -3759,6 +3877,8 @@ function setAuthMode(mode) {
   var loginTotpBox = document.getElementById("login-totp-box");
   var regTotpInp = document.getElementById("register-totp-input");
   regSec.style.display = mode === "register" ? "flex" : "none";
+  var regCodeBox = document.getElementById("register-code-box");
+  if (regCodeBox) regCodeBox.style.display = mode === "register" ? "flex" : "none";
   loginTotpBox.style.display = mode === "login" ? "flex" : "none";
   if (regTotpInp) regTotpInp.required = mode === "register";
   document.getElementById("login-error").textContent = "";
@@ -3812,14 +3932,11 @@ function requestNewTotpQr() {
   if (regenBtn) regenBtn.disabled = true;
 
   var nonce = Date.now() + "-" + Math.random().toString(36).slice(2, 10);
-  var sep = AUTH_API.indexOf("?") === -1 ? "?" : "&";
-  var url = AUTH_API.trim() + sep + "_t=" + encodeURIComponent(nonce);
-
-  return fetch(url, {
+  return fetch(ACCOUNT_DATA_API.trim(), {
     method: "POST",
     cache: "no-store",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "init_totp", username: username, issuer: "Monumentaal schilderwerk", nonce: nonce })
+    body: JSON.stringify({ action: "auth", payload: { action: "init_totp", username: username, nonce: nonce } })
   })
     .then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) { return { ok: res.ok, data: data }; });
@@ -3883,6 +4000,7 @@ function setUserName(name) {
   render();
   loadAccountData(true);
   fetchHealth().then(function () {
+    startLive();
     if (view === "s") render();
     setTimeout(migrateInlineDocs, 4000);
   });
@@ -4312,10 +4430,14 @@ function dataUrl(path) {
 
 function applyServerMeta(resp) {
   if (!resp || typeof resp !== "object") return;
-  if (resp.features && typeof resp.features === "object") FEATURES = resp.features;
+  if (resp.features && typeof resp.features === "object") {
+    FEATURES = resp.features;
+    if (FEATURES.live && currentUser && !live.ws) startLive();
+  }
   if (resp.version) WORKER_VER = resp.version;
   if (resp.ok && "myPrefs" in resp) adoptServerPrefs(resp.myPrefs);
   if (Array.isArray(resp.users)) knownUsersList = resp.users;
+  if (resp.regCode && typeof resp.regCode === "object") REG_CODE_INFO = resp.regCode;
   if (resp.me && resp.me.role && resp.me.role !== myRole) {
     myRole = resp.me.role;
     if (!isTypingInProjectEditor()) render();
@@ -4333,8 +4455,8 @@ function applyServerMeta(resp) {
 function sessionExpired(msg) {
   if (!currentUser) return;
   var text = msg || "Je sessie is verlopen. Log opnieuw in.";
-  if (tokenSource === "direct") {
-    text = "De server vraagt om beveiligd inloggen, maar de koppeling met de auth-worker werkt nog niet. Controleer de service binding AUTH_SERVICE in Cloudflare.";
+  if (!sessionToken || tokenSource === "direct") {
+    text = "De beveiliging is vernieuwd. Log opnieuw in. Heb je nog geen account in het nieuwe systeem? Kies 'Nieuw account aanmaken' en gebruik de registratiecode van de beheerder.";
   }
   logout();
   document.getElementById("login-error").textContent = text;
@@ -4636,24 +4758,90 @@ function remindersCard() {
     '</div>';
 }
 
+var ACCOUNT_LABELS = { actief: "Actief", geblokkeerd: "Geblokkeerd", geen: "Geen account" };
+
 function usersCard() {
   if (!isAdmin()) return '';
-  var list = knownUsersList.length ? knownUsersList : [{ user: currentUser, role: myRole, fixed: true }];
+  var list = knownUsersList.length ? knownUsersList : [{ user: currentUser, role: myRole, fixed: true, account: "actief" }];
+  var rc = (typeof REG_CODE_INFO === "object" && REG_CODE_INFO) || {};
   return '<div class="set-card"><h3>Gebruikers &amp; rollen</h3>' +
     '<p class="hint">' + Object.keys(ROLE_LABELS).map(function (k) { return '<strong>' + ROLE_LABELS[k] + ':</strong> ' + esc(ROLE_INFO[k]); }).join('<br>') + '</p>' +
     '<div class="user-list">' + list.map(function (u) {
-      return '<div class="user-row"><span class="avatar" style="background:#64748b;width:28px;height:28px;font-size:11px;">' + esc(initials(u.user)) + '</span>' +
-        '<span class="user-name">' + esc(u.user) + (u.user === currentUser ? ' <small>(jij)</small>' : '') + (u.lastLogin ? '<br><small>Laatst ingelogd ' + esc(fmtTime(u.lastLogin)) + '</small>' : '') + '</span>' +
+      var acc = u.account || "geen";
+      var me = u.user === currentUser;
+      var accHtml = '<small>Account: ' + esc(ACCOUNT_LABELS[acc] || acc) + '</small>';
+      var btns = '';
+      if (!me && acc !== "geen") {
+        btns = '<button type="button" class="btn" data-acct="user_block" data-target="' + esc(u.user) + '" data-blocked="' + (acc === "geblokkeerd" ? "0" : "1") + '">' + (acc === "geblokkeerd" ? "Toegang teruggeven" : "Blokkeren") + '</button>' +
+          '<button type="button" class="btn" data-acct="user_delete" data-target="' + esc(u.user) + '">Account verwijderen</button>';
+      }
+      return '<div class="user-row" style="flex-wrap:wrap;"><span class="avatar" style="background:' + (acc === "geblokkeerd" ? "#b91c1c" : "#64748b") + ';width:28px;height:28px;font-size:11px;">' + esc(initials(u.user)) + '</span>' +
+        '<span class="user-name">' + esc(u.user) + (me ? ' <small>(jij)</small>' : '') + '<br>' + accHtml + (u.lastLogin ? '<small> · laatst ingelogd ' + esc(fmtTime(u.lastLogin)) + '</small>' : '') + '</span>' +
         (u.fixed
           ? '<span class="dossier-pill ready" title="Vastgelegd in ADMIN_USERS van de worker">Beheerder (vast)</span>'
           : '<select class="p-sel" data-role-user="' + esc(u.user) + '">' + Object.keys(ROLE_LABELS).map(function (k) {
               return '<option value="' + k + '"' + (u.role === k ? ' selected' : '') + '>' + ROLE_LABELS[k] + '</option>';
             }).join("") + '</select>') +
+        (btns ? '<span class="btn-row" style="width:100%;margin:4px 0 0 38px;">' + btns + '</span>' : '') +
         '</div>';
     }).join("") + '</div>' +
-    (!FEATURES.auth ? '<p class="note-mini">Let op: zolang SESSION_SECRET niet is ingesteld in de worker, is de toegang niet beveiligd en zijn rollen te omzeilen.</p>' : '') +
-    '<p class="note-mini">Nieuwe collega\'s verschijnen hier zodra ze een keer zijn ingelogd. Standaardrol: Medewerker.</p>' +
+    '<p class="note-mini">Alleen mensen met de registratiecode kunnen een account aanmaken. Blokkeren of verwijderen werkt direct, ook op apparaten waar iemand nog is ingelogd. "Geen account" zijn namen uit de geschiedenis die nog geen account in het nieuwe systeem hebben.</p>' +
+    '<h3 style="margin-top:18px;">Registratiecode</h3>' +
+    '<p class="hint">' + (rc.set === false ? 'Er is nog <strong>geen</strong> registratiecode ingesteld: niemand kan een account aanmaken.' :
+      (rc.at ? 'Laatst gewijzigd door ' + esc(rc.by || "") + ' op ' + esc(fmtTime(rc.at)) + '.' : 'De code komt nu uit Cloudflare (REGISTRATION_CODE).')) +
+    ' Een nieuwe code geldt alleen voor nieuwe accounts; bestaande accounts blijven werken.</p>' +
+    '<div class="proj-field"><label for="regcode-new">Nieuwe registratiecode (minimaal 6 tekens, liefst langer)</label><input type="password" id="regcode-new" autocomplete="off" autocapitalize="off" spellcheck="false"></div>' +
+    '<div class="btn-row"><button type="button" class="btn" data-acct="set_regcode">Registratiecode opslaan</button></div>' +
     '</div>';
+}
+
+var REG_CODE_INFO = null;
+
+function accountAction(btn) {
+  var action = btn.dataset.acct;
+  var body = { action: action };
+  if (action === "change_password") {
+    body.oldPassword = (document.getElementById("pw-old") || {}).value || "";
+    body.newPassword = (document.getElementById("pw-new") || {}).value || "";
+    if (body.newPassword.length < 8) return toast("Kies een nieuw wachtwoord van minimaal 8 tekens.", { err: true });
+    try { body.remember = !!localStorage.getItem(SESSION_KEY); } catch (e) {}
+  } else if (action === "set_regcode") {
+    body.code = String((document.getElementById("regcode-new") || {}).value || "").trim();
+    if (body.code.length < 6) return toast("Kies een registratiecode van minimaal 6 tekens.", { err: true });
+  } else {
+    body.target = btn.dataset.target;
+    if (action === "user_block") body.blocked = btn.dataset.blocked === "1";
+    if (action === "user_delete" && !window.confirm("Account van " + body.target + " verwijderen? Diegene kan daarna alleen weer inloggen door opnieuw een account aan te maken met de registratiecode.")) return;
+  }
+  btn.disabled = true;
+  fetch(ACCOUNT_DATA_API.trim(), {
+    method: "POST",
+    cache: "no-store",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(body)
+  }).then(function (res) {
+    return res.json().catch(function () { return {}; }).then(function (d) {
+      if (res.status === 401) return sessionExpired();
+      if (!res.ok || !d.ok) throw new Error((d && d.error) || ("HTTP " + res.status));
+      if (action === "change_password") {
+        sessionToken = d.dataToken || sessionToken;
+        try {
+          if (localStorage.getItem(SESSION_KEY)) localStorage.setItem(SESSION_KEY, JSON.stringify({ user: currentUser, token: sessionToken, role: myRole, source: "proxy" }));
+        } catch (e) {}
+        stopLive(); startLive();
+        toast("Je wachtwoord is gewijzigd.");
+      } else {
+        applyServerMeta(d);
+        if (action === "set_regcode") toast("De nieuwe registratiecode is opgeslagen.");
+        else if (action === "user_delete") toast("Account van " + body.target + " is verwijderd.");
+        else toast(body.blocked ? body.target + " is geblokkeerd." : body.target + " heeft weer toegang.");
+      }
+      if (view === "s") render();
+    });
+  }).catch(function (err) {
+    btn.disabled = false;
+    toast("Mislukt: " + err.message, { err: true });
+  });
 }
 
 function serverStatusHtml() {
@@ -4662,7 +4850,7 @@ function serverStatusHtml() {
     return '<div class="feat-row"><i class="dot" style="background:' + (on ? 'var(--done)' : 'var(--hold)') + '"></i><span>' + label + '</span><small>' + (on ? 'aan' : offText) + '</small></div>';
   };
   return '<div class="feat-list">' +
-    row(f.auth, "Beveiligde toegang (sessiecode)", "uit · stel SESSION_SECRET in") +
+    row(f.auth, "Beveiligde toegang (inloggen verplicht)", "uit · worker bijwerken naar versie 4") +
     row(f.files, "Bijlagen in R2-cloudopslag", "uit · koppel R2-bucket FILES") +
     row(f.lock, "Gelijktijdig opslaan via Durable Object", "uit · optioneel (Wrangler)") +
     row(f.calendar, "Agenda-abonnement", "uit · stel CALENDAR_KEY in") +
@@ -7109,9 +7297,6 @@ function vizToolbarHtml() {
     '<button type="button" class="btn' + (prefs.vizWindows !== false ? ' on' : '') + '" id="viz-windows">Ramen</button>' +
     '<button type="button" class="btn' + (prefs.vizPhoto === true ? ' on' : '') + '" id="viz-aerial">Luchtfoto</button>' +
     '<button type="button" class="btn' + (prefs.vizLabels !== false ? ' on' : '') + '" id="viz-labels">Maten</button>' +
-    '<button type="button" class="btn" id="viz-street">Straatbeeld</button>' +
-    '<button type="button" class="btn' + (viz.spinning ? ' on' : '') + '" id="viz-spin">Rondkijken</button>' +
-    '<button type="button" class="btn" id="viz-reset">Beginpositie</button>' +
     (links.length ? '<details class="viz-src-menu"><summary class="btn">Bronnen</summary><div class="viz-src-pop">' + links.map(function (l) {
       return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener"><b>' + esc(l.name) + '</b><span>' + esc(l.note) + '</span></a>';
     }).join("") + '</div></details>' : '');
@@ -7163,7 +7348,7 @@ function vizSideHtml(projId) {
     '<div class="viz-src"><b>Schets.</b> Voor dit pand is geen 3D-model beschikbaar; getekend met de BAG-plattegrond en de hoogtes hieronder.</div>';
   var own = viz.projId === projId;
   var pandLine = own && viz.bag && viz.bag.id ? '<div class="viz-src">Pand ' + esc(viz.bag.id) + (viz.addr && viz.addr.bouwjaar ? ' · bouwjaar ' + esc(viz.addr.bouwjaar) : '') + (viz.addr && viz.addr.label ? '<br>' + esc(viz.addr.label) : '') + '</div>' : '';
-  return '<div class="viz-facts">' + src + pandLine +
+  return '<div class="viz-facts">' + ((viz.projId === projId && viz.loading) ? '<div class="viz-src">3D BAG laden…</div>' : '') + pandLine +
     '<div class="set-label">Afmetingen</div>' +
     '<div class="viz-heights">' +
     num("length", "Lengte", p.L, 0.1, 3, 80) + num("width", "Breedte", p.W, 0.1, 3, 60) +
@@ -9496,7 +9681,19 @@ document.getElementById("login-form").addEventListener("submit", function (e) {
     errEl.textContent = "Vul zowel je gebruikersnaam als wachtwoord in.";
     return;
   }
+  var regCodeInp = document.getElementById("register-code-input");
+  var regCode = String((regCodeInp && regCodeInp.value) || "").trim();
   if (authMode === "register") {
+    if (!regCode) {
+      errEl.textContent = "Vul de registratiecode in. Die krijg je van de beheerder.";
+      regCodeInp.focus();
+      return;
+    }
+    if (password.length < 8) {
+      errEl.textContent = "Kies een wachtwoord van minimaal 8 tekens.";
+      passInp.focus();
+      return;
+    }
     if (!totpChallenge || !totpChallenge.challengeId) {
       errEl.textContent = "Wacht tot de QR-code is geladen of klik op 'Nieuwe QR-code'.";
       return;
@@ -9513,7 +9710,7 @@ document.getElementById("login-form").addEventListener("submit", function (e) {
   btn.textContent = "Bezig met controleren…";
 
   var payload = authMode === "register"
-    ? { mode: "register", action: "register", username: username, password: password, enableTotp: true, challengeId: totpChallenge.challengeId, totpCode: regTotpCode }
+    ? { mode: "register", action: "register", username: username, password: password, registrationCode: regCode, challengeId: totpChallenge.challengeId, totpCode: regTotpCode }
     : { mode: "login", action: "login", username: username, password: password, totpCode: loginTotpCode };
 
   var rememberEl = document.getElementById("remember-input");
@@ -9530,25 +9727,18 @@ document.getElementById("login-form").addEventListener("submit", function (e) {
     });
   }
 
-  // 1) Inloggen via de data-worker (die controleert bij de auth-worker en geeft een beveiligde sessiecode uit)
-  // 2) Terugval: rechtstreeks bij de auth-worker (oude werkwijze), bijv. als de data-worker nog niet is bijgewerkt
-  var viaProxy = hasSync()
-    ? postJson(ACCOUNT_DATA_API.trim(), { action: "auth", payload: payload, remember: remember })
-    : Promise.resolve({ ok: false, status: 0, data: { proxyUnavailable: true } });
-
-  viaProxy
-    .catch(function () { return { ok: false, status: 0, data: { proxyUnavailable: true } }; })
-    .then(function (r) {
-      var d = r.data || {};
-      var proxyWorked = d.username || (d.error && !d.proxyUnavailable && r.status !== 404 && r.status !== 405 && r.status !== 400);
-      if (proxyWorked) return { result: r, source: "proxy" };
-      return postJson(AUTH_API, payload).then(function (r2) { return { result: r2, source: "direct" }; });
-    })
+  // Inloggen en account aanmaken gaan alleen via de eigen data-worker (wachtwoorden worden daar veilig gecontroleerd)
+  postJson(ACCOUNT_DATA_API.trim(), { action: "auth", payload: payload, remember: remember })
+    .then(function (r) { return { result: r, source: "proxy" }; })
     .then(function (wrap) {
       var result = wrap.result;
       btn.disabled = false;
-      setAuthMode(authMode);
+      btn.textContent = authMode === "login" ? "Inloggen" : "Account opslaan & doorgaan"; // QR-code niet opnieuw maken
       if (!result.ok || !result.data || !result.data.ok) {
+        if (result.status === 429 || result.status >= 500) {
+          errEl.textContent = (result.data && result.data.error) || ("De server gaf een fout (" + result.status + "). Probeer het zo opnieuw.");
+          return;
+        }
         if (result.data && result.data.totpRequired && authMode === "login") {
           loginTotpBox.style.display = "flex";
           loginTotpInp.focus();
@@ -9569,11 +9759,12 @@ document.getElementById("login-form").addEventListener("submit", function (e) {
       passInp.value = "";
       regTotpInp.value = "";
       loginTotpInp.value = "";
+      if (regCodeInp) regCodeInp.value = "";
       setUserName(result.data.username);
     })
     .catch(function () {
       btn.disabled = false;
-      setAuthMode(authMode);
+      btn.textContent = authMode === "login" ? "Inloggen" : "Account opslaan & doorgaan"; // QR-code niet opnieuw maken
       errEl.textContent = "Kan geen verbinding maken met Cloudflare. Controleer je internet.";
     });
 });
@@ -9582,6 +9773,7 @@ document.getElementById("change-user").addEventListener("click", function () { l
 
 function logout() {
   flushPendingProjectAutosave();
+  stopLive();
   try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
   view = "d";
   clearTimeout(prefsPushTimer);
@@ -9603,6 +9795,7 @@ function logout() {
   document.getElementById("password-input").value = "";
   document.getElementById("register-totp-input").value = "";
   document.getElementById("login-totp-input").value = "";
+  document.getElementById("register-code-input").value = "";
   document.getElementById("login-error").textContent = "";
   setAuthMode("login");
   setTimeout(function () { document.getElementById("username-input").focus(); }, 20);
@@ -9829,6 +10022,8 @@ document.addEventListener("keydown", function (e) {
 });
 
 document.addEventListener("click", function (e) {
+  var acctBtn = e.target.closest("[data-acct]");
+  if (acctBtn) return accountAction(acctBtn);
   var openProjEl = e.target.closest("[data-open-proj]");
   if (openProjEl) return openProjectById(openProjEl.dataset.openProj);
 
@@ -9956,21 +10151,6 @@ document.addEventListener("click", function (e) {
       prefs.vizLabels = prefs.vizLabels === false;
       savePrefs();
       if (viz.three && viz.three.labels) viz.three.labels.visible = prefs.vizLabels !== false;
-      return refreshVizUi(activeProjId);
-    }
-    if (t.id === "viz-spin") {
-      viz.spinning = !viz.spinning;
-      if (viz.three) viz.three.controls.autoRotate = viz.spinning;
-      return refreshVizUi(activeProjId);
-    }
-    if (t.id === "viz-street") {
-      viz.spinning = false;
-      if (viz.three) { viz.three.controls.autoRotate = false; viz.three.street(); }
-      return refreshVizUi(activeProjId);
-    }
-    if (t.id === "viz-reset") {
-      viz.spinning = false;
-      if (viz.three) { viz.three.controls.autoRotate = false; viz.three.home(); }
       return refreshVizUi(activeProjId);
     }
     if (t.id === "viz-reset-dims" && activeProjId) {
@@ -10493,9 +10673,22 @@ function showUpdateToast() {
 }
 
 if (hasSync()) {
+  // Terugval: elke 5 s ophalen als er geen live verbinding is; met live verbinding alleen elke 60 s als controle.
   setInterval(function () {
-    if (document.visibilityState === "visible" && currentUser) loadAccountData(false);
+    if (document.visibilityState !== "visible" || !currentUser) return;
+    if (liveIsUp() && Date.now() - live.lastPollAt < 60000) return;
+    live.lastPollAt = Date.now();
+    loadAccountData(false);
   }, 5000);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && currentUser) {
+      // iPhone/iPad sluiten verbindingen op de achtergrond: direct opnieuw verbinden en bijwerken
+      if (!liveIsUp()) startLive();
+      liveRequestLoad(0);
+    }
+  });
+  window.addEventListener("online", function () { if (currentUser) { startLive(); liveRequestLoad(0); } });
+  window.addEventListener("pageshow", function (e) { if (e.persisted && currentUser) { startLive(); liveRequestLoad(0); } });
 }
 
 if (isConfigured()) {
