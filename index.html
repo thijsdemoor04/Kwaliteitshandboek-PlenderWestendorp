@@ -3157,8 +3157,30 @@ function pdfInfoHtml() {
   if (pdfLoadState === "loading" || pdfLoadState === "idle") return '<div class="pdf-info">PDF-sjabloon laden…</div>';
   if (pdfLoadState === "nolib") return '<div class="pdf-info">De PDF-bibliotheek kon niet laden (geen internet?). De PDF is wel te bekijken, maar invullen lukt pas als de bibliotheek geladen is.</div>';
   if (pdfLoadState === "error") return '<div class="pdf-info">Het bestand “' + esc(TEMPLATE_DOC_FILE) + '” is niet gevonden naast index.html. Zet de PDF in dezelfde map op de server.</div>';
-  if (pdfLoadState === "nofields") return '<div class="pdf-info">Deze PDF bevat geen invulvelden (formuliervelden). Maak in Adobe Acrobat via <strong>Formulier voorbereiden</strong> velden aan; daarna verschijnen ze hieronder automatisch en wordt per project een ingevulde PDF gemaakt.</div>';
+  if (pdfLoadState === "nofields") return '';
   return '<div class="pdf-info">Vul de velden hieronder in: per project wordt automatisch een ingevulde kopie van de PDF gemaakt (bekijken en downloaden via de knoppen hierboven). Het originele sjabloon blijft ongewijzigd.</div>';
+}
+
+/* PDF printen via een onzichtbaar frame; lukt dat niet, dan openen we de PDF in een nieuw tabblad */
+function printPdfUrl(url) {
+  var old = document.getElementById("pdf-print-frame");
+  if (old) old.remove();
+  var f = document.createElement("iframe");
+  f.id = "pdf-print-frame";
+  f.setAttribute("aria-hidden", "true");
+  f.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;";
+  var done = false;
+  f.onload = function () {
+    if (done) return;
+    done = true;
+    setTimeout(function () {
+      try { f.contentWindow.focus(); f.contentWindow.print(); }
+      catch (e) { window.open(url, "_blank"); }
+    }, 400);
+  };
+  f.src = url;
+  document.body.appendChild(f);
+  toast("Printvenster wordt geopend…");
 }
 
 function buildProjectPdfFilename(projName) {
@@ -9522,6 +9544,7 @@ function projecten() {
     '<button type="button" class="btn" id="toggle-proj-pdf">' + (projShowPdf ? 'PDF verbergen' : 'PDF tonen') + '</button>' +
     '<a class="btn" id="proj-pdf-open-link" style="text-decoration:none;display:inline-flex;align-items:center;" href="' + esc(activePdfUrl) + '" target="_blank" rel="noopener">Open PDF →</a>' +
     '<a class="btn" id="proj-pdf-dl-link" style="text-decoration:none;display:inline-flex;align-items:center;" href="' + esc(activePdfUrl) + '" download="' + esc(docDownloadName) + '">Download</a>' +
+    '<button type="button" class="btn" id="proj-pdf-print">Printen</button>' +
     '</div></div>' +
     pdfInfoHtml() +
     (projShowPdf ? '<iframe class="proj-pdf-frame" id="proj-pdf-iframe" src="' + esc(activePdfUrl) + '#view=FitH" title="' + esc(docDownloadName) + '"></iframe>' : '') +
@@ -10518,6 +10541,10 @@ document.addEventListener("click", function (e) {
       }
       dashSubView = "planning";
       return go("d");
+    }
+    if (t.id == "proj-pdf-print") {
+      var prSel = getActiveProjects().find(function (x) { return x.id === activeProjId; });
+      return printPdfUrl((prSel && pdfBlobUrls[prSel.id]) || TEMPLATE_DOC_PATH);
     }
     if (t.id == "toggle-proj-pdf") {
       flushPendingProjectAutosave();
