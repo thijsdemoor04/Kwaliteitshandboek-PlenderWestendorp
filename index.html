@@ -935,13 +935,14 @@ button.proj-autosave-pill:hover{border-color:var(--line);}
 .back{margin-top:16px;background:var(--surface-elev);border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:13px;font-weight:600;padding:7px 14px;cursor:pointer;}
 .back:hover{background:var(--hov);}
 .dash-tools{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:36px;}
-.rs-card{margin-top:36px;border:1.5px solid var(--todo);border-radius:12px;padding:16px 18px;background:rgba(231,76,60,.05);max-width:640px;}
-.rs-card h3{margin:0 0 6px;font-size:16px;color:var(--todo);}
+.rs-card{margin-top:36px;background:var(--surface);border:1px solid var(--faint);border-left:3px solid var(--busy);border-radius:14px;padding:18px 22px;max-width:640px;}
+.rs-card h3{margin:0 0 6px;font-size:16px;color:var(--ink);}
 .rs-card p{margin:0 0 12px;font-size:13.5px;color:var(--muted);line-height:1.5;}
-.rs{background:var(--todo);color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:14px;font-weight:700;cursor:pointer;}
-.rs:disabled{opacity:.4;cursor:not-allowed;}
+.rs-card p strong{color:var(--ink);}
 .rs-confirm{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
-.rs-confirm input{font-size:15px;padding:8px 10px;border:1.5px solid var(--todo);border-radius:8px;width:150px;letter-spacing:.08em;text-transform:none;}
+.rs-confirm input{font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;width:150px;letter-spacing:.08em;background:var(--surface-elev);}
+.rs-confirm input:focus{outline:none;border-color:var(--ink);}
+.rs-card button:disabled{opacity:.4;cursor:not-allowed;}
 
 /* Inloggen */
 .login-wrap{
@@ -1125,6 +1126,20 @@ input,select,textarea,button{color:inherit;}
 
 /* Weergave-overgang */
 #v.view-enter{animation:viewIn .22s ease;}
+/* Subtiele overgangen (uit te zetten via Instellingen > Animaties en overgangen) */
+#v.sub-enter{animation:subIn .18s ease;}
+@keyframes subIn{from{opacity:.25}to{opacity:1}}
+.pop-in{animation:popIn .2s cubic-bezier(.2,.8,.2,1);}
+@keyframes popIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.btn,.btn-dark,.dash-sw-btn,.erm-bar,.proj-tab,.theme-tile,.status-chip{transition:background .15s,border-color .15s,color .15s,box-shadow .15s,opacity .15s,transform .1s;}
+.btn:active,.btn-dark:active,.dash-sw-btn:active,.erm-bar:active,.theme-tile:active,.status-chip:active,.dc:active{transform:scale(.97);}
+.btn:focus-visible,.btn-dark:focus-visible,.dash-sw-btn:focus-visible,.erm-bar:focus-visible,.proj-tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+.erm-news,.doc-row,.ci{transition:background .15s,border-color .15s,opacity .15s;}
+.erm-bar-count{transition:transform .15s;}
+@media (prefers-reduced-motion: reduce){
+  #v.view-enter,#v.sub-enter,.pop-in{animation:subIn .15s ease;}
+  .btn:active,.btn-dark:active,.dash-sw-btn:active,.erm-bar:active,.theme-tile:active,.status-chip:active,.dc:active,.dc:hover{transform:none;}
+}
 @keyframes viewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
 /* Toasts */
@@ -4246,17 +4261,17 @@ function dashHandboek() {
       var m = d.t.length;
       return '<button class="dc" data-c="' + i + '"><h3 class="h2">' + d.c + '</h3><div class="row"><div class="pie" style="background:' + pie(r, m) + '"></div><div class="lg">' + lg(r) + '</div></div><span class="go">Naar afvinklijst →</span></button>';
     }).join("") + '</div>' +
-    (canEdit() ? '<div class="rs-card">' +
+    (canEdit() ? '<div class="rs-card' + (animOnce("rs") ? ' pop-in' : '') + '">' +
       '<h3>Voortgang resetten</h3>' +
       (rsArmed
         ? '<p><strong>Let op: dit kan niet ongedaan worden gemaakt.</strong> Alle afvinkingen (Afgerond en Bezig) van het hele kwaliteitshandboek worden voor iedereen gewist; alles staat daarna op 0% (Te doen). Projecten, accounts en het wijzigingenlog blijven staan. Typ <strong>RESET</strong> om te bevestigen.</p>' +
           '<div class="note-box" style="margin:0 0 12px;"><div class="note-label">Notitie (optioneel)</div>' +
           '<textarea class="note-textarea" id="rs-note" placeholder="Waarom reset je? Deze notitie komt in het wijzigingenlog.">' + esc(rsNote) + '</textarea></div>' +
           '<div class="rs-confirm"><input type="text" id="rs-input" autocomplete="off" spellcheck="false" placeholder="Typ RESET" value="' + esc(rsTyped) + '">' +
-          '<button type="button" class="rs" id="rs-go"' + (rsTyped.trim() === "RESET" ? '' : ' disabled') + '>Definitief resetten</button>' +
+          '<button type="button" class="btn-dark" id="rs-go"' + (rsTyped.trim() === "RESET" ? '' : ' disabled') + '>Definitief resetten</button>' +
           '<button type="button" class="btn" id="rs-cancel">Annuleren</button></div>'
         : '<p>Zet alle voortgang van het kwaliteitshandboek terug naar 0%. Je kunt er een notitie bij zetten.</p>' +
-          '<button type="button" class="rs" id="rs">Alles op 0% zetten</button>') +
+          '<button type="button" class="btn" id="rs">Alles op 0% zetten</button>') +
       '</div>' : '');
 }
 
@@ -9264,7 +9279,7 @@ function chk() {
     var borderCol = s == "done" ? "var(--done)" : (s == "busy" ? "var(--busy)" : "var(--ink)");
     var currentDraft = isPending ? (draftNotes[itemSid] || "") : "";
     var noteHtml = isPending
-      ? '<div class="note-box">' +
+      ? '<div class="note-box' + (animOnce("note") ? ' pop-in' : '') + '">' +
         '<div class="note-label">Notitie</div>' +
         '<textarea class="note-textarea" data-note-input="' + esc(itemSid) + '">' + esc(currentDraft) + '</textarea>' +
         '<div class="note-actions">' +
@@ -9753,6 +9768,9 @@ function render() {
   else if (view == "p") document.getElementById("v").innerHTML = projecten();
   else if (view == "s") document.getElementById("v").innerHTML = settingsView();
   else document.getElementById("v").innerHTML = kc();
+  var nk = navKey();
+  if (lastNavKey && nk !== lastNavKey && nk.split("|")[0] === lastNavKey.split("|")[0]) animateSub();
+  lastNavKey = nk;
   if (travel.map || travel.projId) {
     var freshMapEl = document.getElementById("travel-map");
     if (view === "p" && activeProjId === travel.projId && freshMapEl) {
@@ -9824,12 +9842,31 @@ function go(v) {
   window.scrollTo(0, 0);
 }
 
+var animFlags = {};
+function animOnce(key) {
+  if (!animFlags[key]) return false;
+  animFlags[key] = false;
+  return !!prefs.motion;
+}
+var lastNavKey = "";
+function navKey() {
+  return [view, dashSubView, projTab, activeProjId, ermFilter, ch, ar].join("|");
+}
+function animateSub() {
+  var el = document.getElementById("v");
+  if (!el || !prefs.motion || el.classList.contains("view-enter")) return;
+  el.classList.remove("sub-enter");
+  void el.offsetWidth;
+  el.classList.add("sub-enter");
+}
+
 function animateView() {
   var el = document.getElementById("v");
   if (!el || !prefs.motion) return;
-  el.classList.remove("view-enter");
+  el.classList.remove("view-enter", "sub-enter");
   void el.offsetWidth;
   el.classList.add("view-enter");
+  setTimeout(function () { el.classList.remove("view-enter"); }, 260);
 }
 
 function openProjectById(projId) {
@@ -10513,6 +10550,7 @@ document.addEventListener("click", function (e) {
     if (t.id == "erm-ref") return loadErm(true);
     if (t.id == "rs") {
       if (!canEdit()) return;
+      animFlags.rs = true;
       rsArmed = true;
       rsTyped = "";
       rsNote = "";
@@ -10522,7 +10560,7 @@ document.addEventListener("click", function (e) {
       if (rsIn) rsIn.focus();
       return;
     }
-    if (t.id == "rs-cancel") { rsArmed = false; rsTyped = ""; rsNote = ""; return render(); }
+    if (t.id == "rs-cancel") { animFlags.rs = true; rsArmed = false; rsTyped = ""; rsNote = ""; return render(); }
     if (t.id == "rs-go") return doHandbookReset();
     if (d.ef) { ermFilter = d.ef; return render(); }
     if (d.v) return go(d.v);
@@ -10773,6 +10811,7 @@ document.addEventListener("change", function (e) {
   if (prevStatus === nextStatus) return;
   if (nextStatus === "busy" || nextStatus === "done") {
     pendingTaskNote = { sid: s, prevStatus: prevStatus, nextStatus: nextStatus };
+    animFlags.note = true;
     if (draftNotes[s] === undefined) draftNotes[s] = "";
     render();
     return;
