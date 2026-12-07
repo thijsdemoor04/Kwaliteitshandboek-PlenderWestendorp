@@ -171,6 +171,19 @@ nav button.on{
   color:var(--ink);
 }
 
+.erm-bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:6px 0 14px;}
+.erm-bar{background:var(--surface);border:1px solid var(--line);border-radius:11px;color:var(--ink);font-size:15px;font-weight:700;padding:16px 10px;cursor:pointer;transition:background .15s,border-color .15s;}
+.erm-bar:hover{background:var(--hov);}
+.erm-bar.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent);}
+.erm-links{display:flex;flex-direction:column;gap:6px;margin:0 0 16px;}
+.erm-link{font-weight:700;color:var(--ink);}
+.erm-link.primary{font-size:15px;}
+.erm-news{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;margin-bottom:8px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);text-decoration:none;}
+.erm-news:hover{background:var(--hov);}
+.erm-news.read{opacity:.75;}
+.erm-news-date{font-size:12px;font-weight:700;color:var(--muted, inherit);white-space:nowrap;}
+.erm-news-title{font-weight:600;text-decoration:underline;text-underline-offset:3px;}
+@media (max-width:640px){.erm-bars{grid-template-columns:repeat(2,minmax(0,1fr));}}
 .dash-head{
   display:flex;
   align-items:center;
@@ -921,8 +934,13 @@ button.proj-autosave-pill:hover{border-color:var(--line);}
 .back{margin-top:16px;background:var(--surface-elev);border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:13px;font-weight:600;padding:7px 14px;cursor:pointer;}
 .back:hover{background:var(--hov);}
 .dash-tools{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:36px;}
-.rs{background:none;border:0;font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline;}
-.rs.armed{opacity:1;font-weight:700;color:var(--todo);text-decoration:none;border:1.5px solid var(--todo);border-radius:8px;padding:7px 13px;}
+.rs-card{margin-top:36px;border:1.5px solid var(--todo);border-radius:12px;padding:16px 18px;background:rgba(231,76,60,.05);max-width:640px;}
+.rs-card h3{margin:0 0 6px;font-size:16px;color:var(--todo);}
+.rs-card p{margin:0 0 12px;font-size:13.5px;color:var(--muted);line-height:1.5;}
+.rs{background:var(--todo);color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:14px;font-weight:700;cursor:pointer;}
+.rs:disabled{opacity:.4;cursor:not-allowed;}
+.rs-confirm{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+.rs-confirm input{font-size:15px;padding:8px 10px;border:1.5px solid var(--todo);border-radius:8px;width:150px;letter-spacing:.08em;text-transform:none;}
 
 /* Inloggen */
 .login-wrap{
@@ -1805,6 +1823,10 @@ var ermFilter = "url4009";
 var ermQuery = "";
 var rsArmed = false;
 var rsTimer = null;
+var rsTyped = "";
+var RESET_KEY = "cobalt_kwaliteit_reset_v1";
+var statusResetAt = "";
+try { statusResetAt = localStorage.getItem(RESET_KEY) || ""; } catch (e) {}
 var savingInFlight = false;
 var saveQueued = false;
 var saveQueuedReset = false;
@@ -3571,6 +3593,7 @@ function saveLocal() {
     localStorage.setItem(PROJECTS_KEY, JSON.stringify(P));
     localStorage.setItem(READ_MAP_KEY, JSON.stringify(readByUser));
     if (lastUpdatedAt) localStorage.setItem(META_KEY, lastUpdatedAt);
+    localStorage.setItem(RESET_KEY, statusResetAt || "");
   } catch (e) {
     if (!saveLocal.warned) {
       saveLocal.warned = true;
@@ -3723,6 +3746,7 @@ function save(opts) {
       actor: currentUser,
       sessionToken: sessionToken,
       reset: isReset,
+      knownResetAt: statusResetAt || "",
       statuses: S,
       statusPatch: sentPatch,
       projects: P,
@@ -4213,8 +4237,16 @@ function dashHandboek() {
       var m = d.t.length;
       return '<button class="dc" data-c="' + i + '"><h3 class="h2">' + d.c + '</h3><div class="row"><div class="pie" style="background:' + pie(r, m) + '"></div><div class="lg">' + lg(r) + '</div></div><span class="go">Naar afvinklijst →</span></button>';
     }).join("") + '</div>' +
-    '<div class="dash-tools">' +
-    (isAdmin() ? '<button class="rs' + (rsArmed ? ' armed' : '') + '" id="rs">' + (rsArmed ? 'Zeker weten? Klik nogmaals om alles te resetten' : 'Alle statussen terugzetten') + '</button>' : '') + '</div>';
+    (isAdmin() ? '<div class="rs-card">' +
+      '<h3>Voortgang resetten</h3>' +
+      (rsArmed
+        ? '<p><strong>Let op: dit kan niet ongedaan worden gemaakt.</strong> Alle afvinkingen (Afgerond en Bezig) van het hele kwaliteitshandboek worden voor iedereen gewist; alles staat daarna op 0% (Te doen). Projecten, accounts en het wijzigingenlog blijven staan. Typ <strong>RESET</strong> om te bevestigen.</p>' +
+          '<div class="rs-confirm"><input type="text" id="rs-input" autocomplete="off" spellcheck="false" placeholder="Typ RESET" value="' + esc(rsTyped) + '">' +
+          '<button type="button" class="rs" id="rs-go"' + (rsTyped.trim() === "RESET" ? '' : ' disabled') + '>Definitief resetten</button>' +
+          '<button type="button" class="btn" id="rs-cancel">Annuleren</button></div>'
+        : '<p>Zet alle voortgang van het kwaliteitshandboek terug naar 0%. Alleen zichtbaar voor beheerders.</p>' +
+          '<button type="button" class="rs" id="rs">Alles op 0% zetten</button>') +
+      '</div>' : '');
 }
 
 function getAvailableProjectYears(projects) {
@@ -4494,6 +4526,7 @@ function applyServerMeta(resp) {
     if (FEATURES.live && currentUser && !live.ws) startLive();
   }
   if (resp.version) WORKER_VER = resp.version;
+  if (resp.ok && "statusReset" in resp) adoptStatusReset(resp.statusReset);
   if (resp.logArchive && typeof resp.logArchive === "object") logArch.counts = resp.logArchive;
   if (resp.ok && "myPrefs" in resp) adoptServerPrefs(resp.myPrefs);
   if (Array.isArray(resp.users)) knownUsersList = resp.users;
@@ -4510,6 +4543,42 @@ function applyServerMeta(resp) {
       toast(w, { err: true, ms: 7000 });
     });
   }
+}
+
+/* Reset van het kwaliteitshandboek: kent de server een nieuwere reset dan deze app, dan gooit de app
+ * zijn eigen openstaande afvinkingen weg en neemt de (lege) stand van de server over. */
+function adoptStatusReset(r) {
+  var at = (r && r.at) || "";
+  if (at === (statusResetAt || "")) return;
+  var hadOld = !!statusResetAt || Object.keys(S).length > 0;
+  statusResetAt = at;
+  try { localStorage.setItem(RESET_KEY, at); } catch (e) {}
+  if (!at) return;
+  pendingStatusPatch = {};
+  pendingTaskNote = null;
+  var by = (r && r.by) || "";
+  var recent = Date.now() - (Date.parse(at) || 0) < 10 * 60000;
+  if (hadOld && recent && by && currentUser && by.toLowerCase() !== currentUser.toLowerCase()) {
+    toast(by + " heeft alle voortgang van het kwaliteitshandboek op 0% gezet.", { ms: 8000 });
+  }
+}
+
+function doHandbookReset() {
+  if (!isAdmin()) return toast("Alleen een beheerder kan de voortgang resetten.", { err: true });
+  if (rsTyped.trim() !== "RESET") return toast("Typ RESET (in hoofdletters) om te bevestigen.", { err: true });
+  if (!hasSync() || !currentUser || navigator.onLine === false) {
+    return toast("Geen verbinding met de server. Resetten kan alleen als je online bent.", { err: true, ms: 7000 });
+  }
+  rsArmed = false;
+  rsTyped = "";
+  S = {};
+  pendingStatusPatch = {};
+  pendingTaskNote = null;
+  try { localStorage.removeItem(KEY); } catch (err) {}
+  // De worker wist alle statussen en schrijft zelf de regel in het wijzigingenlog
+  save({ reset: true });
+  render();
+  toast("Alle voortgang van het kwaliteitshandboek staat weer op 0%.", { ms: 6000 });
 }
 
 function sessionExpired(msg) {
@@ -9585,107 +9654,51 @@ function ermLive() {
   }
   if (ermState.data) {
     var rl = ermState.data.richtlijnen || [];
-    var rlFor = function (code) { return rl.find(function (r) { return code.re.test(String(r.code || "")); }) || null; };
     var allNews = ermState.data.nieuws || [];
-    var relNews = getRelevantErmNews();
-    var unreadRelNews = relNews.filter(function (n) { return !isItemRead(ermArticleKey(n.url)); });
+    if (!ERM_CODES.some(function (c) { return c.id === ermFilter; }) && ermFilter !== "overig") ermFilter = "url4009";
     var codeFilter = ERM_CODES.find(function (c) { return c.id === ermFilter; });
-    var newsLabel = function (n) { return n + (n === 1 ? " nieuwsbericht" : " nieuwsberichten"); };
-
-    // 1. Overzicht van de drie richtlijnen
-    out += '<div class="sec">De drie richtlijnen</div><div class="rg">' +
-      ERM_CODES.map(function (code) {
-        var r = rlFor(code) || { code: code.label, naam: "", versie: "", datum: "", url: "" };
-        var isNew = ermState.changedCodes[r.code];
-        var cnt = getErmNewsFor(code.id).length;
-        return '<div class="rc"><span class="tag inv">' + esc(r.code) + '</span><span class="tag">Richtlijn</span>' + (isNew ? '<span class="tag new">Nieuwe versie</span>' : '') +
-          '<h4>' + esc(r.naam) + '</h4><div class="meta">' + esc(r.versie) + (r.datum ? ' · ' + esc(r.datum) : '') + '</div>' +
-          '<div style="margin-top:8px"><button type="button" class="btn' + (ermFilter == code.id ? " on" : "") + '" data-ef="' + code.id + '">Open ' + esc(code.label) + ' · richtlijn + ' + newsLabel(cnt) + '</button></div>' +
-          '</div>';
-      }).join("") + '</div>';
-
-    // 2. Tabbladen
-    out += '<div class="bar"><div class="sec" style="margin:0">Per richtlijn: documenten en nieuws</div><div class="tabs">' +
-      ERM_CODES.map(function (c) {
-        return '<button class="btn' + (ermFilter == c.id ? " on" : "") + '" data-ef="' + c.id + '">' + esc(c.label) + '</button>';
-      }).join("") +
-      '<button class="btn' + (ermFilter == "rel" ? " on" : "") + '" data-ef="rel">Nieuws over alle drie (' + relNews.length + ')</button>' +
-      '<button class="btn' + (ermFilter == "unread" ? " on" : "") + '" data-ef="unread">Ongelezen (' + unreadRelNews.length + ')</button>' +
-      '<button class="btn' + (ermFilter == "all" ? " on" : "") + '" data-ef="all">Al het ERM-nieuws (' + allNews.length + ')</button>' +
-      '</div></div>';
 
     var pendingScan = ermScanPending();
     if (pendingScan > 0 && !ermScan.busy && !ermScan.failed) setTimeout(runErmScan, 0);
     if (!ermDocsState.data && !ermDocsState.busy) setTimeout(loadErmDocs, 0);
-    if (pendingScan > 0) {
-      out += '<div class="bl read"><p>Nieuwsberichten worden doorzocht op BRL 4000, URL 4009 en URL 2004… nog ' + pendingScan + ' van ' + allNews.length + '.</p></div>';
-    } else if (ermScan.unsupported) {
-      out += '<div class="bl read"><span class="tag">Let op</span><p>De worker is nog niet bijgewerkt, daarom wordt nu alleen naar de titels gekeken.</p></div>';
-    } else if (ermScan.failed) {
-      out += '<div class="bl read"><span class="tag">Let op</span><p>Niet alle berichten konden worden doorzocht. Voor die berichten wordt alleen naar de titel gekeken; later wordt het opnieuw geprobeerd.</p></div>';
-    }
 
-    // 3. Bij een richtlijn-tabblad: eerst de richtlijn zelf en de bijbehorende documenten
+    // Vier balken: BRL 4000, URL 4009, URL 2004, Overig
+    out += '<div class="erm-bars">' +
+      ERM_CODES.map(function (c) {
+        return '<button type="button" class="erm-bar' + (ermFilter == c.id ? " on" : "") + '" data-ef="' + c.id + '">' + esc(c.label) + '</button>';
+      }).join("") +
+      '<button type="button" class="erm-bar' + (ermFilter == "overig" ? " on" : "") + '" data-ef="overig">Overig</button>' +
+      '</div>';
+
+    // Koppeling naar de richtlijn
+    var linkUrl = "", linkText = "";
     if (codeFilter) {
-      var r = rlFor(codeFilter) || { code: codeFilter.label, naam: "", versie: "", datum: "", url: "" };
+      var r = rl.find(function (x) { return codeFilter.re.test(String(x.code || "")); }) || {};
       var dinfo = ermDocsState.data && ermDocsState.data[codeFilter.id];
-      var docs = (dinfo && Array.isArray(dinfo.docs)) ? dinfo.docs : [];
-      var pageUrl = (dinfo && dinfo.page) || r.url;
-      var mainDoc = docs.find(function (d) { return d.kind === "richtlijn"; });
-      var otherDocs = docs.filter(function (d) { return d.kind === "document"; });
-      var sub = docs.find(function (d) { return d.kind === "abonneer"; });
-      out += '<div class="sec" style="margin-top:14px">Richtlijn ' + esc(codeFilter.label) + '</div>';
-      out += '<div class="bl e read">' +
-        '<div class="log-top"><span><span class="tag inv">Richtlijn</span><span class="tag">' + esc(r.code) + '</span>' + (ermState.changedCodes[r.code] ? '<span class="tag new">Nieuwe versie</span>' : '') + '</span></div>' +
-        '<h4>' + esc(r.naam || codeFilter.label) + '</h4>' +
-        '<p>' + esc(r.versie) + (r.datum ? ' · ' + esc(r.datum) : '') + '</p>' +
-        '<div class="btn-row" style="flex-wrap:wrap;gap:10px">' +
-        (mainDoc ? '<a href="' + esc(safeUrl(mainDoc.url)) + '" target="_blank" rel="noopener">Open de richtlijn (PDF) →</a>' : '') +
-        (pageUrl ? '<a href="' + esc(safeUrl(pageUrl)) + '" target="_blank" rel="noopener">Pagina van de richtlijn op ERM →</a>' : '') +
-        '</div></div>';
-      out += otherDocs.map(function (d) {
-        return '<div class="bl read"><div class="log-top"><span><span class="tag inv">Richtlijn-document</span><span class="tag">' + esc(codeFilter.label) + '</span></span></div>' +
-          '<h4>' + esc(d.title) + '</h4><a href="' + esc(safeUrl(d.url)) + '" target="_blank" rel="noopener">Open document →</a></div>';
-      }).join("");
-      if (dinfo && !dinfo.failed && !otherDocs.length) out += '<p class="note-mini" style="margin:6px 0 4px">ERM heeft bij deze richtlijn op dit moment geen extra documenten (zoals wijzigingsbladen of interpretaties). Komen die er, dan verschijnen ze hier vanzelf.</p>';
-      if (sub) out += '<p class="note-mini" style="margin:4px 0 8px"><a href="' + esc(safeUrl(sub.url)) + '" target="_blank" rel="noopener">Updates over ' + esc(codeFilter.label) + ' per e-mail ontvangen van ERM →</a></p>';
-    }
-
-    // 4. Nieuwsberichten
-    var baseList = ermFilter == "unread" ? unreadRelNews : (ermFilter == "all" ? allNews : (codeFilter ? getErmNewsFor(codeFilter.id) : relNews));
-    var q = ermQuery.trim().toLowerCase();
-    var list = q ? baseList.filter(function (n) {
-      var inTitle = String(n.titel || "").toLowerCase().indexOf(q) !== -1;
-      var inTopics = Array.isArray(n.topics) && n.topics.some(function (tp) { return String(tp).toLowerCase().indexOf(q) !== -1; });
-      var inDate = String(n.datum || "").toLowerCase().indexOf(q) !== -1;
-      return inTitle || inTopics || inDate;
-    }) : baseList;
-    var newsTitle = codeFilter ? 'Nieuwsberichten van ERM die ' + esc(codeFilter.label) + ' noemen (' + baseList.length + ')'
-      : (ermFilter == "unread" ? 'Ongelezen nieuwsberichten (' + baseList.length + ')'
-      : (ermFilter == "all" ? 'Al het nieuws van ERM (' + baseList.length + ')' : 'Nieuwsberichten over BRL 4000, URL 4009 of URL 2004 (' + baseList.length + ')'));
-    out += '<div class="sec" style="margin-top:18px">' + newsTitle + '</div>';
-    if (ermFilter != "all") out += '<p class="note-mini" style="margin:0 0 10px">Een nieuwsbericht staat hier alleen als het artikel de code noemt (bijvoorbeeld &quot;URL 4009&quot;, &quot;URL4009&quot; of &quot;beoordelingsrichtlijn 4000&quot;) of de naam van de richtlijn (Onderhoud en restauratie monumenten, Historisch schilderwerk, Kleurhistorisch onderzoek). De hele tekst van het artikel wordt gelezen, niet alleen de titel.</p>';
-    out += '<div class="filter-bar"><input type="search" class="search-inp" id="erm-search" value="' + esc(ermQuery) + '" placeholder="Zoek in de nieuwsberichten…"></div>';
-
-    if (!list.length) {
-      var emptyMsg = q ? 'Geen nieuwsberichten gevonden met deze zoekterm.'
-        : (ermFilter == "unread" ? 'Alle nieuwsberichten over BRL 4000, URL 4009 en URL 2004 zijn gelezen.'
-        : (codeFilter ? 'Op dit moment noemt geen enkel nieuwsbericht van ERM ' + esc(codeFilter.label) + '. De richtlijn zelf staat hierboven. Komt er een bericht bij, dan verschijnt het hier vanzelf.'
-        : 'Geen nieuwsberichten gevonden.'));
-      out += '<div class="bl read"><p>' + emptyMsg + '</p></div>';
+      var mainDoc = dinfo && Array.isArray(dinfo.docs) ? dinfo.docs.find(function (d) { return d.kind === "richtlijn"; }) : null;
+      linkUrl = mainDoc ? mainDoc.url : ((dinfo && dinfo.page) || r.url || "");
+      linkText = "Open de richtlijn " + codeFilter.label + (r.naam ? " · " + r.naam : "");
+      var extra = dinfo && Array.isArray(dinfo.docs) ? dinfo.docs.filter(function (d) { return d.kind === "document"; }) : [];
+      out += '<div class="erm-links">' +
+        (linkUrl ? '<a class="erm-link primary" href="' + esc(safeUrl(linkUrl)) + '" target="_blank" rel="noopener">' + esc(linkText) + ' →</a>' : '') +
+        extra.map(function (d) { return '<a class="erm-link" href="' + esc(safeUrl(d.url)) + '" target="_blank" rel="noopener">' + esc(d.title) + ' →</a>'; }).join("") +
+        '</div>';
     } else {
-      out += list.map(function (n) {
-        var read = isItemRead(ermArticleKey(n.url));
-        var codes = ermCodesOf(n) || [];
-        var topicTags = codes.map(function (id) { return '<span class="tag">' + esc(ermCodeLabel(id)) + '</span>'; }).join("");
-        return '<div class="bl ' + (read ? "read" : "unread") + '" data-read-id="' + esc(ermArticleKey(n.url)) + '">' +
-          '<div class="log-top"><span>' + (!read ? '<span class="item-badge-new">Nieuw</span>' : '') +
-          '<span class="tag inv">Nieuwsbericht</span><span class="tag">' + (n.datum ? esc(n.datum) : "Actueel") + '</span>' + topicTags + '</span></div>' +
-          '<h4>' + esc(n.titel) + '</h4>' +
-          '<a href="' + esc(safeUrl(n.url)) + '" target="_blank" rel="noopener">Lees bericht op Stichting ERM →</a>' +
-          '</div>';
-      }).join("");
+      out += '<div class="erm-links"><a class="erm-link primary" href="https://www.stichtingerm.nl/kennis-richtlijnen" target="_blank" rel="noopener">Alle richtlijnen op Stichting ERM →</a></div>';
     }
+
+    // Actuele nieuwsberichten
+    var list = codeFilter ? getErmNewsFor(codeFilter.id) : allNews.filter(function (n) {
+      var c = ermCodesOf(n);
+      return !(Array.isArray(c) && c.length);
+    });
+    out += list.map(function (n) {
+      var read = isItemRead(ermArticleKey(n.url));
+      return '<a class="erm-news ' + (read ? "read" : "unread") + '" href="' + esc(safeUrl(n.url)) + '" target="_blank" rel="noopener" data-read-id="' + esc(ermArticleKey(n.url)) + '">' +
+        (!read && codeFilter ? '<span class="item-badge-new">Nieuw</span>' : '') +
+        (n.datum ? '<span class="erm-news-date">' + esc(n.datum) + '</span>' : '') +
+        '<span class="erm-news-title">' + esc(n.titel) + '</span></a>';
+    }).join("");
   }
   return out + '<button class="back" data-v="a">← Terug naar afvinklijst</button>';
 }
@@ -9759,6 +9772,11 @@ function render() {
   }
   renderSyncPill();
 
+  if (rsArmed && view == "d") {
+    var rsEl = document.getElementById("rs-input");
+    if (rsEl && document.activeElement !== rsEl) { rsEl.focus(); var rl = rsEl.value.length; try { rsEl.setSelectionRange(rl, rl); } catch (e) {} }
+  }
+
   if (pendingTaskNote) {
     var noteEl = document.querySelector('[data-note-input="' + pendingTaskNote.sid + '"]');
     if (noteEl) noteEl.focus();
@@ -9768,6 +9786,7 @@ function render() {
 function go(v) {
   flushPendingProjectAutosave();
   rsArmed = false;
+  rsTyped = "";
   clearTimeout(rsTimer);
   pendingTaskNote = null;
   editingLogId = "";
@@ -9959,6 +9978,12 @@ function logout() {
 }
 
 document.addEventListener("input", function (e) {
+  if (e.target.id === "rs-input") {
+    rsTyped = e.target.value || "";
+    var goBtn = document.getElementById("rs-go");
+    if (goBtn) goBtn.disabled = rsTyped.trim() !== "RESET";
+    return;
+  }
   if (e.target.id === "erm-search") {
     ermQuery = e.target.value || "";
     var pos = e.target.selectionStart || ermQuery.length;
@@ -10140,6 +10165,7 @@ document.addEventListener("input", function (e) {
 });
 
 document.addEventListener("keydown", function (e) {
+  if (e.target && e.target.id === "rs-input" && e.key === "Enter") { e.preventDefault(); return doHandbookReset(); }
   if (photoUi.lightbox >= 0) {
     if (e.key === "Escape") { photoUi.lightbox = -1; return renderLightbox(); }
     if (e.key === "ArrowLeft" && photoUi.lightbox > 0) return openLightbox(photoUi.lightbox - 1);
@@ -10375,6 +10401,7 @@ document.addEventListener("click", function (e) {
       clearArmed = false;
       [KEY, LOG_KEY, PROJECTS_KEY, READ_MAP_KEY, META_KEY].forEach(function (k) { try { localStorage.removeItem(k); } catch (err2) {} });
       S = {}; L = []; P = []; projDrafts = {}; pendingStatusPatch = {};
+      statusResetAt = ""; try { localStorage.removeItem(RESET_KEY); } catch (err3) {}
       toast("Lokale kopie gewist. Gegevens worden opnieuw uit de cloud geladen.");
       render();
       return loadAccountData(true);
@@ -10467,23 +10494,16 @@ document.addEventListener("click", function (e) {
     if (t.id == "home") return go("d");
     if (t.id == "erm-ref") return loadErm(true);
     if (t.id == "rs") {
-      if (rsArmed) {
-        clearTimeout(rsTimer);
-        rsArmed = false;
-        S = {};
-        pendingStatusPatch = {};
-        try { localStorage.removeItem(KEY); } catch (err) {}
-        addChangeLog("Alle statussen teruggezet naar 'Te doen'.", "", "", "handboek");
-        save({ reset: true });
-        render();
-      } else {
-        rsArmed = true;
-        clearTimeout(rsTimer);
-        rsTimer = setTimeout(function () { rsArmed = false; if (view == "d") render(); }, 5000);
-        render();
-      }
+      if (!isAdmin()) return;
+      rsArmed = true;
+      rsTyped = "";
+      render();
+      var rsIn = document.getElementById("rs-input");
+      if (rsIn) rsIn.focus();
       return;
     }
+    if (t.id == "rs-cancel") { rsArmed = false; rsTyped = ""; return render(); }
+    if (t.id == "rs-go") return doHandbookReset();
     if (d.ef) { ermFilter = d.ef; return render(); }
     if (d.v) return go(d.v);
     if (d.c !== undefined) { ch = +d.c; return go("a"); }
