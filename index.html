@@ -1158,6 +1158,33 @@ input,select,textarea,button{color:inherit;}
   .btn:hover,.btn-dark:hover,.live-btn:hover,.dash-sw-btn:hover,.erm-bar:hover,.btn-danger:hover{transform:none;}
   .btn::after,.btn-dark::after,.live-btn::after,.dash-sw-btn::after,.erm-bar::after{display:none;}
 }
+/* Feedback-effecten: zachte "neumorphic" groepen, oranje streep bij hover, bevestiging bij klik */
+.dash-switcher,.seg{box-shadow:-3px -3px 8px rgba(255,255,255,.5),3px 3px 9px rgba(var(--ink-rgb),.08);}
+:root[data-theme="donker"] .dash-switcher,:root[data-theme="donker"] .seg{box-shadow:-2px -2px 6px rgba(255,255,255,.03),3px 3px 9px rgba(0,0,0,.4);}
+.dash-sw-btn,.seg button,.proj-tab{transition:background-color .18s,color .18s,box-shadow .25s cubic-bezier(.33,1,.68,1),transform .2s cubic-bezier(.33,1,.68,1);}
+.dash-sw-btn:not(.on):hover,.seg button:not(.on):hover{box-shadow:inset 0 -3px 0 -1px var(--busy);}
+.proj-tab:not(.on):hover{color:var(--ink);border-bottom-color:var(--busy);}
+.seg button:active,.theme-tile:active,.proj-tab:active{transform:translateY(1px) scale(.97);transition-duration:.06s;}
+.seg button,.theme-tile{position:relative;}
+.tap{animation:tapRing .6s cubic-bezier(.33,1,.68,1);}
+@keyframes tapRing{0%{outline:2px solid rgba(243,156,18,.6);outline-offset:0}100%{outline:2px solid rgba(243,156,18,0);outline-offset:6px}}
+.seg button.tap::before,.theme-tile.tap::before{content:"✓";position:absolute;top:-6px;right:-4px;width:16px;height:16px;border-radius:50%;background:var(--busy);color:#fff;font-size:10px;line-height:16px;text-align:center;font-weight:800;animation:tapCheck .7s cubic-bezier(.33,1,.68,1) forwards;pointer-events:none;z-index:2;}
+@keyframes tapCheck{0%{opacity:0;transform:translateY(6px) scale(.6)}25%{opacity:1;transform:translateY(0) scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-3px)}}
+.toggle input{transition:background-color .2s,box-shadow .2s;box-shadow:inset 0 1px 3px rgba(0,0,0,.15);}
+.toggle input::after{transition:left .25s cubic-bezier(.33,1,.68,1),width .15s ease;}
+.toggle input:active::after{width:24px;}
+.toggle input:checked:active::after{left:15px;}
+.toggle input:focus-visible{outline:2px solid var(--busy);outline-offset:2px;}
+.icon-x{transition:background-color .15s,border-color .15s,color .15s,transform .15s;}
+.icon-x:hover{background:rgba(231,76,60,.08);}
+.icon-x:active{transform:scale(.9);transition-duration:.06s;}
+:root[data-motion="off"] .tap,:root[data-motion="off"] .tap::before{animation:none !important;}
+:root[data-motion="off"] .tap::before{display:none;}
+@media (prefers-reduced-motion: reduce){
+  .tap{animation:none;}
+  .seg button.tap::before,.theme-tile.tap::before{display:none;}
+  .seg button:active,.theme-tile:active,.proj-tab:active,.icon-x:active{transform:none;}
+}
 @media (prefers-reduced-motion: reduce){
   #v.view-enter,#v.sub-enter,.pop-in{animation:subIn .15s ease;}
   .btn:active,.btn-dark:active,.dash-sw-btn:active,.erm-bar:active,.theme-tile:active,.status-chip:active,.dc:active,.dc:hover{transform:none;}
@@ -9850,6 +9877,7 @@ function render() {
     applyReadOnly();
   }
   renderSyncPill();
+  reapplyTap();
 
   if (rsArmed && view == "d") {
     var rsEl = document.getElementById(rsFocus === "note" ? "rs-note" : "rs-input");
@@ -9888,6 +9916,42 @@ function go(v) {
   window.scrollTo(0, 0);
 }
 
+
+/* Klikbevestiging: korte oranje ring (en bij keuzes een vinkje) op de aangeklikte knop.
+   Omdat de pagina na een klik vaak opnieuw wordt opgebouwd, zoeken we de knop daarna terug. */
+var TAP_SEL = ".btn,.btn-dark,.dash-sw-btn,.erm-bar,.seg button,.theme-tile,.proj-tab";
+var lastTap = null;
+function tapAllowed() {
+  if (!prefs.motion) return false;
+  try { if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false; } catch (e) {}
+  return true;
+}
+function btnSig(el) {
+  var cls = String(el.className || "").split(/\s+/).filter(function (c) { return c && c !== "on" && c !== "tap" && c !== "armed"; }).sort().join(".");
+  return el.tagName + "#" + (el.id || "") + "." + cls + "|" + JSON.stringify(el.dataset || {}) + "|" + (el.id ? "" : String(el.textContent || "").trim().slice(0, 40));
+}
+function applyTap(el) {
+  el.classList.remove("tap");
+  void el.offsetWidth;
+  el.classList.add("tap");
+  setTimeout(function () { el.classList.remove("tap"); }, 700);
+}
+function reapplyTap() {
+  if (!lastTap || Date.now() - lastTap.t > 600) { lastTap = null; return; }
+  var sig = lastTap.sig;
+  lastTap = null;
+  var list = document.querySelectorAll(TAP_SEL);
+  for (var i = 0; i < list.length; i++) {
+    if (btnSig(list[i]) === sig) { applyTap(list[i]); return; }
+  }
+}
+document.addEventListener("click", function (e) {
+  if (!tapAllowed() || !e.target || !e.target.closest) return;
+  var el = e.target.closest(TAP_SEL);
+  if (!el || el.disabled) return;
+  lastTap = { sig: btnSig(el), t: Date.now() };
+  applyTap(el);
+}, true);
 var animFlags = {};
 function animOnce(key) {
   if (!animFlags[key]) return false;
