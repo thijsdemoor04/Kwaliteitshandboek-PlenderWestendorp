@@ -942,7 +942,11 @@ button.proj-autosave-pill:hover{border-color:var(--line);}
 .rs-confirm{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
 .rs-confirm input{font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;width:150px;letter-spacing:.08em;background:var(--surface-elev);}
 .rs-confirm input:focus{outline:none;border-color:var(--ink);}
-.rs-card button:disabled{opacity:.4;cursor:not-allowed;}
+.rs-card button:disabled,.bk-row button:disabled{opacity:.4;cursor:not-allowed;}
+.bk-list{display:flex;flex-direction:column;gap:8px;max-height:360px;overflow:auto;}
+.bk-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;border:1px solid var(--faint);border-radius:10px;background:var(--surface-elev);}
+.bk-main{display:flex;flex-direction:column;gap:2px;font-size:13.5px;}
+.bk-main small{color:var(--muted);font-size:12px;}
 
 /* Inloggen */
 .login-wrap{
@@ -2384,7 +2388,7 @@ function settingsView() {
 
   return '<div class="bar"><h2 class="h2">Instellingen</h2></div>' +
     '<div class="set-grid">' +
-    weergave + account + usersCard() + remindersCard() + reis + siteSettingsCard() + agenda + app + modules + data + '</div>';
+    weergave + account + usersCard() + backupsCard() + remindersCard() + reis + siteSettingsCard() + agenda + app + modules + data + '</div>';
 }
 
 function setPref(key, val) {
@@ -5088,6 +5092,82 @@ function accountAction(btn) {
     btn.disabled = false;
     toast("Mislukt: " + err.message, { err: true });
   });
+}
+
+/* ---------- Back-ups (alleen beheerders) ---------- */
+var bk = { list: null, storage: null, loading: false, err: "", armed: "", typed: "", busy: false };
+
+function backupCall(action, extra) {
+  var body = Object.assign({ action: action }, extra || {});
+  return fetch(ACCOUNT_DATA_API.trim(), {
+    method: "POST",
+    cache: "no-store",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(body)
+  }).then(function (res) {
+    return res.json().catch(function () { return {}; }).then(function (d) {
+      if (res.status === 401) { sessionExpired(); throw new Error("Niet ingelogd"); }
+      if (!res.ok || !d.ok) throw new Error((d && d.error) || ("HTTP " + res.status));
+      bk.list = d.backups || [];
+      bk.storage = d.storage || null;
+      bk.err = "";
+      return d;
+    });
+  });
+}
+
+function loadBackups() {
+  if (bk.loading || !isAdmin() || !hasSync()) return;
+  bk.loading = true;
+  backupCall("backup_list").catch(function (e) { bk.err = e.message; }).then(function () {
+    bk.loading = false;
+    if (view === "s") render();
+  });
+}
+
+function backupsCard() {
+  if (!isAdmin()) return "";
+  if (bk.list === null && !bk.loading && !bk.err) setTimeout(loadBackups, 0);
+  var rows = (bk.list || []).map(function (b) {
+    var armed = bk.armed === b.id;
+    return '<div class="bk-row">' +
+      '<div class="bk-main"><b>' + esc(fmtTime(b.at)) + '</b><small>' + esc(b.kind || "") + (b.by ? ' · ' + esc(b.by) : '') + ' · ' + (+b.projects || 0) + ' projecten · ' + (+b.done || 0) + ' afgerond · ' + esc(formatFileSize(b.size || 0)) + '</small></div>' +
+      (armed
+        ? '<div class="rs-confirm"><input type="text" id="bk-input" autocomplete="off" spellcheck="false" placeholder="Typ HERSTEL" value="' + esc(bk.typed) + '">' +
+          '<button type="button" class="btn-dark" id="bk-go" data-bk-id="' + esc(b.id) + '"' + (bk.typed.trim() === "HERSTEL" && !bk.busy ? '' : ' disabled') + '>Terugzetten</button>' +
+          '<button type="button" class="btn" id="bk-cancel">Annuleren</button></div>'
+        : '<button type="button" class="btn" data-bk-arm="' + esc(b.id) + '">Terugzetten</button>') +
+      '</div>';
+  }).join("");
+  var st = bk.storage;
+  return '<div class="set-card"><h3>Back-ups</h3>' +
+    (bk.err ? '<p class="note-mini">' + esc(bk.err) + '</p>' : '') +
+    (bk.list === null ? '<p class="hint">Laden…</p>' : (rows ? '<div class="bk-list">' + rows + '</div>' : '<p class="hint">Nog geen back-ups.</p>')) +
+    (st ? '<p class="hint">Opslag: ' + (+st.files || 0) + ' bestanden · ' + esc(formatFileSize(st.bytes || 0)) + ' van 5 GB</p>' : '') +
+    '<div class="btn-row"><button type="button" class="btn" id="bk-now"' + (bk.busy ? ' disabled' : '') + '>Nu back-up maken</button></div>' +
+    '</div>';
+}
+
+function backupNow() {
+  if (bk.busy) return;
+  bk.busy = true;
+  render();
+  backupCall("backup_now").then(function () { toast("Back-up gemaakt."); })
+    .catch(function (e) { toast("Back-up mislukt: " + e.message, { err: true }); })
+    .then(function () { bk.busy = false; if (view === "s") render(); });
+}
+
+function backupRestore(id) {
+  if (bk.busy || bk.typed.trim() !== "HERSTEL") return;
+  bk.busy = true;
+  render();
+  backupCall("backup_restore", { id: id }).then(function () {
+    bk.armed = ""; bk.typed = "";
+    pendingStatusPatch = {};
+    toast("Back-up teruggezet.", { ms: 6000 });
+    return loadAccountData(true);
+  }).catch(function (e) { toast("Terugzetten mislukt: " + e.message, { err: true, ms: 8000 }); })
+    .then(function () { bk.busy = false; if (view === "s") render(); });
 }
 
 function serverStatusHtml() {
@@ -9896,6 +9976,10 @@ function render() {
   renderSyncPill();
   reapplyTap();
 
+  if (bk.armed && view == "s") {
+    var bkEl = document.getElementById("bk-input");
+    if (bkEl && document.activeElement !== bkEl) { bkEl.focus(); var bl = bkEl.value.length; try { bkEl.setSelectionRange(bl, bl); } catch (e) {} }
+  }
   if (rsArmed && view == "d") {
     var rsEl = document.getElementById(rsFocus === "note" ? "rs-note" : "rs-input");
     if (rsEl && document.activeElement !== rsEl) { rsEl.focus(); var rl = rsEl.value.length; try { rsEl.setSelectionRange(rl, rl); } catch (e) {} }
@@ -9912,6 +9996,7 @@ function go(v) {
   rsArmed = false;
   rsTyped = "";
   rsNote = "";
+  bk.armed = ""; bk.typed = ""; bk.list = v === "s" ? null : bk.list; bk.err = "";
   clearTimeout(rsTimer);
   pendingTaskNote = null;
   editingLogId = "";
@@ -10158,6 +10243,12 @@ function logout() {
 }
 
 document.addEventListener("input", function (e) {
+  if (e.target.id === "bk-input") {
+    bk.typed = e.target.value || "";
+    var bkGo = document.getElementById("bk-go");
+    if (bkGo) bkGo.disabled = bk.typed.trim() !== "HERSTEL" || bk.busy;
+    return;
+  }
   if (e.target.id === "rs-note") { rsNote = e.target.value || ""; rsFocus = "note"; return; }
   if (e.target.id === "rs-input") {
     rsFocus = "input";
@@ -10691,6 +10782,10 @@ document.addEventListener("click", function (e) {
       if (rsIn) rsIn.focus();
       return;
     }
+    if (t.id == "bk-now") return backupNow();
+    if (d.bkArm) { bk.armed = d.bkArm; bk.typed = ""; render(); var bki = document.getElementById("bk-input"); if (bki) bki.focus(); return; }
+    if (t.id == "bk-cancel") { bk.armed = ""; bk.typed = ""; return render(); }
+    if (t.id == "bk-go") return backupRestore(t.dataset.bkId);
     if (t.id == "rs-cancel") { animFlags.rs = true; rsArmed = false; rsTyped = ""; rsNote = ""; return render(); }
     if (t.id == "rs-go") return doHandbookReset();
     if (d.ef) { ermFilter = d.ef; return render(); }
