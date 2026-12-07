@@ -1136,6 +1136,28 @@ input,select,textarea,button{color:inherit;}
 .btn:focus-visible,.btn-dark:focus-visible,.dash-sw-btn:focus-visible,.erm-bar:focus-visible,.proj-tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
 .erm-news,.doc-row,.ci{transition:background .15s,border-color .15s,opacity .15s;}
 .erm-bar-count{transition:transform .15s;}
+/* Tastbare knoppen: zachte 3D-vorm, lichte glans bij hover, indrukken bij klik */
+.btn,.btn-dark,.btn-danger,.live-btn,.dash-sw-btn,.erm-bar{position:relative;overflow:hidden;isolation:isolate;transition:background-color .18s,border-color .18s,color .18s,box-shadow .2s cubic-bezier(.33,1,.68,1),transform .2s cubic-bezier(.33,1,.68,1),filter .18s,opacity .18s;}
+.btn,.live-btn,.erm-bar{background-image:linear-gradient(to bottom,rgba(255,255,255,.5),rgba(255,255,255,0) 65%);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(var(--ink-rgb),.05),0 1px 1px rgba(var(--ink-rgb),.06),0 2px 5px rgba(var(--ink-rgb),.05);}
+.btn-dark{background-image:linear-gradient(to bottom,rgba(255,255,255,.14),rgba(255,255,255,0) 60%);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 1px 2px rgba(0,0,0,.16),0 3px 8px rgba(0,0,0,.1);}
+.btn:hover,.live-btn:hover,.erm-bar:hover{transform:translateY(-1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(var(--ink-rgb),.05),0 2px 3px rgba(var(--ink-rgb),.07),0 6px 14px rgba(var(--ink-rgb),.08);}
+.btn-dark:hover{opacity:1;filter:brightness(1.12);transform:translateY(-1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 2px 4px rgba(0,0,0,.18),0 8px 18px rgba(0,0,0,.14);}
+.btn-danger:hover{transform:translateY(-1px);}
+.btn:active,.live-btn:active,.dash-sw-btn:active,.erm-bar:active,.btn-danger:active{transform:translateY(1px) scale(.985);background-image:none;box-shadow:inset 0 2px 4px rgba(var(--ink-rgb),.14);transition-duration:.06s;}
+.btn-dark:active{transform:translateY(1px) scale(.985);filter:brightness(.95);box-shadow:inset 0 2px 5px rgba(0,0,0,.35);transition-duration:.06s;}
+.btn::after,.btn-dark::after,.live-btn::after,.dash-sw-btn::after,.erm-bar::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit;background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,.38) 48%,rgba(255,255,255,.12) 56%,transparent 70%);transform:translateX(-130%);transition:transform .6s cubic-bezier(.33,1,.68,1);}
+.btn-dark::after{background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,.2) 48%,rgba(255,255,255,.06) 56%,transparent 70%);}
+.btn:hover::after,.btn-dark:hover::after,.live-btn:hover::after,.dash-sw-btn:hover::after,.erm-bar:hover::after{transform:translateX(130%);}
+.btn:disabled,.btn-dark:disabled{transform:none;filter:none;}
+.btn:disabled::after,.btn-dark:disabled::after{display:none;}
+:root[data-theme="donker"] .btn,:root[data-theme="donker"] .live-btn,:root[data-theme="donker"] .erm-bar{background-image:linear-gradient(to bottom,rgba(255,255,255,.06),rgba(255,255,255,0) 65%);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 1px 2px rgba(0,0,0,.35);}
+:root[data-theme="donker"] .btn::after,:root[data-theme="donker"] .live-btn::after,:root[data-theme="donker"] .dash-sw-btn::after,:root[data-theme="donker"] .erm-bar::after{background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,.1) 48%,transparent 70%);}
+:root[data-motion="off"] .btn:hover,:root[data-motion="off"] .btn-dark:hover,:root[data-motion="off"] .live-btn:hover,:root[data-motion="off"] .dash-sw-btn:hover,:root[data-motion="off"] .erm-bar:hover,:root[data-motion="off"] .btn-danger:hover{transform:none;}
+:root[data-motion="off"] .btn::after,:root[data-motion="off"] .btn-dark::after,:root[data-motion="off"] .live-btn::after,:root[data-motion="off"] .dash-sw-btn::after,:root[data-motion="off"] .erm-bar::after{display:none;}
+@media (prefers-reduced-motion: reduce){
+  .btn:hover,.btn-dark:hover,.live-btn:hover,.dash-sw-btn:hover,.erm-bar:hover,.btn-danger:hover{transform:none;}
+  .btn::after,.btn-dark::after,.live-btn::after,.dash-sw-btn::after,.erm-bar::after{display:none;}
+}
 @media (prefers-reduced-motion: reduce){
   #v.view-enter,#v.sub-enter,.pop-in{animation:subIn .15s ease;}
   .btn:active,.btn-dark:active,.dash-sw-btn:active,.erm-bar:active,.theme-tile:active,.status-chip:active,.dc:active,.dc:hover{transform:none;}
@@ -2276,26 +2298,25 @@ function settingsView() {
     '<div class="proj-field"><label for="pw-old">Huidig wachtwoord</label><input type="password" id="pw-old" autocomplete="current-password"></div>' +
     '<div class="proj-field"><label for="pw-new">Nieuw wachtwoord (minimaal 8 tekens)</label><input type="password" id="pw-new" autocomplete="new-password"></div>' +
     '<div class="btn-row"><button type="button" class="btn" data-acct="change_password">Wachtwoord opslaan</button></div>' +
-    '<p class="note-mini">Na het wijzigen word je op je andere apparaten uitgelogd.</p></details>' +
-    '<p class="note-mini">Authenticator kwijt of wachtwoord vergeten? Vraag de beheerder je account te verwijderen en maak daarna opnieuw een account aan met dezelfde naam.</p></div>';
+    '</details>' +
+    '</div>';
 
   var agenda = '<div class="set-card"><h3>Agenda koppelen</h3>' +
-    '<p class="hint">Open een project en gebruik bij de datums de knoppen <strong>Outlook</strong>, <strong>Google Agenda</strong> of <strong>.ics</strong>. De einddatum van dat project komt dan als hele-dag-afspraak in je agenda, met de werklocatie erbij.</p>' + '</div>';
+    '<p class="hint">Via de datums in een project: Outlook, Google Agenda of .ics.</p>' + '</div>';
 
   var reis = '<div class="set-card"><h3>Reistijd</h3>' +
-    '<p class="hint">Standaard vertrekpunt voor de routes in projecten. De werklocatie van een project verandert hierdoor niet.</p>' +
     '<div class="proj-field"><label for="pref-start-address">Vertrekpunt</label><input type="text" id="pref-start-address" value="' + esc(prefs.startAddress || COMPANY_BASE) + '" placeholder="' + esc(COMPANY_BASE) + '"></div>' +
     '<div class="btn-row"><button type="button" class="btn" id="pref-start-reset">Terug naar ' + esc(COMPANY_BASE) + '</button></div>' +
     '</div>';
 
   var app = '<div class="set-card"><h3>App</h3>' +
     (isStandalone()
-      ? '<p class="hint">Je gebruikt het handboek als geïnstalleerde app.</p>'
+      ? '<p class="hint">Geïnstalleerd als app.</p>'
       : (deferredInstallPrompt
-        ? '<p class="hint">Installeer het handboek als app: eigen icoon, opent in een eigen venster en werkt sneller.</p><div class="btn-row"><button type="button" class="btn-dark" id="install-app">Installeren als app</button></div>'
+        ? '<div class="btn-row"><button type="button" class="btn-dark" id="install-app">Installeren als app</button></div>'
         : '<p class="hint">' + (isIos
-          ? 'Op iPhone/iPad: tik in Safari op <strong>Deel</strong> en kies <strong>Zet op beginscherm</strong>.'
-          : 'Installeren kan via het browsermenu (bijv. Chrome/Edge: <strong>Installeren</strong> of <strong>App installeren</strong>).') + '</p>')) +
+          ? 'iPhone/iPad: Safari > <strong>Deel</strong> > <strong>Zet op beginscherm</strong>.'
+          : 'Installeren via het browsermenu.') + '</p>')) +
     '<div class="btn-row"><button type="button" class="btn" id="check-update">Controleren op updates</button></div>' +
     '<p class="hint">Versie ' + esc(APP_CONFIG.version) + '</p>' +
     '<div class="set-row"><span class="set-label">Openen met</span><div class="seg">' +
@@ -2304,7 +2325,6 @@ function settingsView() {
     }).join("") + '</div></div></div>';
 
   var modules = '<div class="set-card"><h3>Onderdelen</h3>' +
-    '<p class="hint">Verberg onderdelen die je niet gebruikt. Gegevens blijven bewaard.</p>' +
     Object.keys(MODULE_LABELS).map(function (k) {
       return '<label class="toggle">' + MODULE_LABELS[k] + '<input type="checkbox" data-module="' + k + '"' + (moduleOn(k) ? ' checked' : '') + '></label>';
     }).join("") + '</div>';
@@ -2316,11 +2336,10 @@ function settingsView() {
     serverStatusHtml() +
     '<div class="btn-row"><button type="button" class="btn" id="sync-now">Nu synchroniseren</button>' +
     '<button type="button" class="btn" id="export-backup">Back-up downloaden (.json)</button></div>' +
-    '<div class="btn-row"><button type="button" class="btn-danger' + (clearArmed ? ' armed' : '') + '" id="clear-local">' + (clearArmed ? 'Klik nogmaals: lokale kopie wissen' : 'Lokale kopie op dit apparaat wissen') + '</button></div>' +
-    '<p class="note-mini">Wissen verwijdert alleen de kopie op dit apparaat; de gedeelde gegevens in de cloud blijven staan en worden opnieuw geladen.</p></div>';
+    '<div class="btn-row"><button type="button" class="btn-danger' + (clearArmed ? ' armed' : '') + '" id="clear-local">' + (clearArmed ? 'Nogmaals klikken om te wissen' : 'Lokale kopie wissen') + '</button></div>' +
+    '</div>';
 
   return '<div class="bar"><h2 class="h2">Instellingen</h2></div>' +
-    '<p class="note-mini" style="margin:-6px 0 16px;">Alle instellingen gelden alleen voor jouw account (' + esc(currentUser) + ') en gaan mee naar je andere apparaten. Collega\'s houden hun eigen instellingen.</p>' +
     '<div class="set-grid">' +
     weergave + account + usersCard() + remindersCard() + reis + siteSettingsCard() + agenda + app + modules + data + '</div>';
 }
@@ -3409,13 +3428,22 @@ function handleFinancialFileUpload(projId, fileList) {
   if (FEATURES.files) {
     var bigLimit = 20 * 1024 * 1024;
     var tooBig = files.filter(function (f) { return f.size > bigLimit; }).map(function (f) { return f.name; });
-    var okFiles = files.filter(function (f) { return f.size <= bigLimit; });
+    var okFiles = files.filter(function (f) { return f.size <= bigLimit && f.size > 0; });
     docUploadErr = tooBig.length ? ("Te groot (max. 20 MB per bestand): " + tooBig.join(", ")) : "";
+    var room = 50 - (getProjectDraft(item).documents || []).length;
+    if (okFiles.length > room) {
+      docUploadErr = (docUploadErr ? docUploadErr + " · " : "") + "Maximaal 50 bestanden per project.";
+      okFiles = okFiles.slice(0, Math.max(0, room));
+    }
     if (!okFiles.length) { render(); return; }
     toast("Uploaden: " + okFiles.length + (okFiles.length === 1 ? " bestand" : " bestanden") + "…");
     Promise.all(okFiles.map(function (file) {
       var docId = "doc-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6);
       return uploadFileToR2(projId, docId, file).then(function (res) {
+        // Altijd het actuele concept van het project gebruiken: tijdens het uploaden kan het zijn ververst
+        var liveItem = P.find(function (x) { return x.id === projId && !x.deleted; }) || item;
+        draft = getProjectDraft(liveItem);
+        draft.documents = draft.documents || [];
         draft.documents.unshift({
           id: docId,
           fileName: file.name,
@@ -3425,6 +3453,7 @@ function handleFinancialFileUpload(projId, fileList) {
           addedBy: currentUser || "Onbekend",
           addedAt: new Date().toISOString()
         });
+        draft.dirty = true;
         addedNames.push(file.name);
       }).catch(function (err) {
         docUploadErr = (docUploadErr ? docUploadErr + " · " : "") + file.name + ": " + err.message;
@@ -4922,18 +4951,16 @@ function remindersCard() {
   var perm = ("Notification" in window) ? Notification.permission : "unsupported";
   var due = dueProjects();
   return '<div class="set-card"><h3>Herinneringen</h3>' +
-    '<p class="hint">Melding als de einddatum van een niet-afgerond project nadert of verstreken is.</p>' +
     '<label class="toggle">Herinneringen in de app<input type="checkbox" data-pref-toggle="remind"' + (prefs.remind ? ' checked' : '') + '></label>' +
     '<div class="set-row"><span class="set-label">Waarschuw vanaf</span><div class="seg">' +
     [3, 7, 14, 30].map(function (d) {
       return '<button type="button" class="' + (+prefs.remindDays === d ? 'on' : '') + '" data-pref="remindDays" data-val="' + d + '">' + d + ' dagen</button>';
     }).join("") + '</div></div>' +
     (perm === "unsupported"
-      ? '<p class="note-mini">Deze browser ondersteunt geen systeemmeldingen.</p>'
+      ? '<p class="note-mini">Niet ondersteund in deze browser.</p>'
       : '<label class="toggle">Systeemmeldingen (ook als het venster op de achtergrond staat)<input type="checkbox" id="remind-push-toggle"' + (prefs.remindPush && perm === "granted" ? ' checked' : '') + '></label>' +
-        (perm === "denied" ? '<p class="note-mini">Meldingen zijn geblokkeerd in de browser. Sta ze toe via het slotje naast het adres.</p>' : '')) +
+        (perm === "denied" ? '<p class="note-mini">Meldingen geblokkeerd in de browser.</p>' : '')) +
     '<p class="hint">Nu: <strong>' + due.length + '</strong> ' + (due.length === 1 ? 'project' : 'projecten') + ' binnen ' + (+prefs.remindDays || 7) + ' dagen of verlopen.</p>' +
-    '<p class="note-mini">Meldingen werken zolang de app open staat (ook geïnstalleerd op de achtergrond). Een dagelijkse e-mail kan later via een geplande taak in de worker.</p>' +
     '</div>';
 }
 
@@ -4944,7 +4971,6 @@ function usersCard() {
   var list = knownUsersList.length ? knownUsersList : [{ user: currentUser, role: myRole, fixed: true, account: "actief" }];
   var rc = (typeof REG_CODE_INFO === "object" && REG_CODE_INFO) || {};
   return '<div class="set-card"><h3>Gebruikers &amp; rollen</h3>' +
-    '<p class="hint">' + Object.keys(ROLE_LABELS).map(function (k) { return '<strong>' + ROLE_LABELS[k] + ':</strong> ' + esc(ROLE_INFO[k]); }).join('<br>') + '</p>' +
     '<div class="user-list">' + list.map(function (u) {
       var acc = u.account || "geen";
       var me = u.user === currentUser;
@@ -4964,12 +4990,10 @@ function usersCard() {
         (btns ? '<span class="btn-row" style="width:100%;margin:4px 0 0 38px;">' + btns + '</span>' : '') +
         '</div>';
     }).join("") + '</div>' +
-    '<p class="note-mini">Alleen mensen met de registratiecode kunnen een account aanmaken. Blokkeren of verwijderen werkt direct, ook op apparaten waar iemand nog is ingelogd. "Geen account" zijn namen uit de geschiedenis die nog geen account in het nieuwe systeem hebben.</p>' +
     '<h3 style="margin-top:18px;">Registratiecode</h3>' +
-    '<p class="hint">' + (rc.set === false ? 'Er is nog <strong>geen</strong> registratiecode ingesteld: niemand kan een account aanmaken.' :
-      (rc.at ? 'Laatst gewijzigd door ' + esc(rc.by || "") + ' op ' + esc(fmtTime(rc.at)) + '.' : 'De code komt nu uit Cloudflare (REGISTRATION_CODE).')) +
-    ' Een nieuwe code geldt alleen voor nieuwe accounts; bestaande accounts blijven werken.</p>' +
-    '<div class="proj-field"><label for="regcode-new">Nieuwe registratiecode (minimaal 6 tekens, liefst langer)</label><input type="password" id="regcode-new" autocomplete="off" autocapitalize="off" spellcheck="false"></div>' +
+    '<p class="hint">' + (rc.set === false ? 'Geen registratiecode ingesteld.' :
+      (rc.at ? 'Gewijzigd door ' + esc(rc.by || "") + ', ' + esc(fmtTime(rc.at)) + '.' : 'Ingesteld in Cloudflare.')) + '</p>' +
+    '<div class="proj-field"><label for="regcode-new">Nieuwe registratiecode</label><input type="password" id="regcode-new" autocomplete="off" autocapitalize="off" spellcheck="false"></div>' +
     '<div class="btn-row"><button type="button" class="btn" data-acct="set_regcode">Registratiecode opslaan</button></div>' +
     '</div>';
 }
@@ -5029,11 +5053,11 @@ function serverStatusHtml() {
     return '<div class="feat-row"><i class="dot" style="background:' + (on ? 'var(--done)' : 'var(--hold)') + '"></i><span>' + label + '</span><small>' + (on ? 'aan' : offText) + '</small></div>';
   };
   return '<div class="feat-list">' +
-    row(f.auth, "Beveiligde toegang (inloggen verplicht)", "uit · worker bijwerken naar versie 4") +
-    row(f.files, f.filesStore === "r2" ? "Foto's en bijlagen in R2-cloudopslag" : "Foto's en bijlagen in de cloud (worker-opslag)", "uit · werk de worker bij") +
-    row(f.lock, "Gelijktijdig opslaan via Durable Object", "uit · optioneel (Wrangler)") +
-    row(f.calendar, "Agenda-abonnement", "uit · stel CALENDAR_KEY in") +
-    '</div>' + (WORKER_VER ? '<p class="hint">Worker versie ' + esc(WORKER_VER) + '</p>' : '');
+    row(f.auth, "Inloggen", "uit") +
+    row(f.files, "Foto's en bijlagen", "uit") +
+    row(f.live, "Live bijwerken", "uit") +
+    row(f.calendar, "Agenda-abonnement", "uit") +
+    '</div>' + (WORKER_VER ? '<p class="hint">Worker ' + esc(WORKER_VER) + '</p>' : '');
 }
 
 function setUserRole(target, role) {
@@ -8864,7 +8888,6 @@ function siteSettingsCard() {
     return '<div class="num-field"><input type="number" id="' + id + '" value="' + val + '" step="' + step + '"><span>' + unit + '</span></div>';
   };
   return '<div class="set-card" id="set-weather"><h3>Schilderweer &amp; vocht</h3>' +
-    '<p class="hint">Grenswaarden voor buitenschilderwerk. Neem de waarden over uit het productblad van het verfsysteem dat je gebruikt.</p>' +
     '<div class="thr-grid">' +
     '<label>Minimale temperatuur' + num("pref-wMinTemp", th.minTemp, 1, "°C") + '</label>' +
     '<label>Max. luchtvochtigheid' + num("pref-wMaxRh", th.maxRh, 1, "%") + '</label>' +
@@ -9531,7 +9554,7 @@ function projecten() {
     '<div class="proj-section-head">' +
     '<span class="proj-section-title">Financiële bestanden · offertes &amp; facturen (' + docs.length + ')</span>' +
     '<label for="doc-new-file" class="btn-dark" style="cursor:pointer;">+ Financieel bestand kiezen</label>' +
-    '<input type="file" id="doc-new-file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" style="display:none;">' +
+    '<input type="file" id="doc-new-file" multiple style="display:none;">' +
     '</div>' +
     (docUploadErr ? '<div style="color:#b00020;font-size:13px;font-weight:700;">' + esc(docUploadErr) + '</div>' : '') +
     docsListHtml +
