@@ -1541,14 +1541,6 @@ input,select,textarea,button{color:inherit;}
 .viz-sel-row{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);}
 .viz-heights select.p-sel{width:100%;font-size:13.5px;padding:7px 9px;}
 .viz-stage{background:#dcd6ce;}
-.viz-src-menu{position:relative;}
-.viz-src-menu summary{list-style:none;cursor:pointer;}
-.viz-src-menu summary::-webkit-details-marker{display:none;}
-.viz-src-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:30;background:var(--surface-elev);border:1px solid var(--faint);border-radius:12px;box-shadow:0 14px 32px rgba(15,23,42,.18);padding:6px;width:290px;display:flex;flex-direction:column;gap:2px;}
-.viz-src-pop a{display:flex;flex-direction:column;gap:1px;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none;}
-.viz-src-pop a:hover{background:var(--surface);}
-.viz-src-pop b{font-size:13.5px;}
-.viz-src-pop span{font-size:12px;color:var(--muted);}
 </style>
 </head>
 <body>
@@ -7330,14 +7322,10 @@ function vizSectionHtml(draft, selected) {
 }
 
 function vizToolbarHtml() {
-  var links = vizSourceLinks();
   return '<button type="button" class="btn' + (prefs.vizNeighbours !== false ? ' on' : '') + '" id="viz-neighbours">Omgeving' + (viz.nbLoading ? '…' : '') + '</button>' +
     '<button type="button" class="btn' + (prefs.vizWindows !== false ? ' on' : '') + '" id="viz-windows">Ramen</button>' +
     '<button type="button" class="btn' + (prefs.vizPhoto === true ? ' on' : '') + '" id="viz-aerial">Luchtfoto</button>' +
-    '<button type="button" class="btn' + (prefs.vizLabels !== false ? ' on' : '') + '" id="viz-labels">Maten</button>' +
-    (links.length ? '<details class="viz-src-menu"><summary class="btn">Bronnen</summary><div class="viz-src-pop">' + links.map(function (l) {
-      return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener"><b>' + esc(l.name) + '</b><span>' + esc(l.note) + '</span></a>';
-    }).join("") + '</div></details>' : '');
+    '<button type="button" class="btn' + (prefs.vizLabels !== false ? ' on' : '') + '" id="viz-labels">Maten</button>';
 }
 
 /* Richting van de voorgevel (wereld-x/z) en afstand van het midden tot die gevel */
@@ -7345,28 +7333,6 @@ function vizFrontDir(projId) {
   var p = vizParams(projId || viz.projId);
   var n = facadeNormal(p.front, viz.rect ? viz.rect.ang : 0);
   return { x: n.x, z: n.z, half: p.front < 2 ? p.W / 2 : p.L / 2 };
-}
-
-/* Links naar de gebruikte bronnen, direct op dit pand */
-function vizSourceLinks() {
-  if (!viz.bag || !viz.bag.id || !viz.rect || !viz.pt) return [];
-  var r = viz.rect, f = vizFrontDir(viz.projId);
-  var rdPt = wgsToRd(viz.pt.lat, viz.pt.lon);
-  var toLatLon = function (e, n) {
-    var dE = e - rdPt.x, dN = n - rdPt.y;
-    return { lat: viz.pt.lat + dN / 111320, lon: viz.pt.lon + dE / (111320 * Math.cos(viz.pt.lat * Math.PI / 180)) };
-  };
-  var eye = toLatLon(r.cx + f.x * (f.half + 9), r.cy - f.z * (f.half + 9));
-  var heading = Math.round((Math.atan2(-f.x, f.z) * 180 / Math.PI + 360) % 360);
-  var H = 45;
-  var wms = PDOK_LUCHTFOTO_WMS + "?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=Actueel_orthoHR&STYLES=&CRS=EPSG:28992&BBOX=" +
-    [r.cx - H, r.cy - H, r.cx + H, r.cy + H].map(function (n) { return n.toFixed(1); }).join(",") + "&WIDTH=1400&HEIGHT=1400&FORMAT=image/jpeg";
-  return [
-    { name: "3D BAG-viewer", note: "Het 3D-model van dit pand (TU Delft)", url: "https://3dbag.nl/nl/viewer?rdx=" + r.cx.toFixed(2) + "&rdy=" + r.cy.toFixed(2) + "&ox=" + (f.x * 70).toFixed(1) + "&oy=" + (-f.z * 70).toFixed(1) + "&oz=60&basemap=luchtfoto&lod=lod22" },
-    { name: "BAG-viewer (Kadaster)", note: "Pand " + viz.bag.id + (viz.addr && viz.addr.bouwjaar ? " · bouwjaar " + viz.addr.bouwjaar : ""), url: "https://bagviewer.kadaster.nl/lvbag/bag-viewer/?objectId=" + encodeURIComponent(viz.bag.id) },
-    { name: "Luchtfoto (PDOK)", note: "Actuele luchtfoto rond het pand", url: wms },
-    { name: "Street View", note: "Gevel vanaf de straat (opent Google Maps, geen koppeling)", url: "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" + eye.lat.toFixed(6) + "," + eye.lon.toFixed(6) + "&heading=" + heading + "&pitch=8&fov=80" }
-  ];
 }
 
 function vizSideHtml(projId) {
