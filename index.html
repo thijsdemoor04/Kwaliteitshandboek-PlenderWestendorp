@@ -1890,6 +1890,7 @@ var projErr = "";
 var projShowPdf = false;
 var projSaveMsg = { id: "", text: "", saving: false };
 var projDelArmedId = "";
+var pdTyped = "";
 var projDelTimer = null;
 var projAutosaveTimer = null;
 var projAutosaveId = "";
@@ -2388,7 +2389,7 @@ function settingsView() {
 
   return '<div class="bar"><h2 class="h2">Instellingen</h2></div>' +
     '<div class="set-grid">' +
-    weergave + account + usersCard() + backupsCard() + remindersCard() + reis + siteSettingsCard() + agenda + app + modules + data + '</div>';
+    weergave + account + usersCard() + backupsCard() + remindersCard() + reis + siteSettingsCard() + agenda + app + modules + '</div>';
 }
 
 function setPref(key, val) {
@@ -9637,7 +9638,11 @@ function projecten() {
     '</select>' +
     '</div>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
-    (isAdmin() ? '<button type="button" class="btn-danger' + (isDelArmed ? ' armed' : '') + '" data-del-proj="' + esc(selected.id) + '">' + (isDelArmed ? 'Klik nogmaals om te verwijderen' : 'Verwijderen') + '</button>' : '') +
+    (isAdmin() ? (isDelArmed
+      ? '<div class="rs-confirm"><input type="text" id="pd-input" autocomplete="off" spellcheck="false" placeholder="Typ VERWIJDER" value="' + esc(pdTyped) + '">' +
+        '<button type="button" class="btn-danger" id="pd-go" data-pd-id="' + esc(selected.id) + '"' + (pdTyped.trim() === "VERWIJDER" ? '' : ' disabled') + '>Definitief verwijderen</button>' +
+        '<button type="button" class="btn" id="pd-cancel">Annuleren</button></div>'
+      : '<button type="button" class="btn-danger" data-del-proj="' + esc(selected.id) + '">Project verwijderen</button>') : '') +
     '</div></div>' +
 
     '<div id="proj-last-change-meta" class="proj-doc-meta" style="display:' + (selected.lastChangeText ? 'block' : 'none') + ';">' +
@@ -9976,6 +9981,10 @@ function render() {
   renderSyncPill();
   reapplyTap();
 
+  if (projDelArmedId && view == "p") {
+    var pdEl = document.getElementById("pd-input");
+    if (pdEl && document.activeElement !== pdEl) { pdEl.focus(); var pl = pdEl.value.length; try { pdEl.setSelectionRange(pl, pl); } catch (e) {} }
+  }
   if (bk.armed && view == "s") {
     var bkEl = document.getElementById("bk-input");
     if (bkEl && document.activeElement !== bkEl) { bkEl.focus(); var bl = bkEl.value.length; try { bkEl.setSelectionRange(bl, bl); } catch (e) {} }
@@ -10243,6 +10252,12 @@ function logout() {
 }
 
 document.addEventListener("input", function (e) {
+  if (e.target.id === "pd-input") {
+    pdTyped = e.target.value || "";
+    var pdGo = document.getElementById("pd-go");
+    if (pdGo) pdGo.disabled = pdTyped.trim() !== "VERWIJDER";
+    return;
+  }
   if (e.target.id === "bk-input") {
     bk.typed = e.target.value || "";
     var bkGo = document.getElementById("bk-go");
@@ -10438,6 +10453,7 @@ document.addEventListener("input", function (e) {
 });
 
 document.addEventListener("keydown", function (e) {
+  if (e.target && e.target.id === "pd-input" && e.key === "Enter") { e.preventDefault(); var pg = document.getElementById("pd-go"); if (pg && !pg.disabled) pg.click(); return; }
   if (e.target && e.target.id === "rs-input" && e.key === "Enter") { e.preventDefault(); return doHandbookReset(); }
   if (photoUi.lightbox >= 0) {
     if (e.key === "Escape") { photoUi.lightbox = -1; return renderLightbox(); }
@@ -10754,11 +10770,19 @@ document.addEventListener("click", function (e) {
     if (d.proj) return openProjectById(d.proj);
     if (d.delProj && !isAdmin()) return toast("Alleen een beheerder kan projecten verwijderen.", { err: true });
     if (d.delProj) {
-      if (projDelArmedId === d.delProj) return deleteProject(d.delProj);
-      projDelArmedId = d.delProj;
       clearTimeout(projDelTimer);
-      projDelTimer = setTimeout(function () { projDelArmedId = ""; if (view === "p") render(); }, 5000);
-      return render();
+      projDelArmedId = d.delProj;
+      pdTyped = "";
+      render();
+      var pdi = document.getElementById("pd-input");
+      if (pdi) pdi.focus();
+      return;
+    }
+    if (t.id == "pd-cancel") { projDelArmedId = ""; pdTyped = ""; return render(); }
+    if (t.id == "pd-go") {
+      if (!isAdmin() || pdTyped.trim() !== "VERWIJDER" || projDelArmedId !== t.dataset.pdId) return;
+      pdTyped = "";
+      return deleteProject(t.dataset.pdId);
     }
     if (d.saveNote) return saveTaskWithNote(d.saveNote);
     if (d.cancelNote) return cancelTaskNote(d.cancelNote);
