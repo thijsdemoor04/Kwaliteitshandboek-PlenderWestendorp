@@ -174,6 +174,7 @@ nav button.on{
 .erm-bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:6px 0 14px;}
 .erm-bar{background:var(--surface);border:1px solid var(--line);border-radius:11px;color:var(--ink);font-size:15px;font-weight:700;padding:16px 10px;cursor:pointer;transition:background .15s,border-color .15s;}
 .erm-bar:hover{background:var(--hov);}
+.erm-bar-count{display:inline-block;min-width:20px;margin-left:8px;padding:1px 6px;border-radius:999px;background:var(--todo);color:#fff;font-size:12px;line-height:18px;vertical-align:2px;}
 .erm-bar.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent);}
 .erm-links{display:flex;flex-direction:column;gap:6px;margin:0 0 16px;}
 .erm-link{font-weight:700;color:var(--ink);}
@@ -1768,6 +1769,8 @@ var KEY = "cobalt_kwaliteit_status_v4";
 var META_KEY = "cobalt_kwaliteit_meta_v2";
 var ERM_CACHE_KEY = "cobalt_erm_cache_v1";
 var ERM_SEEN_KEY = "cobalt_erm_seen_v1";
+/* Sleutel per account: wat de een als gezien markeert, telt niet voor een ander op hetzelfde apparaat */
+function userStoreKey(base) { return base + ":" + String(currentUser || "").trim().toLowerCase(); }
 var USER_KEY = "cobalt_kwaliteit_user_v1";
 var LOG_KEY = "cobalt_kwaliteit_log_v2";
 var READ_MAP_KEY = "cobalt_kwaliteit_read_by_user_v1";
@@ -1824,6 +1827,9 @@ var ermQuery = "";
 var rsArmed = false;
 var rsTimer = null;
 var rsTyped = "";
+var rsNote = "";
+var rsFocus = "input";
+var pendingResetNote = "";
 var RESET_KEY = "cobalt_kwaliteit_reset_v1";
 var statusResetAt = "";
 try { statusResetAt = localStorage.getItem(RESET_KEY) || ""; } catch (e) {}
@@ -3747,6 +3753,7 @@ function save(opts) {
       sessionToken: sessionToken,
       reset: isReset,
       knownResetAt: statusResetAt || "",
+      resetNote: isReset ? pendingResetNote : "",
       statuses: S,
       statusPatch: sentPatch,
       projects: P,
@@ -3782,6 +3789,7 @@ function save(opts) {
       Object.keys(sentPatch).forEach(function (k) {
         if (pendingStatusPatch[k] === sentPatch[k]) delete pendingStatusPatch[k];
       });
+      if (isReset) pendingResetNote = "";
       if (resp && resp.ok) {
         applyServerMeta(resp);
         if (Array.isArray(resp.projects)) {
@@ -4075,6 +4083,7 @@ function setUserName(name) {
   if (!clean) return;
   currentUser = clean;
   prefs = loadPrefs(clean);
+  if (ermState.data) checkUpdates(ermState.data);
   getUserReadIds(currentUser);
   if (prefs.startView === "planning") { view = "d"; dashSubView = "planning"; }
   else if (prefs.startView && moduleOn(prefs.startView)) view = prefs.startView;
@@ -4091,7 +4100,7 @@ function setUserName(name) {
 
 function checkUpdates(data) {
   var seen = {};
-  try { seen = JSON.parse(localStorage.getItem(ERM_SEEN_KEY)) || {}; } catch (e) {}
+  try { seen = JSON.parse(localStorage.getItem(userStoreKey(ERM_SEEN_KEY))) || {}; } catch (e) {}
   var changed = {};
   var count = 0;
   if (seen.versions) {
@@ -4112,7 +4121,7 @@ function markErmSeen() {
   var versions = {};
   (ermState.data.richtlijnen || []).forEach(function (r) { versions[r.code] = r.versie + "|" + r.datum; });
   var urls = (ermState.data.nieuws || []).map(function (n) { return n.url; });
-  try { localStorage.setItem(ERM_SEEN_KEY, JSON.stringify({ versions: versions, urls: urls })); } catch (e) {}
+  try { localStorage.setItem(userStoreKey(ERM_SEEN_KEY), JSON.stringify({ versions: versions, urls: urls })); } catch (e) {}
   ermState.newCount = 0;
 }
 
@@ -4237,14 +4246,16 @@ function dashHandboek() {
       var m = d.t.length;
       return '<button class="dc" data-c="' + i + '"><h3 class="h2">' + d.c + '</h3><div class="row"><div class="pie" style="background:' + pie(r, m) + '"></div><div class="lg">' + lg(r) + '</div></div><span class="go">Naar afvinklijst →</span></button>';
     }).join("") + '</div>' +
-    (isAdmin() ? '<div class="rs-card">' +
+    (canEdit() ? '<div class="rs-card">' +
       '<h3>Voortgang resetten</h3>' +
       (rsArmed
         ? '<p><strong>Let op: dit kan niet ongedaan worden gemaakt.</strong> Alle afvinkingen (Afgerond en Bezig) van het hele kwaliteitshandboek worden voor iedereen gewist; alles staat daarna op 0% (Te doen). Projecten, accounts en het wijzigingenlog blijven staan. Typ <strong>RESET</strong> om te bevestigen.</p>' +
+          '<div class="note-box" style="margin:0 0 12px;"><div class="note-label">Notitie (optioneel)</div>' +
+          '<textarea class="note-textarea" id="rs-note" placeholder="Waarom reset je? Deze notitie komt in het wijzigingenlog.">' + esc(rsNote) + '</textarea></div>' +
           '<div class="rs-confirm"><input type="text" id="rs-input" autocomplete="off" spellcheck="false" placeholder="Typ RESET" value="' + esc(rsTyped) + '">' +
           '<button type="button" class="rs" id="rs-go"' + (rsTyped.trim() === "RESET" ? '' : ' disabled') + '>Definitief resetten</button>' +
           '<button type="button" class="btn" id="rs-cancel">Annuleren</button></div>'
-        : '<p>Zet alle voortgang van het kwaliteitshandboek terug naar 0%. Alleen zichtbaar voor beheerders.</p>' +
+        : '<p>Zet alle voortgang van het kwaliteitshandboek terug naar 0%. Je kunt er een notitie bij zetten.</p>' +
           '<button type="button" class="rs" id="rs">Alles op 0% zetten</button>') +
       '</div>' : '');
 }
@@ -4564,13 +4575,15 @@ function adoptStatusReset(r) {
 }
 
 function doHandbookReset() {
-  if (!isAdmin()) return toast("Alleen een beheerder kan de voortgang resetten.", { err: true });
+  if (!canEdit()) return toast("Je hebt alleen leesrechten en kunt niet resetten.", { err: true });
   if (rsTyped.trim() !== "RESET") return toast("Typ RESET (in hoofdletters) om te bevestigen.", { err: true });
   if (!hasSync() || !currentUser || navigator.onLine === false) {
     return toast("Geen verbinding met de server. Resetten kan alleen als je online bent.", { err: true, ms: 7000 });
   }
+  pendingResetNote = String(rsNote || "").trim();
   rsArmed = false;
   rsTyped = "";
+  rsNote = "";
   S = {};
   pendingStatusPatch = {};
   pendingTaskNote = null;
@@ -4705,7 +4718,7 @@ function migrateInlineDocs() {
     migratingDocs = false;
     if (done) {
       save({ silentRender: true });
-      toast(done + (done === 1 ? " bijlage" : " bijlagen") + " verplaatst naar de beveiligde cloudopslag (R2).");
+      toast(done + (done === 1 ? " bijlage" : " bijlagen") + " verplaatst naar de beveiligde cloudopslag.");
     }
   });
 }
@@ -4849,7 +4862,7 @@ function checkReminders(force) {
   }
   if (prefs.remindPush && "Notification" in window && Notification.permission === "granted") {
     var seen = {};
-    try { seen = JSON.parse(localStorage.getItem(REMIND_SEEN_KEY)) || {}; } catch (e) {}
+    try { seen = JSON.parse(localStorage.getItem(userStoreKey(REMIND_SEEN_KEY))) || {}; } catch (e) {}
     var today = todayIso();
     list.forEach(function (p) {
       if (seen[p.id] === today) return;
@@ -4863,7 +4876,7 @@ function checkReminders(force) {
         n.onclick = function () { window.focus(); openProjectById(p.id); };
       } catch (e) {}
     });
-    try { localStorage.setItem(REMIND_SEEN_KEY, JSON.stringify(seen)); } catch (e) {}
+    try { localStorage.setItem(userStoreKey(REMIND_SEEN_KEY), JSON.stringify(seen)); } catch (e) {}
   }
 }
 
@@ -4980,7 +4993,7 @@ function serverStatusHtml() {
   };
   return '<div class="feat-list">' +
     row(f.auth, "Beveiligde toegang (inloggen verplicht)", "uit · worker bijwerken naar versie 4") +
-    row(f.files, "Bijlagen in R2-cloudopslag", "uit · koppel R2-bucket FILES") +
+    row(f.files, f.filesStore === "r2" ? "Foto's en bijlagen in R2-cloudopslag" : "Foto's en bijlagen in de cloud (worker-opslag)", "uit · werk de worker bij") +
     row(f.lock, "Gelijktijdig opslaan via Durable Object", "uit · optioneel (Wrangler)") +
     row(f.calendar, "Agenda-abonnement", "uit · stel CALENDAR_KEY in") +
     '</div>' + (WORKER_VER ? '<p class="hint">Worker versie ' + esc(WORKER_VER) + '</p>' : '');
@@ -8335,7 +8348,7 @@ var PROJ_TABS = [
   { key: "locatie", label: "Reistijd, visualisatie & weer" },
   { key: "fotos", label: "Foto's" },
   { key: "verf", label: "Verf & kleur" },
-  { key: "bestanden", label: "Bestanden & PDF" }
+  { key: "bestanden", label: "Checklist historisch schilderwerk URL 4009" }
 ];
 var EXTRA_FIELDS = [
   { key: "photos", label: "Foto's bijgewerkt", empty: function () { return []; } },
@@ -8542,8 +8555,6 @@ function photosHtml(draft, selected) {
     var items = [];
     list.forEach(function (p, idx) { if (p.phase === g.key) items.push({ p: p, idx: idx }); });
     var upload = ro ? '' : '<div class="btn-row">' +
-      '<label for="photo-camera-' + g.key + '" class="btn-dark" style="cursor:pointer;">📷 Foto maken</label>' +
-      '<input type="file" id="photo-camera-' + g.key + '" data-photo-input="' + g.key + '" data-camera="1" accept="image/*" capture="environment" style="display:none;">' +
       '<label for="photo-gallery-' + g.key + '" class="btn" style="cursor:pointer;">Uploaden</label>' +
       '<input type="file" id="photo-gallery-' + g.key + '" data-photo-input="' + g.key + '" accept="image/*" multiple style="display:none;">' +
       '</div>';
@@ -8571,9 +8582,9 @@ function compressImage(file) {
     var url = URL.createObjectURL(file);
     var img = new Image();
     img.onload = function () {
-      var max = 2000;
+      var max = 1600; // verkleind opslaan: scherp genoeg om op te zoomen, zuinig met opslagruimte
       var scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-      if (scale === 1 && file.size < 900 * 1024) { URL.revokeObjectURL(url); return resolve(file); }
+      if (scale === 1 && file.size < 600 * 1024) { URL.revokeObjectURL(url); return resolve(file); }
       var c = document.createElement("canvas");
       c.width = Math.round(img.naturalWidth * scale);
       c.height = Math.round(img.naturalHeight * scale);
@@ -8582,7 +8593,7 @@ function compressImage(file) {
       c.toBlob(function (blob) {
         if (!blob) return resolve(file);
         resolve(new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg", lastModified: file.lastModified }));
-      }, "image/jpeg", 0.85);
+      }, "image/jpeg", 0.82);
     };
     img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
     img.src = url;
@@ -8607,7 +8618,7 @@ function handlePhotoFiles(projId, fileList, fromCamera, phase) {
   if (!item || !fileList || !fileList.length) return;
   if (!canEdit()) { toast("Je hebt alleen leesrechten.", { err: true }); return; }
   if (!FEATURES.files) {
-    toast("Foto's opslaan lukt nog niet: de cloudopslag (R2-bucket FILES) is niet gekoppeld aan de worker.", { err: true, ms: 9000 });
+    toast("Foto's opslaan lukt nog niet: werk de worker bij naar versie 4.5 of hoger.", { err: true, ms: 9000 });
     return;
   }
   var targetPhase = phase === "na" || phase === "tijdens" ? phase : "voor";
@@ -9665,7 +9676,11 @@ function ermLive() {
     // Vier balken: BRL 4000, URL 4009, URL 2004, Overig
     out += '<div class="erm-bars">' +
       ERM_CODES.map(function (c) {
-        return '<button type="button" class="erm-bar' + (ermFilter == c.id ? " on" : "") + '" data-ef="' + c.id + '">' + esc(c.label) + '</button>';
+        var unreadBar = getErmNewsFor(c.id).filter(function (n) { return !isItemRead(ermArticleKey(n.url)); }).length;
+        var rBar = rl.find(function (x) { return c.re.test(String(x.code || "")); });
+        if (rBar && ermState.changedCodes[rBar.code]) unreadBar++;
+        return '<button type="button" class="erm-bar' + (ermFilter == c.id ? " on" : "") + '" data-ef="' + c.id + '">' + esc(c.label) +
+          (unreadBar > 0 ? '<span class="erm-bar-count" title="' + unreadBar + ' nieuw">' + unreadBar + '</span>' : '') + '</button>';
       }).join("") +
       '<button type="button" class="erm-bar' + (ermFilter == "overig" ? " on" : "") + '" data-ef="overig">Overig</button>' +
       '</div>';
@@ -9773,7 +9788,7 @@ function render() {
   renderSyncPill();
 
   if (rsArmed && view == "d") {
-    var rsEl = document.getElementById("rs-input");
+    var rsEl = document.getElementById(rsFocus === "note" ? "rs-note" : "rs-input");
     if (rsEl && document.activeElement !== rsEl) { rsEl.focus(); var rl = rsEl.value.length; try { rsEl.setSelectionRange(rl, rl); } catch (e) {} }
   }
 
@@ -9787,6 +9802,7 @@ function go(v) {
   flushPendingProjectAutosave();
   rsArmed = false;
   rsTyped = "";
+  rsNote = "";
   clearTimeout(rsTimer);
   pendingTaskNote = null;
   editingLogId = "";
@@ -9978,7 +9994,9 @@ function logout() {
 }
 
 document.addEventListener("input", function (e) {
+  if (e.target.id === "rs-note") { rsNote = e.target.value || ""; rsFocus = "note"; return; }
   if (e.target.id === "rs-input") {
+    rsFocus = "input";
     rsTyped = e.target.value || "";
     var goBtn = document.getElementById("rs-go");
     if (goBtn) goBtn.disabled = rsTyped.trim() !== "RESET";
@@ -10494,15 +10512,17 @@ document.addEventListener("click", function (e) {
     if (t.id == "home") return go("d");
     if (t.id == "erm-ref") return loadErm(true);
     if (t.id == "rs") {
-      if (!isAdmin()) return;
+      if (!canEdit()) return;
       rsArmed = true;
       rsTyped = "";
+      rsNote = "";
+      rsFocus = "input";
       render();
       var rsIn = document.getElementById("rs-input");
       if (rsIn) rsIn.focus();
       return;
     }
-    if (t.id == "rs-cancel") { rsArmed = false; rsTyped = ""; return render(); }
+    if (t.id == "rs-cancel") { rsArmed = false; rsTyped = ""; rsNote = ""; return render(); }
     if (t.id == "rs-go") return doHandbookReset();
     if (d.ef) { ermFilter = d.ef; return render(); }
     if (d.v) return go(d.v);
