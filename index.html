@@ -935,7 +935,7 @@ button.proj-autosave-pill:hover{border-color:var(--line);}
 .back{margin-top:16px;background:var(--surface-elev);border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:13px;font-weight:600;padding:7px 14px;cursor:pointer;}
 .back:hover{background:var(--hov);}
 .dash-tools{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:36px;}
-.rs-card{margin-top:36px;background:var(--surface);border:1px solid var(--faint);border-left:3px solid var(--busy);border-radius:14px;padding:18px 22px;max-width:640px;}
+.rs-card{margin-top:36px;background:var(--surface);border:1px solid var(--faint);border-left:3px solid var(--fx);border-radius:14px;padding:18px 22px;max-width:640px;}
 .rs-card h3{margin:0 0 6px;font-size:16px;color:var(--ink);}
 .rs-card p{margin:0 0 12px;font-size:13.5px;color:var(--muted);line-height:1.5;}
 .rs-card p strong{color:var(--ink);}
@@ -1158,23 +1158,37 @@ input,select,textarea,button{color:inherit;}
   .btn:hover,.btn-dark:hover,.live-btn:hover,.dash-sw-btn:hover,.erm-bar:hover,.btn-danger:hover{transform:none;}
   .btn::after,.btn-dark::after,.live-btn::after,.dash-sw-btn::after,.erm-bar::after{display:none;}
 }
+/* Gedempte effectkleur per thema en accentkleur */
+:root{--fx:#8a8d91;}
+:root[data-theme="papier"]{--fx:#9a8f80;}
+:root[data-theme="licht"]{--fx:#8e949c;}
+:root[data-theme="donker"]{--fx:#6f767e;}
+:root[data-accent="blauw"]{--fx:#7d8ea3;}
+:root[data-accent="groen"]{--fx:#7f9688;}
+:root[data-accent="terracotta"]{--fx:#a08a7e;}
+:root[data-accent="paars"]{--fx:#8f86a0;}
+/* Projecten: rustiger (geen glans, geen ring, geen optillen) */
+#v[data-view="p"] .btn::after,#v[data-view="p"] .btn-dark::after{display:none;}
+#v[data-view="p"] .btn:hover,#v[data-view="p"] .btn-dark:hover,#v[data-view="p"] .proj-row-btn:hover{transform:none;}
+#v[data-view="p"] .btn-dark:hover{filter:brightness(1.06);}
+#v[data-view="p"] .tap{animation:none;}
 /* Feedback-effecten: zachte "neumorphic" groepen, oranje streep bij hover, bevestiging bij klik */
 .dash-switcher,.seg{box-shadow:-3px -3px 8px rgba(255,255,255,.5),3px 3px 9px rgba(var(--ink-rgb),.08);}
 :root[data-theme="donker"] .dash-switcher,:root[data-theme="donker"] .seg{box-shadow:-2px -2px 6px rgba(255,255,255,.03),3px 3px 9px rgba(0,0,0,.4);}
 .dash-sw-btn,.seg button,.proj-tab{transition:background-color .18s,color .18s,box-shadow .25s cubic-bezier(.33,1,.68,1),transform .2s cubic-bezier(.33,1,.68,1);}
-.dash-sw-btn:not(.on):hover,.seg button:not(.on):hover{box-shadow:inset 0 -3px 0 -1px var(--busy);}
-.proj-tab:not(.on):hover{color:var(--ink);border-bottom-color:var(--busy);}
+.dash-sw-btn:not(.on):hover,.seg button:not(.on):hover{box-shadow:inset 0 -3px 0 -1px var(--fx);}
+.proj-tab:not(.on):hover{color:var(--ink);border-bottom-color:var(--fx);}
 .seg button:active,.theme-tile:active,.proj-tab:active{transform:translateY(1px) scale(.97);transition-duration:.06s;}
 .seg button,.theme-tile{position:relative;}
 .tap{animation:tapRing .6s cubic-bezier(.33,1,.68,1);}
-@keyframes tapRing{0%{outline:2px solid rgba(243,156,18,.6);outline-offset:0}100%{outline:2px solid rgba(243,156,18,0);outline-offset:6px}}
-.seg button.tap::before,.theme-tile.tap::before{content:"✓";position:absolute;top:-6px;right:-4px;width:16px;height:16px;border-radius:50%;background:var(--busy);color:#fff;font-size:10px;line-height:16px;text-align:center;font-weight:800;animation:tapCheck .7s cubic-bezier(.33,1,.68,1) forwards;pointer-events:none;z-index:2;}
+@keyframes tapRing{0%{outline:2px solid var(--fx);outline-offset:0;outline-color:var(--fx)}100%{outline:2px solid transparent;outline-offset:5px}}
+.seg button.tap::before,.theme-tile.tap::before{content:"✓";position:absolute;top:-6px;right:-4px;width:16px;height:16px;border-radius:50%;background:var(--fx);color:#fff;font-size:10px;line-height:16px;text-align:center;font-weight:800;animation:tapCheck .7s cubic-bezier(.33,1,.68,1) forwards;pointer-events:none;z-index:2;}
 @keyframes tapCheck{0%{opacity:0;transform:translateY(6px) scale(.6)}25%{opacity:1;transform:translateY(0) scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-3px)}}
 .toggle input{transition:background-color .2s,box-shadow .2s;box-shadow:inset 0 1px 3px rgba(0,0,0,.15);}
 .toggle input::after{transition:left .25s cubic-bezier(.33,1,.68,1),width .15s ease;}
 .toggle input:active::after{width:24px;}
 .toggle input:checked:active::after{left:15px;}
-.toggle input:focus-visible{outline:2px solid var(--busy);outline-offset:2px;}
+.toggle input:focus-visible{outline:2px solid var(--fx);outline-offset:2px;}
 .icon-x{transition:background-color .15s,border-color .15s,color .15s,transform .15s;}
 .icon-x:hover{background:rgba(231,76,60,.08);}
 .icon-x:active{transform:scale(.9);transition-duration:.06s;}
@@ -9841,6 +9855,7 @@ function render() {
   else if (view == "p") document.getElementById("v").innerHTML = projecten();
   else if (view == "s") document.getElementById("v").innerHTML = settingsView();
   else document.getElementById("v").innerHTML = kc();
+  document.getElementById("v").setAttribute("data-view", view);
   var nk = navKey();
   if (lastNavKey && nk !== lastNavKey && nk.split("|")[0] === lastNavKey.split("|")[0]) animateSub();
   lastNavKey = nk;
@@ -9964,7 +9979,7 @@ function navKey() {
 }
 function animateSub() {
   var el = document.getElementById("v");
-  if (!el || !prefs.motion || el.classList.contains("view-enter")) return;
+  if (!el || !prefs.motion || view === "p" || el.classList.contains("view-enter")) return;
   el.classList.remove("sub-enter");
   void el.offsetWidth;
   el.classList.add("sub-enter");
