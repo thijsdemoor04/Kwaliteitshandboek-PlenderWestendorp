@@ -1801,7 +1801,7 @@ var pdfFieldDefs = [];
 var pdfFieldsLoaded = false;
 var pdfBlobUrls = {};
 
-var ermFilter = "rel";
+var ermFilter = "url4009";
 var ermQuery = "";
 var rsArmed = false;
 var rsTimer = null;
@@ -2548,14 +2548,43 @@ function kcBlockKey(sectionId, index) { return "kc:" + String(sectionId || "") +
 
 /* Kennis centrum: een ERM-bericht hoort alleen bij BRL 4000, URL 4009 of URL 2004 als die exacte term
    in het artikel staat. De worker leest de artikelen (de ERM-lijst geeft alleen titels). */
+// re = de code zelf; names = uitgeschreven vormen (zelfde regels als de worker, die de hele artikeltekst leest)
 var ERM_CODES = [
-  { id: "brl4000", label: "BRL 4000", re: /\bBRL[\s\u00a0\-]*4000(?!\d)/i },
-  { id: "url4009", label: "URL 4009", re: /\bURL[\s\u00a0\-]*4009(?!\d)/i },
-  { id: "rl2004", label: "URL 2004", re: /\b(?:URL|BRL|RL)[\s\u00a0\-]*2004(?!\d)/i }
+  { id: "brl4000", label: "BRL 4000", re: /\bBRL[\s\u00a0\-]*4000(?!\d)/i, names: [/beoordelingsrichtlijn[\s\u00a0\-]*4000(?!\d)/i, /onderhoud\s+en\s+restauratie\s+(?:van\s+)?monumenten/i] },
+  { id: "url4009", label: "URL 4009", re: /\bURL[\s\u00a0\-]*4009(?!\d)/i, names: [/uitvoeringsrichtlijn[\s\u00a0\-]*4009(?!\d)/i, /historische?\s+schilderwerk/i] },
+  { id: "rl2004", label: "URL 2004", re: /\b(?:URL|BRL|RL)[\s\u00a0\-]*2004(?!\d)/i, names: [/richtlijn[\s\u00a0\-]*2004(?!\d)/i, /kleurhistorisch/i] }
 ];
-var ERM_SCAN_KEY = "cobalt_erm_scan_v1";
+var ERM_SCAN_KEY = "cobalt_erm_scan_v2";
 var ermScan = { map: {}, busy: false, unsupported: false, failed: false };
-try { ermScan.map = JSON.parse(localStorage.getItem(ERM_SCAN_KEY)) || {}; } catch (e) { ermScan.map = {}; }
+try { localStorage.removeItem("cobalt_erm_scan_v1"); ermScan.map = JSON.parse(localStorage.getItem(ERM_SCAN_KEY)) || {}; } catch (e) { ermScan.map = {}; }
+// Documenten per richtlijn (PDF, wijzigingsbladen e.d.), opgehaald door de worker van de richtlijnpagina op ERM
+var ERM_DOCS_KEY = "cobalt_erm_docs_v1";
+var ermDocsState = { data: null, busy: false, at: 0 };
+try { var _ed = JSON.parse(localStorage.getItem(ERM_DOCS_KEY)); if (_ed && _ed.data) ermDocsState = { data: _ed.data, busy: false, at: _ed.at || 0 }; } catch (e) {}
+
+function loadErmDocs() {
+  if (ermDocsState.busy || !hasSync() || !currentUser || !sessionToken) return;
+  if (ermDocsState.data && Date.now() - ermDocsState.at < 6 * 3600 * 1000) return;
+  ermDocsState.busy = true;
+  fetch(ACCOUNT_DATA_API.trim(), {
+    method: "POST",
+    cache: "no-store",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ action: "erm_docs" })
+  })
+    .then(function (res) { return res.json().catch(function () { return {}; }); })
+    .then(function (d) {
+      ermDocsState.busy = false;
+      ermDocsState.at = Date.now(); // ook bij een oude worker: niet steeds opnieuw proberen
+      if (d && d.ok && d.docs) {
+        if (Object.keys(d.docs).some(function (k) { return d.docs[k] && d.docs[k].failed; })) ermDocsState.at = Date.now() - 5.5 * 3600 * 1000; // over een half uur opnieuw
+        ermDocsState.data = d.docs;
+        try { localStorage.setItem(ERM_DOCS_KEY, JSON.stringify({ data: d.docs, at: ermDocsState.at })); } catch (e) {}
+        if (view === "k") render();
+      }
+    })
+    .catch(function () { ermDocsState.busy = false; ermDocsState.at = Date.now() - 5.5 * 3600 * 1000; });
+}
 
 function ermCodeLabel(id) {
   var c = ERM_CODES.find(function (x) { return x.id === id; });
@@ -2570,7 +2599,7 @@ function ermCodesOf(n) {
   if (ermScan.unsupported || ermScan.failed) {
     // Terugval: alleen de titel bekijken (strikt, exacte term)
     var t = String(n.titel || "");
-    return ERM_CODES.filter(function (c) { return c.re.test(t); }).map(function (c) { return c.id; });
+    return ERM_CODES.filter(function (c) { return c.re.test(t) || c.names.some(function (r) { return r.test(t); }); }).map(function (c) { return c.id; });
   }
   return null;
 }
@@ -4088,6 +4117,7 @@ function loadErm(force) {
       if (currentUser && view == "k" && ar === 0) markErmSeen();
       if (currentUser) render();
       runErmScan();
+      loadErmDocs();
     })
     .catch(function (err) {
       ermState.loading = false;
@@ -9555,22 +9585,73 @@ function ermLive() {
   }
   if (ermState.data) {
     var rl = ermState.data.richtlijnen || [];
-    out += '<div class="sec">Actuele richtlijnen (URL 4009, URL 2004 &amp; BRL 4000)</div><div class="rg">' +
-      rl.map(function (r) {
-        var isNew = ermState.changedCodes[r.code];
-        var code = ERM_CODES.find(function (c) { return c.re.test(String(r.code || "")); });
-        var cnt = code ? getErmNewsFor(code.id).length : 0;
-        return '<div class="rc"><span class="tag inv">' + esc(r.code) + '</span>' + (isNew ? '<span class="tag new">Nieuwe versie</span>' : '') +
-          '<h4>' + esc(r.naam) + '</h4><div class="meta">' + esc(r.versie) + ' · ' + esc(r.datum) + '</div>' +
-          '<a href="' + esc(safeUrl(r.url)) + '" target="_blank" rel="noopener">Bekijk richtlijn op ERM →</a>' +
-          (code ? '<div style="margin-top:8px"><button type="button" class="btn" data-ef="' + code.id + '">' + cnt + (cnt === 1 ? ' bericht' : ' berichten') + ' over ' + esc(code.label) + '</button></div>' : '') +
-          '</div>';
-      }).join("") + '</div>';
-
+    var rlFor = function (code) { return rl.find(function (r) { return code.re.test(String(r.code || "")); }) || null; };
     var allNews = ermState.data.nieuws || [];
     var relNews = getRelevantErmNews();
     var unreadRelNews = relNews.filter(function (n) { return !isItemRead(ermArticleKey(n.url)); });
     var codeFilter = ERM_CODES.find(function (c) { return c.id === ermFilter; });
+    var newsLabel = function (n) { return n + (n === 1 ? " nieuwsbericht" : " nieuwsberichten"); };
+
+    // 1. Overzicht van de drie richtlijnen
+    out += '<div class="sec">De drie richtlijnen</div><div class="rg">' +
+      ERM_CODES.map(function (code) {
+        var r = rlFor(code) || { code: code.label, naam: "", versie: "", datum: "", url: "" };
+        var isNew = ermState.changedCodes[r.code];
+        var cnt = getErmNewsFor(code.id).length;
+        return '<div class="rc"><span class="tag inv">' + esc(r.code) + '</span><span class="tag">Richtlijn</span>' + (isNew ? '<span class="tag new">Nieuwe versie</span>' : '') +
+          '<h4>' + esc(r.naam) + '</h4><div class="meta">' + esc(r.versie) + (r.datum ? ' · ' + esc(r.datum) : '') + '</div>' +
+          '<div style="margin-top:8px"><button type="button" class="btn' + (ermFilter == code.id ? " on" : "") + '" data-ef="' + code.id + '">Open ' + esc(code.label) + ' · richtlijn + ' + newsLabel(cnt) + '</button></div>' +
+          '</div>';
+      }).join("") + '</div>';
+
+    // 2. Tabbladen
+    out += '<div class="bar"><div class="sec" style="margin:0">Per richtlijn: documenten en nieuws</div><div class="tabs">' +
+      ERM_CODES.map(function (c) {
+        return '<button class="btn' + (ermFilter == c.id ? " on" : "") + '" data-ef="' + c.id + '">' + esc(c.label) + '</button>';
+      }).join("") +
+      '<button class="btn' + (ermFilter == "rel" ? " on" : "") + '" data-ef="rel">Nieuws over alle drie (' + relNews.length + ')</button>' +
+      '<button class="btn' + (ermFilter == "unread" ? " on" : "") + '" data-ef="unread">Ongelezen (' + unreadRelNews.length + ')</button>' +
+      '<button class="btn' + (ermFilter == "all" ? " on" : "") + '" data-ef="all">Al het ERM-nieuws (' + allNews.length + ')</button>' +
+      '</div></div>';
+
+    var pendingScan = ermScanPending();
+    if (pendingScan > 0 && !ermScan.busy && !ermScan.failed) setTimeout(runErmScan, 0);
+    if (!ermDocsState.data && !ermDocsState.busy) setTimeout(loadErmDocs, 0);
+    if (pendingScan > 0) {
+      out += '<div class="bl read"><p>Nieuwsberichten worden doorzocht op BRL 4000, URL 4009 en URL 2004… nog ' + pendingScan + ' van ' + allNews.length + '.</p></div>';
+    } else if (ermScan.unsupported) {
+      out += '<div class="bl read"><span class="tag">Let op</span><p>De worker is nog niet bijgewerkt, daarom wordt nu alleen naar de titels gekeken.</p></div>';
+    } else if (ermScan.failed) {
+      out += '<div class="bl read"><span class="tag">Let op</span><p>Niet alle berichten konden worden doorzocht. Voor die berichten wordt alleen naar de titel gekeken; later wordt het opnieuw geprobeerd.</p></div>';
+    }
+
+    // 3. Bij een richtlijn-tabblad: eerst de richtlijn zelf en de bijbehorende documenten
+    if (codeFilter) {
+      var r = rlFor(codeFilter) || { code: codeFilter.label, naam: "", versie: "", datum: "", url: "" };
+      var dinfo = ermDocsState.data && ermDocsState.data[codeFilter.id];
+      var docs = (dinfo && Array.isArray(dinfo.docs)) ? dinfo.docs : [];
+      var pageUrl = (dinfo && dinfo.page) || r.url;
+      var mainDoc = docs.find(function (d) { return d.kind === "richtlijn"; });
+      var otherDocs = docs.filter(function (d) { return d.kind === "document"; });
+      var sub = docs.find(function (d) { return d.kind === "abonneer"; });
+      out += '<div class="sec" style="margin-top:14px">Richtlijn ' + esc(codeFilter.label) + '</div>';
+      out += '<div class="bl e read">' +
+        '<div class="log-top"><span><span class="tag inv">Richtlijn</span><span class="tag">' + esc(r.code) + '</span>' + (ermState.changedCodes[r.code] ? '<span class="tag new">Nieuwe versie</span>' : '') + '</span></div>' +
+        '<h4>' + esc(r.naam || codeFilter.label) + '</h4>' +
+        '<p>' + esc(r.versie) + (r.datum ? ' · ' + esc(r.datum) : '') + '</p>' +
+        '<div class="btn-row" style="flex-wrap:wrap;gap:10px">' +
+        (mainDoc ? '<a href="' + esc(safeUrl(mainDoc.url)) + '" target="_blank" rel="noopener">Open de richtlijn (PDF) →</a>' : '') +
+        (pageUrl ? '<a href="' + esc(safeUrl(pageUrl)) + '" target="_blank" rel="noopener">Pagina van de richtlijn op ERM →</a>' : '') +
+        '</div></div>';
+      out += otherDocs.map(function (d) {
+        return '<div class="bl read"><div class="log-top"><span><span class="tag inv">Richtlijn-document</span><span class="tag">' + esc(codeFilter.label) + '</span></span></div>' +
+          '<h4>' + esc(d.title) + '</h4><a href="' + esc(safeUrl(d.url)) + '" target="_blank" rel="noopener">Open document →</a></div>';
+      }).join("");
+      if (dinfo && !dinfo.failed && !otherDocs.length) out += '<p class="note-mini" style="margin:6px 0 4px">ERM heeft bij deze richtlijn op dit moment geen extra documenten (zoals wijzigingsbladen of interpretaties). Komen die er, dan verschijnen ze hier vanzelf.</p>';
+      if (sub) out += '<p class="note-mini" style="margin:4px 0 8px"><a href="' + esc(safeUrl(sub.url)) + '" target="_blank" rel="noopener">Updates over ' + esc(codeFilter.label) + ' per e-mail ontvangen van ERM →</a></p>';
+    }
+
+    // 4. Nieuwsberichten
     var baseList = ermFilter == "unread" ? unreadRelNews : (ermFilter == "all" ? allNews : (codeFilter ? getErmNewsFor(codeFilter.id) : relNews));
     var q = ermQuery.trim().toLowerCase();
     var list = q ? baseList.filter(function (n) {
@@ -9579,39 +9660,27 @@ function ermLive() {
       var inDate = String(n.datum || "").toLowerCase().indexOf(q) !== -1;
       return inTitle || inTopics || inDate;
     }) : baseList;
-
-    out += '<div class="bar"><div class="sec" style="margin:0">BRL 4000, URL 4009 en URL 2004 (' + unreadRelNews.length + ' ongelezen)</div><div class="tabs">' +
-      '<button class="btn' + (ermFilter == "rel" ? " on" : "") + '" data-ef="rel">Alle drie (' + relNews.length + ')</button>' +
-      ERM_CODES.map(function (c) {
-        return '<button class="btn' + (ermFilter == c.id ? " on" : "") + '" data-ef="' + c.id + '">' + esc(c.label) + ' (' + getErmNewsFor(c.id).length + ')</button>';
-      }).join("") +
-      '<button class="btn' + (ermFilter == "unread" ? " on" : "") + '" data-ef="unread">Ongelezen (' + unreadRelNews.length + ')</button>' +
-      '<button class="btn' + (ermFilter == "all" ? " on" : "") + '" data-ef="all">Al het ERM-nieuws (' + allNews.length + ')</button>' +
-      '</div></div>';
-
-    var pendingScan = ermScanPending();
-    if (pendingScan > 0 && !ermScan.busy && !ermScan.failed) setTimeout(runErmScan, 0);
-    if (pendingScan > 0) {
-      out += '<div class="bl read"><p>Berichten worden doorzocht op BRL 4000, URL 4009 en URL 2004… nog ' + pendingScan + ' van ' + allNews.length + '.</p></div>';
-    } else if (ermScan.unsupported) {
-      out += '<div class="bl read"><span class="tag">Let op</span><p>De worker is nog niet bijgewerkt (versie 4.1 nodig), daarom wordt nu alleen naar de titels gekeken.</p></div>';
-    } else if (ermScan.failed) {
-      out += '<div class="bl read"><span class="tag">Let op</span><p>Niet alle berichten konden worden doorzocht. Voor die berichten wordt alleen naar de titel gekeken; later wordt het opnieuw geprobeerd.</p></div>';
-    }
-    out += '<p class="note-mini" style="margin:6px 0 12px">Een bericht staat hier alleen als de exacte term (bijvoorbeeld &quot;BRL 4000&quot; of &quot;URL 4009&quot;) in het artikel op Stichting ERM staat.</p>';
-
-    out += '<div class="filter-bar"><input type="search" class="search-inp" id="erm-search" value="' + esc(ermQuery) + '" placeholder="Zoek op BRL 4000, URL 4009, URL 2004, kleurhistorisch onderzoek, schilderwerk…"></div>';
+    var newsTitle = codeFilter ? 'Nieuwsberichten van ERM die ' + esc(codeFilter.label) + ' noemen (' + baseList.length + ')'
+      : (ermFilter == "unread" ? 'Ongelezen nieuwsberichten (' + baseList.length + ')'
+      : (ermFilter == "all" ? 'Al het nieuws van ERM (' + baseList.length + ')' : 'Nieuwsberichten over BRL 4000, URL 4009 of URL 2004 (' + baseList.length + ')'));
+    out += '<div class="sec" style="margin-top:18px">' + newsTitle + '</div>';
+    if (ermFilter != "all") out += '<p class="note-mini" style="margin:0 0 10px">Een nieuwsbericht staat hier alleen als het artikel de code noemt (bijvoorbeeld &quot;URL 4009&quot;, &quot;URL4009&quot; of &quot;beoordelingsrichtlijn 4000&quot;) of de naam van de richtlijn (Onderhoud en restauratie monumenten, Historisch schilderwerk, Kleurhistorisch onderzoek). De hele tekst van het artikel wordt gelezen, niet alleen de titel.</p>';
+    out += '<div class="filter-bar"><input type="search" class="search-inp" id="erm-search" value="' + esc(ermQuery) + '" placeholder="Zoek in de nieuwsberichten…"></div>';
 
     if (!list.length) {
-      out += '<div class="bl read"><p>' + (ermFilter == "unread" ? 'Alle berichten over BRL 4000, URL 4009 en URL 2004 zijn als gelezen gemarkeerd.' : 'Geen berichten gevonden binnen dit filter.') + '</p></div>';
+      var emptyMsg = q ? 'Geen nieuwsberichten gevonden met deze zoekterm.'
+        : (ermFilter == "unread" ? 'Alle nieuwsberichten over BRL 4000, URL 4009 en URL 2004 zijn gelezen.'
+        : (codeFilter ? 'Op dit moment noemt geen enkel nieuwsbericht van ERM ' + esc(codeFilter.label) + '. De richtlijn zelf staat hierboven. Komt er een bericht bij, dan verschijnt het hier vanzelf.'
+        : 'Geen nieuwsberichten gevonden.'));
+      out += '<div class="bl read"><p>' + emptyMsg + '</p></div>';
     } else {
       out += list.map(function (n) {
         var read = isItemRead(ermArticleKey(n.url));
         var codes = ermCodesOf(n) || [];
-        var topicTags = codes.map(function (id) { return '<span class="tag inv">' + esc(ermCodeLabel(id)) + '</span>'; }).join("");
-        return '<div class="bl' + (codes.length ? " e" : "") + ' ' + (read ? "read" : "unread") + '" data-read-id="' + esc(ermArticleKey(n.url)) + '">' +
+        var topicTags = codes.map(function (id) { return '<span class="tag">' + esc(ermCodeLabel(id)) + '</span>'; }).join("");
+        return '<div class="bl ' + (read ? "read" : "unread") + '" data-read-id="' + esc(ermArticleKey(n.url)) + '">' +
           '<div class="log-top"><span>' + (!read ? '<span class="item-badge-new">Nieuw</span>' : '') +
-          '<span class="tag">' + (n.datum ? esc(n.datum) : "Actueel") + '</span>' + topicTags + '</span></div>' +
+          '<span class="tag inv">Nieuwsbericht</span><span class="tag">' + (n.datum ? esc(n.datum) : "Actueel") + '</span>' + topicTags + '</span></div>' +
           '<h4>' + esc(n.titel) + '</h4>' +
           '<a href="' + esc(safeUrl(n.url)) + '" target="_blank" rel="noopener">Lees bericht op Stichting ERM →</a>' +
           '</div>';
