@@ -1607,8 +1607,8 @@ input,select,textarea,button{color:inherit;}
       </div>
 
       <div id="register-code-box" style="display:none;flex-direction:column;gap:8px;">
-        <label for="register-code-input">Registratiecode (krijg je van de beheerder)</label>
-        <input id="register-code-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Registratiecode">
+        <label for="register-code-input">Code vanuit PlenderWestendorp</label>
+        <input id="register-code-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Code die je van PlenderWestendorp hebt gekregen">
       </div>
 
       <div id="register-totp-section" class="totp-box" style="display:none;">
@@ -9685,7 +9685,7 @@ document.getElementById("login-form").addEventListener("submit", function (e) {
   var regCode = String((regCodeInp && regCodeInp.value) || "").trim();
   if (authMode === "register") {
     if (!regCode) {
-      errEl.textContent = "Vul de registratiecode in. Die krijg je van de beheerder.";
+      errEl.textContent = "Vul de code vanuit PlenderWestendorp in.";
       regCodeInp.focus();
       return;
     }
