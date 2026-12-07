@@ -207,21 +207,6 @@ nav button.on{
   background:var(--accent);
   color:var(--on-accent);
 }
-.dash-refresh-btn{
-  background:var(--surface);
-  border:1px solid var(--line);
-  border-radius:9px;
-  color:var(--ink);
-  font-size:13px;
-  font-weight:700;
-  padding:8px 15px;
-  cursor:pointer;
-  display:inline-flex;
-  align-items:center;
-  gap:8px;
-  transition:background .15s,border-color .15s;
-}
-.dash-refresh-btn:hover{background:var(--surface-elev);border-color:var(--ink);}
 
 .sum{
   background:var(--surface);
@@ -1832,7 +1817,6 @@ var savingInFlight = false;
 var saveQueued = false;
 var saveQueuedReset = false;
 var saveRetryCount = 0;
-var dashRefreshing = false;
 
 var pendingTaskNote = null;
 var draftNotes = {};
@@ -1840,6 +1824,8 @@ var editingLogId = "";
 var editingLogDraft = "";
 
 var ermState = { loading: false, error: null, data: null, offline: false, newCount: 0, changedCodes: {} };
+// Oudere wijzigingen (ouder dan de nieuwste 500) staan in het archief van de worker en worden op verzoek geladen
+var logArch = { counts: null, items: [], next: "", done: false, loading: false, error: "" };
 
 /* ================= App-configuratie (hergebruik voor andere werkvelden) ================= */
 var APP_CONFIG = {
@@ -2568,9 +2554,79 @@ function getUnreadCount() {
 function ermArticleKey(url) { return "erm:" + String(url || "").trim(); }
 function kcBlockKey(sectionId, index) { return "kc:" + String(sectionId || "") + ":" + index; }
 
-function getRelevantErmNews() {
+/* Kennis centrum: een ERM-bericht hoort alleen bij BRL 4000, URL 4009 of URL 2004 als die exacte term
+   in het artikel staat. De worker leest de artikelen (de ERM-lijst geeft alleen titels). */
+var ERM_CODES = [
+  { id: "brl4000", label: "BRL 4000", re: /\bBRL[\s\u00a0\-]*4000(?!\d)/i },
+  { id: "url4009", label: "URL 4009", re: /\bURL[\s\u00a0\-]*4009(?!\d)/i },
+  { id: "rl2004", label: "URL 2004", re: /\b(?:URL|BRL|RL)[\s\u00a0\-]*2004(?!\d)/i }
+];
+var ERM_SCAN_KEY = "cobalt_erm_scan_v1";
+var ermScan = { map: {}, busy: false, unsupported: false, failed: false };
+try { ermScan.map = JSON.parse(localStorage.getItem(ERM_SCAN_KEY)) || {}; } catch (e) { ermScan.map = {}; }
+
+function ermCodeLabel(id) {
+  var c = ERM_CODES.find(function (x) { return x.id === id; });
+  return c ? c.label : id;
+}
+
+// Codes van een bericht; null = nog niet doorzocht
+function ermCodesOf(n) {
+  if (!n) return [];
+  var codes = ermScan.map[n.url];
+  if (Array.isArray(codes)) return codes;
+  if (ermScan.unsupported || ermScan.failed) {
+    // Terugval: alleen de titel bekijken (strikt, exacte term)
+    var t = String(n.titel || "");
+    return ERM_CODES.filter(function (c) { return c.re.test(t); }).map(function (c) { return c.id; });
+  }
+  return null;
+}
+
+function ermScanPending() {
+  if (!ermState.data || !Array.isArray(ermState.data.nieuws)) return 0;
+  return ermState.data.nieuws.filter(function (n) { return ermCodesOf(n) === null; }).length;
+}
+
+function runErmScan() {
+  if (ermScan.busy || ermScan.unsupported || !hasSync() || !currentUser || !sessionToken) return;
+  if (!ermState.data || !Array.isArray(ermState.data.nieuws)) return;
+  var todo = ermState.data.nieuws.filter(function (n) { return n.url && !Array.isArray(ermScan.map[n.url]); }).map(function (n) { return n.url; });
+  if (!todo.length) return;
+  ermScan.busy = true;
+  ermScan.failed = false;
+  fetch(ACCOUNT_DATA_API.trim(), {
+    method: "POST",
+    cache: "no-store",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ action: "erm_scan", urls: todo })
+  })
+    .then(function (res) { return res.json().catch(function () { return {}; }).then(function (d) { return { res: res, d: d }; }); })
+    .then(function (x) {
+      ermScan.busy = false;
+      if (!x.res.ok || !x.d || !x.d.ok) { ermScan.failed = true; if (view === "k") render(); return; }
+      if (!x.d.results) { ermScan.unsupported = true; if (view === "k") render(); return; } // oude worker
+      var before = Object.keys(ermScan.map).length;
+      Object.keys(x.d.results).forEach(function (u) { if (Array.isArray(x.d.results[u])) ermScan.map[u] = x.d.results[u]; });
+      try { localStorage.setItem(ERM_SCAN_KEY, JSON.stringify(ermScan.map)); } catch (e) {}
+      var progressed = Object.keys(ermScan.map).length > before;
+      if (!progressed && (x.d.pending || []).length) ermScan.failed = true;
+      if (currentUser) render();
+      if (progressed && (x.d.pending || []).length) setTimeout(runErmScan, 400);
+    })
+    .catch(function () { ermScan.busy = false; ermScan.failed = true; if (view === "k") render(); });
+}
+
+function getErmNewsFor(codeId) {
   if (!ermState.data || !Array.isArray(ermState.data.nieuws)) return [];
-  return ermState.data.nieuws.filter(function (n) { return !!n.relevant; });
+  return ermState.data.nieuws.filter(function (n) {
+    var c = ermCodesOf(n);
+    return Array.isArray(c) && (codeId ? c.indexOf(codeId) !== -1 : c.length > 0);
+  });
+}
+
+function getRelevantErmNews() {
+  return getErmNewsFor("");
 }
 
 function getUnreadRelevantErmCount() {
@@ -3821,25 +3877,6 @@ function loadAccountData(forceRender) {
     .catch(function () {});
 }
 
-function refreshDashboardInPlace() {
-  if (!currentUser) return;
-  flushPendingProjectAutosave();
-  view = "d";
-  rsArmed = false;
-  clearTimeout(rsTimer);
-  pendingTaskNote = null;
-  editingLogId = "";
-  projErr = "";
-  dashRefreshing = true;
-  render();
-  var tasks = [loadAccountData(true)];
-  if (isConfigured()) tasks.push(loadErm(false));
-  Promise.all(tasks).finally(function () {
-    dashRefreshing = false;
-    render();
-  });
-}
-
 function esc(s) {
   return String(s || "").replace(/[&<>"']/g, function (c) {
     return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -4058,6 +4095,7 @@ function loadErm(force) {
       checkUpdates(data);
       if (currentUser && view == "k" && ar === 0) markErmSeen();
       if (currentUser) render();
+      runErmScan();
     })
     .catch(function (err) {
       ermState.loading = false;
@@ -4130,7 +4168,6 @@ function dashHeaderBar() {
     '<button type="button" class="dash-sw-btn' + (dashSubView === "projecten" ? " on" : "") + '" data-dsub="projecten">Dashboard Projecten</button>' +
     '<button type="button" class="dash-sw-btn' + (dashSubView === "planning" ? " on" : "") + '" data-dsub="planning">Planning</button>' +
     '</div>' +
-    '<button type="button" class="dash-refresh-btn" id="dash-refresh">' + (dashRefreshing ? 'Verversen…' : 'Refresh') + '</button>' +
     '</div>';
 }
 
@@ -4435,6 +4472,7 @@ function applyServerMeta(resp) {
     if (FEATURES.live && currentUser && !live.ws) startLive();
   }
   if (resp.version) WORKER_VER = resp.version;
+  if (resp.logArchive && typeof resp.logArchive === "object") logArch.counts = resp.logArchive;
   if (resp.ok && "myPrefs" in resp) adoptServerPrefs(resp.myPrefs);
   if (Array.isArray(resp.users)) knownUsersList = resp.users;
   if (resp.regCode && typeof resp.regCode === "object") REG_CODE_INFO = resp.regCode;
@@ -9402,9 +9440,74 @@ function projecten() {
     '</div></div></div>';
 }
 
+function loadOlderLogs() {
+  if (logArch.loading || logArch.done || !hasSync() || !currentUser) return;
+  logArch.loading = true;
+  logArch.error = "";
+  render();
+  var sep = ACCOUNT_DATA_API.indexOf("?") === -1 ? "?" : "&";
+  var url = ACCOUNT_DATA_API.trim() + sep + "archive=1&limit=100&before=" + encodeURIComponent(logArch.next || "") + "&_t=" + Date.now();
+  fetch(url, { cache: "no-store", headers: authHeaders() })
+    .then(function (res) {
+      if (res.status === 401) { sessionExpired(); throw new Error("401"); }
+      return res.json().catch(function () { return {}; }).then(function (d) {
+        if (!res.ok || !d.ok) throw new Error((d && d.error) || ("HTTP " + res.status));
+        return d;
+      });
+    })
+    .then(function (d) {
+      if (!Array.isArray(d.items)) throw new Error("De worker kent het archief nog niet. Werk de worker bij naar versie 4.1.");
+      var have = {};
+      logArch.items.forEach(function (x) { have[x.id] = true; });
+      d.items.forEach(function (x) { if (x && x.id && !have[x.id]) { have[x.id] = true; logArch.items.push(x); } });
+      logArch.next = d.next || "";
+      logArch.done = !!d.done || !d.next;
+      if (d.counts) logArch.counts = d.counts;
+      logArch.loading = false;
+      render();
+    })
+    .catch(function (err) {
+      logArch.loading = false;
+      logArch.error = (err && err.message) || "Laden mislukt.";
+      render();
+    });
+}
+
+function archivedLogsHtml(cat) {
+  var liveIds = {};
+  L.forEach(function (x) { if (x && x.id) liveIds[x.id] = true; });
+  var items = logArch.items.filter(function (x) {
+    return !liveIds[x.id] && (cat === "all" || getLogCategory(x) === cat);
+  });
+  var c = logArch.counts || {};
+  var total = cat === "all" ? (c.total || 0) : (c[cat] || 0);
+  if (!total && !items.length) return "";
+  var html = '<div class="sec" style="margin-top:22px">Oudere wijzigingen (archief)</div>';
+  html += items.map(function (item) {
+    var catKey = getLogCategory(item);
+    var hasNote = !!(item.note && String(item.note).trim());
+    return '<div class="log-item read">' +
+      '<div class="log-top"><span><span class="log-cat-pill' + (catKey === "project" ? ' proj' : '') + '">' + (catKey === "project" ? "Project" : "Kwaliteitshandboek") + '</span>' +
+      esc(item.user) + '</span><span class="log-date">' + esc(fmtTime(item.at)) + '</span></div>' +
+      '<div class="log-desc">' + esc(item.desc) + '</div>' +
+      (hasNote ? '<div class="log-note-block"><div class="log-note-title">Details / notitie</div><div class="log-note-text">' + esc(item.note) + '</div></div>' : '') +
+      '</div>';
+  }).join("");
+  if (logArch.error) html += '<div class="bl read"><span class="tag">Melding</span><p>' + esc(logArch.error) + '</p></div>';
+  if (!logArch.done) {
+    var rest = Math.max(0, (c.total || 0) - logArch.items.length);
+    html += '<div class="btn-row" style="margin-top:12px"><button type="button" class="btn" id="load-older-logs"' + (logArch.loading ? ' disabled' : '') + '>' +
+      (logArch.loading ? 'Laden…' : (items.length ? 'Nog meer oudere wijzigingen laden' : 'Oudere wijzigingen laden') + (rest ? ' (nog ' + rest + ')' : '')) + '</button></div>';
+  } else if (!items.length) {
+    html += '<div class="bl read"><p>Geen oudere wijzigingen in deze categorie.</p></div>';
+  }
+  return html;
+}
+
 function wijzigingen() {
   var projLogs = L.filter(function (item) { return getLogCategory(item) === "project"; });
   var hbLogs = L.filter(function (item) { return getLogCategory(item) === "handboek"; });
+  var ac = logArch.counts || {};
 
   var unreadAll = L.filter(function (item) { return !isItemRead(item.id); }).length;
   var unreadProj = projLogs.filter(function (item) { return !isItemRead(item.id); }).length;
@@ -9417,9 +9520,9 @@ function wijzigingen() {
   var visibleUnread = visibleLogs.filter(function (item) { return !isItemRead(item.id); }).length;
 
   var filterTabsHtml = '<div class="tabs" style="margin-bottom:16px;">' +
-    '<button type="button" class="btn' + (logCategoryFilter === "all" ? " on" : "") + '" data-logcat="all">Alles (' + L.length + ')' + (unreadAll > 0 ? ' · ' + unreadAll + ' nieuw' : '') + '</button>' +
-    '<button type="button" class="btn' + (logCategoryFilter === "project" ? " on" : "") + '" data-logcat="project">Projecten (' + projLogs.length + ')' + (unreadProj > 0 ? ' · ' + unreadProj + ' nieuw' : '') + '</button>' +
-    '<button type="button" class="btn' + (logCategoryFilter === "handboek" ? " on" : "") + '" data-logcat="handboek">Kwaliteitshandboek (' + hbLogs.length + ')' + (unreadHb > 0 ? ' · ' + unreadHb + ' nieuw' : '') + '</button>' +
+    '<button type="button" class="btn' + (logCategoryFilter === "all" ? " on" : "") + '" data-logcat="all">Alles (' + (L.length + (ac.total || 0)) + ')' + (unreadAll > 0 ? ' · ' + unreadAll + ' nieuw' : '') + '</button>' +
+    '<button type="button" class="btn' + (logCategoryFilter === "project" ? " on" : "") + '" data-logcat="project">Projecten (' + (projLogs.length + (ac.project || 0)) + ')' + (unreadProj > 0 ? ' · ' + unreadProj + ' nieuw' : '') + '</button>' +
+    '<button type="button" class="btn' + (logCategoryFilter === "handboek" ? " on" : "") + '" data-logcat="handboek">Kwaliteitshandboek (' + (hbLogs.length + (ac.handboek || 0)) + ')' + (unreadHb > 0 ? ' · ' + unreadHb + ' nieuw' : '') + '</button>' +
     '</div>';
 
   var html = '<div class="bar"><h2 class="h2">Wijzigingenoverzicht</h2>' +
@@ -9467,7 +9570,7 @@ function wijzigingen() {
         '</div>';
     }).join("");
   }
-  return html;
+  return html + archivedLogsHtml(logCategoryFilter);
 }
 
 function ermLive() {
@@ -9477,7 +9580,7 @@ function ermLive() {
   var totalUnreadKc = getTotalUnreadKcCount();
 
   var out = '<div class="bar"><h2 class="h2">Actueel · ERM-updates</h2>' +
-    '<div class="tabs"><button type="button" class="live-btn" id="erm-ref" title="Klik om nu live te refreshen"><i class="live-lamp' + lampClass + '"></i><span>' + esc(liveLabel) + '</span></button>' +
+    '<div class="tabs"><button type="button" class="live-btn" id="erm-ref" title="Stichting ERM is een externe website: wordt elke 5 minuten automatisch gecontroleerd. Klik om nu te controleren."><i class="live-lamp' + lampClass + '"></i><span>' + esc(liveLabel) + '</span></button>' +
     (totalUnreadKc > 0 ? '<button type="button" class="btn" id="mark-all-kc-read">Alles als gelezen markeren</button>' : '') +
     '</div></div>';
 
@@ -9489,15 +9592,20 @@ function ermLive() {
     out += '<div class="sec">Actuele richtlijnen (URL 4009, URL 2004 &amp; BRL 4000)</div><div class="rg">' +
       rl.map(function (r) {
         var isNew = ermState.changedCodes[r.code];
+        var code = ERM_CODES.find(function (c) { return c.re.test(String(r.code || "")); });
+        var cnt = code ? getErmNewsFor(code.id).length : 0;
         return '<div class="rc"><span class="tag inv">' + esc(r.code) + '</span>' + (isNew ? '<span class="tag new">Nieuwe versie</span>' : '') +
           '<h4>' + esc(r.naam) + '</h4><div class="meta">' + esc(r.versie) + ' · ' + esc(r.datum) + '</div>' +
-          '<a href="' + esc(safeUrl(r.url)) + '" target="_blank" rel="noopener">Bekijk richtlijn op ERM →</a></div>';
+          '<a href="' + esc(safeUrl(r.url)) + '" target="_blank" rel="noopener">Bekijk richtlijn op ERM →</a>' +
+          (code ? '<div style="margin-top:8px"><button type="button" class="btn" data-ef="' + code.id + '">' + cnt + (cnt === 1 ? ' bericht' : ' berichten') + ' over ' + esc(code.label) + '</button></div>' : '') +
+          '</div>';
       }).join("") + '</div>';
 
     var allNews = ermState.data.nieuws || [];
     var relNews = getRelevantErmNews();
     var unreadRelNews = relNews.filter(function (n) { return !isItemRead(ermArticleKey(n.url)); });
-    var baseList = ermFilter == "unread" ? unreadRelNews : (ermFilter == "all" ? allNews : relNews);
+    var codeFilter = ERM_CODES.find(function (c) { return c.id === ermFilter; });
+    var baseList = ermFilter == "unread" ? unreadRelNews : (ermFilter == "all" ? allNews : (codeFilter ? getErmNewsFor(codeFilter.id) : relNews));
     var q = ermQuery.trim().toLowerCase();
     var list = q ? baseList.filter(function (n) {
       var inTitle = String(n.titel || "").toLowerCase().indexOf(q) !== -1;
@@ -9506,23 +9614,36 @@ function ermLive() {
       return inTitle || inTopics || inDate;
     }) : baseList;
 
-    out += '<div class="bar"><div class="sec" style="margin:0">BRL 4000 en URL 4009 / 2004 (' + unreadRelNews.length + ' ongelezen)</div><div class="tabs">' +
-      '<button class="btn' + (ermFilter == "rel" ? " on" : "") + '" data-ef="rel">BRL 4000 en URL 4009 / 2004 (' + relNews.length + ')</button>' +
+    out += '<div class="bar"><div class="sec" style="margin:0">BRL 4000, URL 4009 en URL 2004 (' + unreadRelNews.length + ' ongelezen)</div><div class="tabs">' +
+      '<button class="btn' + (ermFilter == "rel" ? " on" : "") + '" data-ef="rel">Alle drie (' + relNews.length + ')</button>' +
+      ERM_CODES.map(function (c) {
+        return '<button class="btn' + (ermFilter == c.id ? " on" : "") + '" data-ef="' + c.id + '">' + esc(c.label) + ' (' + getErmNewsFor(c.id).length + ')</button>';
+      }).join("") +
       '<button class="btn' + (ermFilter == "unread" ? " on" : "") + '" data-ef="unread">Ongelezen (' + unreadRelNews.length + ')</button>' +
       '<button class="btn' + (ermFilter == "all" ? " on" : "") + '" data-ef="all">Al het ERM-nieuws (' + allNews.length + ')</button>' +
       '</div></div>';
 
+    var pendingScan = ermScanPending();
+    if (pendingScan > 0 && !ermScan.busy && !ermScan.failed) setTimeout(runErmScan, 0);
+    if (pendingScan > 0) {
+      out += '<div class="bl read"><p>Berichten worden doorzocht op BRL 4000, URL 4009 en URL 2004… nog ' + pendingScan + ' van ' + allNews.length + '.</p></div>';
+    } else if (ermScan.unsupported) {
+      out += '<div class="bl read"><span class="tag">Let op</span><p>De worker is nog niet bijgewerkt (versie 4.1 nodig), daarom wordt nu alleen naar de titels gekeken.</p></div>';
+    } else if (ermScan.failed) {
+      out += '<div class="bl read"><span class="tag">Let op</span><p>Niet alle berichten konden worden doorzocht. Voor die berichten wordt alleen naar de titel gekeken; later wordt het opnieuw geprobeerd.</p></div>';
+    }
+    out += '<p class="note-mini" style="margin:6px 0 12px">Een bericht staat hier alleen als de exacte term (bijvoorbeeld &quot;BRL 4000&quot; of &quot;URL 4009&quot;) in het artikel op Stichting ERM staat.</p>';
+
     out += '<div class="filter-bar"><input type="search" class="search-inp" id="erm-search" value="' + esc(ermQuery) + '" placeholder="Zoek op BRL 4000, URL 4009, URL 2004, kleurhistorisch onderzoek, schilderwerk…"></div>';
 
     if (!list.length) {
-      out += '<div class="bl read"><p>' + (ermFilter == "unread" ? 'Alle berichten onder BRL 4000 en URL 4009 / 2004 zijn als gelezen gemarkeerd.' : 'Geen berichten gevonden binnen dit filter.') + '</p></div>';
+      out += '<div class="bl read"><p>' + (ermFilter == "unread" ? 'Alle berichten over BRL 4000, URL 4009 en URL 2004 zijn als gelezen gemarkeerd.' : 'Geen berichten gevonden binnen dit filter.') + '</p></div>';
     } else {
       out += list.map(function (n) {
         var read = isItemRead(ermArticleKey(n.url));
-        var topicTags = Array.isArray(n.topics) && n.topics.length
-          ? n.topics.slice(0, 3).map(function (tp) { return '<span class="tag">' + esc(tp) + '</span>'; }).join("")
-          : (n.relevant ? '<span class="tag">BRL 4000 / URL 4009 &amp; 2004</span>' : '');
-        return '<div class="bl' + (n.relevant ? " e" : "") + ' ' + (read ? "read" : "unread") + '" data-read-id="' + esc(ermArticleKey(n.url)) + '">' +
+        var codes = ermCodesOf(n) || [];
+        var topicTags = codes.map(function (id) { return '<span class="tag inv">' + esc(ermCodeLabel(id)) + '</span>'; }).join("");
+        return '<div class="bl' + (codes.length ? " e" : "") + ' ' + (read ? "read" : "unread") + '" data-read-id="' + esc(ermArticleKey(n.url)) + '">' +
           '<div class="log-top"><span>' + (!read ? '<span class="item-badge-new">Nieuw</span>' : '') +
           '<span class="tag">' + (n.datum ? esc(n.datum) : "Actueel") + '</span>' + topicTags + '</span></div>' +
           '<h4>' + esc(n.titel) + '</h4>' +
@@ -9782,6 +9903,7 @@ function logout() {
   sessionToken = "";
   myRole = "medewerker";
   knownUsersList = [];
+  logArch = { counts: null, items: [], next: "", done: false, loading: false, error: "" };
   totpChallenge = null;
   pendingTaskNote = null;
   editingLogId = "";
@@ -10063,7 +10185,6 @@ document.addEventListener("click", function (e) {
   var t = e.target.closest("button");
   if (t) {
     var d = t.dataset;
-    if (t.id == "dash-refresh") return refreshDashboardInPlace();
     if (t.id === "open-settings") return go(view === "s" ? "d" : "s");
         if (t.id === "sync-pill" || t.id === "sync-now") {
       flushPendingProjectAutosave();
@@ -10306,9 +10427,10 @@ document.addEventListener("click", function (e) {
     if (d.saveEditLog) return saveEditLogNote(d.saveEditLog);
     if (d.cancelEditLog) return cancelEditLogNote();
     if (t.id == "mark-all-read") return markAllLogsRead();
+    if (t.id == "load-older-logs") return loadOlderLogs();
     if (t.id == "mark-all-kc-read") return markAllKcRead();
     if (t.id == "home") return go("d");
-    if (t.id == "erm-ref") { loadAccountData(false); return loadErm(true); }
+    if (t.id == "erm-ref") return loadErm(true);
     if (t.id == "rs") {
       if (rsArmed) {
         clearTimeout(rsTimer);
