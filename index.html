@@ -1641,6 +1641,10 @@ input,select,textarea,button{color:inherit;}
 .viz-photo{display:block;pointer-events:none;-webkit-user-drag:none;}
 .viz-outline{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;}
 .viz-outline.off{display:none;}
+.viz-sv{position:absolute;inset:0;width:100%;height:100%;border:0;display:none;z-index:4;background:#e8e6e1;}
+.viz-stage.sv .viz-sv{display:block;}
+.viz-stage.sv .viz-pane,.viz-stage.sv .viz-compass{display:none;}
+.viz-stage.sv{cursor:default;}
 .viz-outline polygon{fill:none;vector-effect:non-scaling-stroke;stroke-linejoin:round;}
 .viz-outline .o1{stroke:rgba(15,23,42,.55);stroke-width:4;}
 .viz-outline .o2{stroke:#fff;stroke-width:2;}
@@ -7672,15 +7676,31 @@ function vizImgLayers() {
   return { url: PDOK_LUCHTFOTO_WMS, layers: hr ? [pre + "_orthoHR", pre + "_ortho25", pre + "_quickortho25"] : [pre + "_ortho25"] };
 }
 
-function vizStreetViewUrl() {
-  var pt = viz.pt;
-  if (!pt || !isFinite(pt.lat) || !isFinite(pt.lon)) return "";
-  var url = "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" + (+pt.lat).toFixed(6) + "," + (+pt.lon).toFixed(6);
-  if (viz.streetVec) {
-    var hd = Math.atan2(-viz.streetVec.x, viz.streetVec.z) * 180 / Math.PI;
-    url += "&heading=" + Math.round((hd + 360) % 360);
+function rdToWgsNear(x, y, near) {
+  var lat = near.lat, lon = near.lon;
+  for (var k = 0; k < 3; k++) {
+    var q = wgsToRd(lat, lon);
+    lat += (y - q.y) / 111320;
+    lon += (x - q.x) / (111320 * Math.cos(lat * Math.PI / 180));
   }
-  return url;
+  return { lat: lat, lon: lon };
+}
+/* Street View zonder sleutel: kijkpunt op straat voor het pand, gericht op het midden van het pand */
+function vizStreetView() {
+  var pt = viz.pt;
+  if (!pt || !isFinite(pt.lat) || !isFinite(pt.lon)) return null;
+  var at = pt, heading = null, r = viz.rect, sv = viz.streetVec;
+  if (r && sv && Math.hypot(sv.x, sv.z) < 60) {
+    at = rdToWgsNear(r.cx + sv.x, r.cy - sv.z, pt);
+    heading = (Math.atan2(-sv.x, sv.z) * 180 / Math.PI + 360) % 360;
+  }
+  return { lat: at.lat, lon: at.lon, heading: heading };
+}
+function vizStreetViewEmbed() {
+  var v = vizStreetView();
+  if (!v) return "";
+  return "https://maps.google.com/maps?q=&layer=c&cbll=" + v.lat.toFixed(6) + "," + v.lon.toFixed(6) +
+    "&cbp=11," + (v.heading === null ? 0 : Math.round(v.heading)) + ",0,0,0&output=svembed";
 }
 
 /* Kader rond het pand in RD, in de verhouding van het beeldvlak */
@@ -7734,9 +7754,27 @@ function vizHillshadeUrl(box, PW, PH) {
   return cv.toDataURL("image/png");
 }
 
+function vizShowStreet(el) {
+  var url = vizStreetViewEmbed();
+  var fr = el.querySelector(".viz-sv");
+  if (!url) { if (fr) fr.remove(); vizOverlay("Geen Street View op deze plek", true); return; }
+  if (!fr) {
+    fr = document.createElement("iframe");
+    fr.className = "viz-sv";
+    fr.setAttribute("allowfullscreen", "");
+    fr.setAttribute("loading", "lazy");
+    fr.setAttribute("referrerpolicy", "no-referrer-when-downgrade");
+    el.appendChild(fr);
+  }
+  if (fr.getAttribute("src") !== url) fr.setAttribute("src", url);
+  vizOverlay("");
+}
 function vizShowImage() {
   var el = document.getElementById("viz-3d");
-  if (!el || !viz.rect) return;
+  if (!el) return;
+  el.classList.toggle("sv", vizImg.mode === "sv");
+  if (vizImg.mode === "sv") return vizShowStreet(el);
+  if (!viz.rect) return;
   var box = vizImgBox(el);
   vizImg.box = box;
   var pane = el.querySelector(".viz-pane");
@@ -7803,6 +7841,7 @@ function vizImgReset() {
 function vizImgBindPanZoom(el, pane) {
   var drag = null;
   el.addEventListener("wheel", function (e) {
+    if (vizImg.mode === "sv") return;
     e.preventDefault();
     var rc = el.getBoundingClientRect(), mx = e.clientX - rc.left, my = e.clientY - rc.top;
     var z0 = vizImg.z, z1 = Math.max(1, Math.min(6, z0 * (e.deltaY < 0 ? 1.18 : 1 / 1.18)));
@@ -7811,7 +7850,7 @@ function vizImgBindPanZoom(el, pane) {
     vizImgApply(pane);
   }, { passive: false });
   el.addEventListener("pointerdown", function (e) {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || vizImg.mode === "sv") return;
     drag = { x: e.clientX, y: e.clientY, tx: vizImg.tx, ty: vizImg.ty };
     el.setPointerCapture && el.setPointerCapture(e.pointerId);
     el.classList.add("drag");
@@ -7828,24 +7867,24 @@ function vizImgBindPanZoom(el, pane) {
 }
 
 function vizToolbarHtml() {
-  var sv = vizStreetViewUrl();
+  var sv = !!vizStreetView();
   return '<button type="button" class="btn' + (vizImg.mode === "foto" ? ' on' : '') + '" id="viz-m-foto">Luchtfoto</button>' +
     (vizImg.mode === "foto" ? '<select class="p-sel viz-year" id="viz-year">' + VIZ_YEARS.map(function (y) {
       return '<option value="' + y + '"' + (vizImg.year === y ? ' selected' : '') + '>' + y + '</option>';
     }).join("") + '</select>' : '') +
     '<button type="button" class="btn' + (vizImg.mode === "hoogte" ? ' on' : '') + '" id="viz-m-hoogte">Hoogtekaart</button>' +
-    '<button type="button" class="btn' + (vizImg.outline ? ' on' : '') + '" id="viz-outline">Omtrek</button>' +
-    (sv ? '<a class="btn" id="viz-sv" href="' + esc(sv) + '" target="_blank" rel="noopener">Street View</a>' : '');
+    (vizImg.mode !== "sv" ? '<button type="button" class="btn' + (vizImg.outline ? ' on' : '') + '" id="viz-outline">Omtrek</button>' : '') +
+    (sv ? '<button type="button" class="btn' + (vizImg.mode === "sv" ? ' on' : '') + '" id="viz-m-sv">Street View</button>' : '');
 }
 document.addEventListener("click", function (e) {
-  var t = e.target && e.target.closest ? e.target.closest("#viz-m-foto,#viz-m-hoogte,#viz-outline") : null;
+  var t = e.target && e.target.closest ? e.target.closest("#viz-m-foto,#viz-m-hoogte,#viz-m-sv,#viz-outline") : null;
   if (!t) return;
   if (t.id === "viz-outline") {
     vizImg.outline = !vizImg.outline;
     var o = document.querySelector("#viz-3d .viz-outline");
     if (o) o.classList.toggle("off", !vizImg.outline);
   } else {
-    var m = t.id === "viz-m-hoogte" ? "hoogte" : "foto";
+    var m = t.id === "viz-m-hoogte" ? "hoogte" : (t.id === "viz-m-sv" ? "sv" : "foto");
     if (m !== vizImg.mode) { vizImg.mode = m; vizShowImage(); }
   }
   var tb = document.getElementById("viz-toolbar");
