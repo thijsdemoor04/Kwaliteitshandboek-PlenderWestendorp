@@ -1635,8 +1635,17 @@ input,select,textarea,button{color:inherit;}
 .viz-overlay.on{opacity:1;}
 .viz-overlay.err{background:#fff1f2;color:#9f1239;}
 .viz-compass{position:absolute;right:14px;bottom:14px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 4px 12px rgba(15,23,42,.18);z-index:5;display:flex;align-items:flex-start;justify-content:center;pointer-events:none;}
-.viz-acc{position:absolute;left:14px;bottom:14px;z-index:5;display:none;background:rgba(255,255,255,.9);color:#0f172a;font-size:12.5px;font-weight:700;padding:7px 13px;border-radius:999px;box-shadow:0 4px 12px rgba(15,23,42,.18);font-variant-numeric:tabular-nums;cursor:default;}
-.viz-acc.on{display:block;}
+.viz-stage{background:#e8e6e1;cursor:grab;user-select:none;}
+.viz-stage.drag{cursor:grabbing;}
+.viz-pane{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;}
+.viz-photo{display:block;pointer-events:none;-webkit-user-drag:none;}
+.viz-outline{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;}
+.viz-outline.off{display:none;}
+.viz-outline polygon{fill:none;vector-effect:non-scaling-stroke;stroke-linejoin:round;}
+.viz-outline .o1{stroke:rgba(15,23,42,.55);stroke-width:4;}
+.viz-outline .o2{stroke:#fff;stroke-width:2;}
+.viz-toolbar .viz-year{width:auto;min-width:0;padding-top:6px;padding-bottom:6px;}
+a.btn{text-decoration:none;display:inline-flex;align-items:center;}
 .viz-compass span{font-size:11px;font-weight:800;color:#b00020;margin-top:3px;}
 .viz-compass::after{content:"";position:absolute;left:50%;top:50%;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:11px solid #b00020;transform:translate(-50%,-25%);}
 .viz-help{font-size:12px;color:var(--muted);text-align:center;}
@@ -5834,6 +5843,7 @@ function frontFromStreet(lines) {
   });
   if (!best || bd > 120) return null;
   viz.streetDist = bd;
+  viz.streetVec = { x: best.x, z: best.z };
   var l = Math.hypot(best.x, best.z) || 1;
   var top = null, topDot = -Infinity;
   for (var fi = 0; fi < 4; fi++) {
@@ -7648,30 +7658,227 @@ function facadeOrder(front) {
   return [front, [1, 0, 3, 2][front], [2, 3, 1, 0][front], [3, 2, 0, 1][front]];
 }
 
+/* ================= Visualisatie: echte beelden van het pand =================
+   Luchtfoto's (PDOK, per jaar) en de AHN-hoogtekaart, recht van boven, met de BAG-omtrek erover.
+   Geen eigen 3D-model: alleen de bronnen zelf. */
+var PDOK_AHN_WMS = "https://service.pdok.nl/rws/ahn/wms/v1_0";
+var VIZ_YEARS = ["Actueel", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016"];
+var vizImg = { mode: "foto", year: "Actueel", outline: true, z: 1, tx: 0, ty: 0, box: null };
+
+function vizImgLayers() {
+  if (vizImg.mode === "hoogte") return { url: PDOK_AHN_WMS, layers: ["dsm_05m"] };
+  var y = vizImg.year, pre = y === "Actueel" ? "Actueel" : y;
+  var hr = y === "Actueel" || +y >= 2021;
+  return { url: PDOK_LUCHTFOTO_WMS, layers: hr ? [pre + "_orthoHR", pre + "_ortho25", pre + "_quickortho25"] : [pre + "_ortho25"] };
+}
+
+function vizStreetViewUrl() {
+  var pt = viz.pt;
+  if (!pt || !isFinite(pt.lat) || !isFinite(pt.lon)) return "";
+  var url = "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" + (+pt.lat).toFixed(6) + "," + (+pt.lon).toFixed(6);
+  if (viz.streetVec) {
+    var hd = Math.atan2(-viz.streetVec.x, viz.streetVec.z) * 180 / Math.PI;
+    url += "&heading=" + Math.round((hd + 360) % 360);
+  }
+  return url;
+}
+
+/* Kader rond het pand in RD, in de verhouding van het beeldvlak */
+function vizImgBox(el) {
+  var r = viz.rect;
+  if (!r) return null;
+  var w = el.clientWidth || 800, h = el.clientHeight || 520;
+  var half = Math.max(18, Math.min(70, Math.max(r.L, r.W) * 0.95 + 8));
+  var hx = w >= h ? half * w / h : half, hy = w >= h ? half : half * h / w;
+  return { x0: r.cx - hx, x1: r.cx + hx, y0: r.cy - hy, y1: r.cy + hy, w: w, h: h };
+}
+
+/* Hoogtekaart als rustig grijs reliëf uit de AHN-laserhoogtes (50 cm) */
+function vizHillshadeUrl(box, PW, PH) {
+  var d = viz.dsm;
+  if (!d) return "";
+  var W = d.w, H = d.h, cell = (d.rx + d.ry) / 2, shade = new Float32Array(W * H);
+  var az = 315 * Math.PI / 180, zen = (90 - 40) * Math.PI / 180, zf = 1.2;
+  var at = function (i, j) { i = Math.max(0, Math.min(W - 1, i)); j = Math.max(0, Math.min(H - 1, j)); var v = d.data[j * W + i]; return isNaN(v) ? NaN : v; };
+  for (var j = 0; j < H; j++) for (var i = 0; i < W; i++) {
+    var c = at(i, j);
+    if (isNaN(c)) { shade[j * W + i] = NaN; continue; }
+    var l = at(i - 1, j), r = at(i + 1, j), u = at(i, j - 1), b = at(i, j + 1);
+    if (isNaN(l)) l = c; if (isNaN(r)) r = c; if (isNaN(u)) u = c; if (isNaN(b)) b = c;
+    var dzdx = (r - l) / (2 * cell) * zf, dzdy = (u - b) / (2 * cell) * zf; // y naar het noorden
+    var nl = Math.hypot(dzdx, dzdy, 1);
+    var hs = (-dzdx * Math.sin(az) * Math.sin(zen) - dzdy * Math.cos(az) * Math.sin(zen) + Math.cos(zen)) / nl;
+    shade[j * W + i] = Math.max(0, hs);
+  }
+  var gz = 0;
+  try { gz = dsmGroundLevel(); } catch (e) {}
+  var cv = document.createElement("canvas"); cv.width = PW; cv.height = PH;
+  var g = cv.getContext("2d"), im = g.createImageData(PW, PH), px = im.data;
+  for (var y = 0; y < PH; y++) {
+    var ry = box.y1 - (y + 0.5) / PH * (box.y1 - box.y0);
+    var fj = (d.y1 - ry) / d.ry - 0.5, j0 = Math.floor(fj), tj = fj - j0;
+    for (var x = 0; x < PW; x++) {
+      var rx = box.x0 + (x + 0.5) / PW * (box.x1 - box.x0);
+      var fi = (rx - d.x0) / d.rx - 0.5, i0 = Math.floor(fi), ti = fi - i0, k = (y * PW + x) * 4;
+      if (i0 < 0 || j0 < 0 || i0 + 1 >= W || j0 + 1 >= H) { px[k] = 232; px[k + 1] = 230; px[k + 2] = 225; px[k + 3] = 255; continue; }
+      var s00 = shade[j0 * W + i0], s10 = shade[j0 * W + i0 + 1], s01 = shade[(j0 + 1) * W + i0], s11 = shade[(j0 + 1) * W + i0 + 1];
+      var sv = [s00, s10, s01, s11].filter(function (v) { return !isNaN(v); });
+      var s = sv.length === 4 ? (s00 * (1 - ti) + s10 * ti) * (1 - tj) + (s01 * (1 - ti) + s11 * ti) * tj : (sv.length ? sv[0] : 0.7);
+      var hgt = d.data[j0 * W + i0] - gz;
+      var t = isNaN(hgt) ? 0 : Math.max(0, Math.min(1, hgt / 25)); // hoger = iets warmer
+      var base = 100 + s * 145;
+      px[k] = Math.min(255, base + t * 14); px[k + 1] = Math.min(255, base + t * 6); px[k + 2] = Math.min(255, base - t * 6); px[k + 3] = 255;
+    }
+  }
+  g.putImageData(im, 0, 0);
+  return cv.toDataURL("image/png");
+}
+
+function vizShowImage() {
+  var el = document.getElementById("viz-3d");
+  if (!el || !viz.rect) return;
+  var box = vizImgBox(el);
+  vizImg.box = box;
+  var pane = el.querySelector(".viz-pane");
+  if (!pane) {
+    pane = document.createElement("div");
+    pane.className = "viz-pane";
+    el.insertBefore(pane, el.firstChild);
+    vizImgBindPanZoom(el, pane);
+  }
+  var scale = Math.min(2, window.devicePixelRatio || 1) * 2;
+  var PW = Math.min(4096, Math.round(box.w * scale)), PH = Math.min(4096, Math.round(box.h * scale));
+  var bbox = [box.x0, box.y0, box.x1, box.y1].map(function (n) { return n.toFixed(2); }).join(",");
+  var src = vizImgLayers(), token = viz.token, mode = vizImg.mode + vizImg.year;
+  var ring = viz.bag && viz.bag.ring ? viz.bag.ring : null;
+  var pts = ring ? ring.slice(0, -1).map(function (c) { return ((c[0] - box.x0) / (box.x1 - box.x0) * box.w).toFixed(1) + "," + ((box.y1 - c[1]) / (box.y1 - box.y0) * box.h).toFixed(1); }).join(" ") : "";
+  var svg = pts ? '<svg class="viz-outline' + (vizImg.outline ? '' : ' off') + '" viewBox="0 0 ' + box.w + ' ' + box.h + '" width="' + box.w + '" height="' + box.h + '"><polygon points="' + pts + '" class="o1"/><polygon points="' + pts + '" class="o2"/></svg>' : '';
+  vizOverlay(vizImg.mode === "hoogte" ? "Hoogtekaart laden…" : "Luchtfoto laden…");
+  var tryLayer = function (layers) {
+    var img = new Image();
+    img.className = "viz-photo";
+    img.alt = "";
+    img.onload = function () {
+      if (token !== viz.token || mode !== vizImg.mode + vizImg.year) return;
+      pane.innerHTML = "";
+      img.style.width = box.w + "px"; img.style.height = box.h + "px";
+      pane.appendChild(img);
+      pane.insertAdjacentHTML("beforeend", svg);
+      vizImgApply(pane);
+      vizOverlay("");
+    };
+    img.onerror = function () {
+      if (token !== viz.token) return;
+      if (layers.length > 1) return tryLayer(layers.slice(1));
+      vizOverlay(vizImg.mode === "hoogte" ? "Hoogtekaart niet beschikbaar" : "Luchtfoto " + vizImg.year + " niet beschikbaar", true);
+    };
+    img.src = src.url + "?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=" + layers[0] + "&STYLES=&CRS=EPSG:28992&BBOX=" + bbox + "&WIDTH=" + PW + "&HEIGHT=" + PH + "&FORMAT=image/" + (vizImg.mode === "hoogte" ? "png" : "jpeg");
+  };
+  if (vizImg.mode === "hoogte" && viz.dsm) {
+    var url = "";
+    try { url = vizHillshadeUrl(box, Math.round(box.w * 1.25), Math.round(box.h * 1.25)); } catch (e) { url = ""; }
+    if (url) {
+      var himg = new Image();
+      himg.className = "viz-photo"; himg.alt = "";
+      himg.onload = function () {
+        if (token !== viz.token || mode !== vizImg.mode + vizImg.year) return;
+        pane.innerHTML = ""; himg.style.width = box.w + "px"; himg.style.height = box.h + "px";
+        pane.appendChild(himg); pane.insertAdjacentHTML("beforeend", svg); vizImgApply(pane); vizOverlay("");
+      };
+      himg.src = url;
+      return;
+    }
+  }
+  tryLayer(src.layers);
+}
+
+function vizImgApply(pane) {
+  pane.style.transform = "translate(" + vizImg.tx + "px," + vizImg.ty + "px) scale(" + vizImg.z + ")";
+}
+function vizImgReset() {
+  vizImg.z = 1; vizImg.tx = 0; vizImg.ty = 0;
+  var pane = document.querySelector("#viz-3d .viz-pane");
+  if (pane) vizImgApply(pane);
+}
+function vizImgBindPanZoom(el, pane) {
+  var drag = null;
+  el.addEventListener("wheel", function (e) {
+    e.preventDefault();
+    var rc = el.getBoundingClientRect(), mx = e.clientX - rc.left, my = e.clientY - rc.top;
+    var z0 = vizImg.z, z1 = Math.max(1, Math.min(6, z0 * (e.deltaY < 0 ? 1.18 : 1 / 1.18)));
+    vizImg.tx = mx - (mx - vizImg.tx) * z1 / z0; vizImg.ty = my - (my - vizImg.ty) * z1 / z0; vizImg.z = z1;
+    if (z1 === 1) { vizImg.tx = 0; vizImg.ty = 0; }
+    vizImgApply(pane);
+  }, { passive: false });
+  el.addEventListener("pointerdown", function (e) {
+    if (e.button !== 0) return;
+    drag = { x: e.clientX, y: e.clientY, tx: vizImg.tx, ty: vizImg.ty };
+    el.setPointerCapture && el.setPointerCapture(e.pointerId);
+    el.classList.add("drag");
+  });
+  el.addEventListener("pointermove", function (e) {
+    if (!drag) return;
+    vizImg.tx = drag.tx + e.clientX - drag.x; vizImg.ty = drag.ty + e.clientY - drag.y;
+    vizImgApply(pane);
+  });
+  var end = function () { drag = null; el.classList.remove("drag"); };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
+  el.addEventListener("dblclick", vizImgReset);
+}
+
+function vizToolbarHtml() {
+  var sv = vizStreetViewUrl();
+  return '<button type="button" class="btn' + (vizImg.mode === "foto" ? ' on' : '') + '" id="viz-m-foto">Luchtfoto</button>' +
+    (vizImg.mode === "foto" ? '<select class="p-sel viz-year" id="viz-year">' + VIZ_YEARS.map(function (y) {
+      return '<option value="' + y + '"' + (vizImg.year === y ? ' selected' : '') + '>' + y + '</option>';
+    }).join("") + '</select>' : '') +
+    '<button type="button" class="btn' + (vizImg.mode === "hoogte" ? ' on' : '') + '" id="viz-m-hoogte">Hoogtekaart</button>' +
+    '<button type="button" class="btn' + (vizImg.outline ? ' on' : '') + '" id="viz-outline">Omtrek</button>' +
+    (sv ? '<a class="btn" id="viz-sv" href="' + esc(sv) + '" target="_blank" rel="noopener">Street View</a>' : '');
+}
+document.addEventListener("click", function (e) {
+  var t = e.target && e.target.closest ? e.target.closest("#viz-m-foto,#viz-m-hoogte,#viz-outline") : null;
+  if (!t) return;
+  if (t.id === "viz-outline") {
+    vizImg.outline = !vizImg.outline;
+    var o = document.querySelector("#viz-3d .viz-outline");
+    if (o) o.classList.toggle("off", !vizImg.outline);
+  } else {
+    var m = t.id === "viz-m-hoogte" ? "hoogte" : "foto";
+    if (m !== vizImg.mode) { vizImg.mode = m; vizShowImage(); }
+  }
+  var tb = document.getElementById("viz-toolbar");
+  if (tb) tb.innerHTML = vizToolbarHtml();
+});
+document.addEventListener("change", function (e) {
+  if (e.target && e.target.id === "viz-year") { vizImg.year = e.target.value; vizShowImage(); }
+});
+var vizResizeTimer = null;
+window.addEventListener("resize", function () {
+  clearTimeout(vizResizeTimer);
+  vizResizeTimer = setTimeout(function () {
+    var el = document.getElementById("viz-3d");
+    if (el && viz.rect && vizImg.box && Math.abs(el.clientWidth - vizImg.box.w) > 4) { vizImgReset(); vizShowImage(); }
+  }, 250);
+});
+
 /* ---------- HTML ---------- */
 function vizSectionHtml(draft, selected) {
   var dest = projectLocation(draft) || projectLocation(selected);
   if (!dest) {
     return '<div class="proj-section" id="proj-viz"><div class="proj-section-head"><span class="proj-section-title">Visualisatie</span></div>' +
-      '<div class="empty-hint">Vul een werklocatie in (tabblad Algemeen) om het pand in 3D te zien.</div></div>';
+      '<div class="empty-hint">Vul een werklocatie in (tabblad Algemeen) om het pand te zien.</div></div>';
   }
   return '<div class="proj-section" id="proj-viz">' +
     '<div class="proj-section-head"><span class="proj-section-title">Visualisatie</span>' +
     '<div class="viz-toolbar" id="viz-toolbar">' + vizToolbarHtml() + '</div></div>' +
     '<div class="viz-layout">' +
     '<div class="viz-stage-wrap">' +
-    '<div id="viz-3d" class="viz-stage"><div class="viz-overlay" id="viz-overlay"></div><div class="viz-compass" id="viz-compass" title="Noorden"><span>N</span></div><div class="viz-acc" id="viz-acc"></div></div>' +
-    '<div class="viz-help">Slepen: rondom draaien · rechtermuisknop of Shift + slepen: verschuiven · scrollen: zoomen</div>' +
+    '<div id="viz-3d" class="viz-stage"><div class="viz-overlay" id="viz-overlay"></div><div class="viz-compass" id="viz-compass" title="Noorden"><span>N</span></div></div>' +
     '</div>' +
     '<div class="viz-side" id="viz-side">' + vizSideHtml(selected.id) + '</div>' +
     '</div></div>';
-}
-
-function vizToolbarHtml() {
-  return '<button type="button" class="btn' + (prefs.vizNeighbours !== false ? ' on' : '') + '" id="viz-neighbours">Omgeving' + (viz.nbLoading ? '…' : '') + '</button>' +
-    '<button type="button" class="btn' + (prefs.vizWindows !== false ? ' on' : '') + '" id="viz-windows">Ramen</button>' +
-    '<button type="button" class="btn' + (prefs.vizPhoto === true ? ' on' : '') + '" id="viz-aerial">Luchtfoto</button>' +
-    '<button type="button" class="btn' + (prefs.vizLabels !== false ? ' on' : '') + '" id="viz-labels">Maten</button>';
 }
 
 /* Richting van de voorgevel (wereld-x/z) en afstand van het midden tot die gevel */
@@ -7698,7 +7905,7 @@ function vizSideHtml(projId) {
     '<div class="viz-src"><b>Schets.</b> Voor dit pand is geen 3D-model beschikbaar; getekend met de BAG-plattegrond en de hoogtes hieronder.</div>';
   var own = viz.projId === projId;
   var pandLine = own && viz.bag && viz.bag.id ? '<div class="viz-src">Pand ' + esc(viz.bag.id) + (viz.addr && viz.addr.bouwjaar ? ' · bouwjaar ' + esc(viz.addr.bouwjaar) : '') + (viz.addr && viz.addr.label ? '<br>' + esc(viz.addr.label) : '') + '</div>' : '';
-  return '<div class="viz-facts">' + ((viz.projId === projId && viz.loading) ? '<div class="viz-src">3D BAG laden…</div>' : '') + pandLine +
+  return '<div class="viz-facts">' + ((viz.projId === projId && viz.loading) ? '<div class="viz-src">Laden…</div>' : '') + pandLine +
     '<div class="set-label">Afmetingen</div>' +
     '<div class="viz-heights">' +
     num("length", "Lengte", p.L, 0.1, 3, 80) + num("width", "Breedte", p.W, 0.1, 3, 60) +
@@ -7708,19 +7915,14 @@ function vizSideHtml(projId) {
       return '<option value="' + r[0] + '"' + (p.roof === r[0] ? ' selected' : '') + '>' + r[1] + '</option>';
     }).join("") + '</select></label>' +
     '</div>' +
-    '<label class="viz-sel-row">Gevel (materiaal)<select class="p-sel" data-viz-param="facade"' + dis + '>' + FACADE_TYPES.map(function (ft) {
-      return '<option value="' + ft[0] + '"' + (p.facade === ft[0] ? ' selected' : '') + '>' + ft[1] + '</option>';
-    }).join("") + '</select></label>' +
     '<label class="viz-sel-row">Voorgevel<select class="p-sel" data-viz-param="front"' + dis + '>' + [0, 1, 2, 3].map(function (fi) {
       return '<option value="' + fi + '"' + (p.front === fi ? ' selected' : '') + '>Kant ' + COMPASS_FULL[compassLabel(facadeAzimuth(fi))] + ' (' + fmtM(fi < 2 ? p.L : p.W) + ' m)</option>';
     }).join("") + '</select></label>' +
-    (p.roof === "zadel" ? '<label class="toggle" style="font-size:13.5px;">Nok dwars op de lengte<input type="checkbox" data-viz-param="ridgeTurn"' + (p.ridgeTurn ? ' checked' : '') + dis + '></label>' : '') +
-    (ro || !p.manual ? '' : '<div class="btn-row"><button type="button" class="btn" id="viz-reset-dims">' + (hasModel ? 'Terug naar 3D BAG-model' : 'Terug naar BAG-maten') + '</button></div>') +
+    (ro || !p.manual ? '' : '<div class="btn-row"><button type="button" class="btn" id="viz-reset-dims">' + (hasModel ? 'Terug naar gemeten maten' : 'Terug naar BAG-maten') + '</button></div>') +
     '<div class="set-label" style="margin-top:6px;">Gevels</div>' +
     '<div class="viz-facades">' + order.map(function (fi, k) {
       return '<div class="viz-facade"><b>' + FACADE_NAMES[k] + '</b><span>' + COMPASS_FULL[compassLabel(facadeAzimuth(fi))] + ' · ' + fmtM(facLen(fi)) + ' m · ± ' + Math.round(facLen(fi) * p.eaves) + ' m²</span></div>';
     }).join("") + '</div>' +
-    vizOpeningsHtml(projId, p, dis) +
     '</div>';
 }
 
@@ -7807,7 +8009,7 @@ function initViz(projId) {
   viz.projId = projId; viz.dest = dest; viz.loading = true;
   var cached = bldgCache[dest.toLowerCase()];
   if (cached && !cached.bag3d) cached = null;
-  if (cached) { viz.bag = cached.bag; viz.bag3d = cached.bag3d; viz.others = cached.others || []; viz.rect = cached.rect; viz.nbData = cached.nbData || null; viz.addr = cached.addr || null; viz.autoFront = cached.autoFront === undefined ? null : cached.autoFront; viz.streetDist = cached.streetDist || null; viz.dsm = cached.dsm || null; viz.roadLines = cached.roadLines || null; viz.aerialData = cached.aerialData || null; }
+  if (cached) { viz.bag = cached.bag; viz.bag3d = cached.bag3d; viz.others = cached.others || []; viz.rect = cached.rect; viz.nbData = cached.nbData || null; viz.addr = cached.addr || null; viz.autoFront = cached.autoFront === undefined ? null : cached.autoFront; viz.streetDist = cached.streetDist || null; viz.dsm = cached.dsm || null; viz.roadLines = cached.roadLines || null; viz.aerialData = cached.aerialData || null; viz.streetVec = cached.streetVec || null; }
   vizOverlay("Pand opzoeken…");
   var loc = item.location && typeof item.location === "object" ? item.location : {};
   var ptP = (loc.address === dest && isFinite(loc.lat) && isFinite(loc.lon)) ? Promise.resolve({ lat: loc.lat, lon: loc.lon }) : geocode(dest);
@@ -7821,22 +8023,14 @@ function initViz(projId) {
     if (token !== viz.token) return;
     viz.loading = false;
     refreshVizUi(projId);
-    return loadThree();
-  }).then(function (ok) {
-    if (token !== viz.token) return;
-    if (!ok) throw new Error("De 3D-weergave kon niet laden (geen internet?).");
-    var el = document.getElementById("viz-3d");
-    if (!el) return;
-    buildScene(el, token);
-    var vizMsg = !viz.bag ? "Pand niet gevonden in de BAG · standaardmaten gebruikt" :
-      ((viz.bag3d && viz.bag3d.faces && viz.bag3d.faces.length) || viz.dsm ? "" : "Geen 3D-model gevonden · schets op basis van de BAG-plattegrond");
-    vizOverlay(vizMsg);
-    if (vizMsg) setTimeout(function () { if (token === viz.token) vizOverlay(""); }, 6000);
-    if (prefs.vizNeighbours !== false) showNeighbours(true);
+    vizImgReset();
+    if (!viz.rect) throw new Error("Pand niet gevonden.");
+    vizShowImage();
+    if (!viz.bag) setTimeout(function () { if (token === viz.token) vizOverlay("Pand niet gevonden in de BAG", true); }, 1500);
   }).catch(function (err) {
     if (token !== viz.token) return;
     viz.loading = false;
-    vizOverlay((err && err.message) || "De 3D-weergave kon niet laden.", true);
+    vizOverlay((err && err.message) || "De beelden konden niet laden.", true);
     refreshVizUi(projId);
   });
 }
@@ -7864,6 +8058,7 @@ function loadBuildingData(dest, pt, token) {
         viz.autoFront = frontFromStreet(lines);
         bldgCache[key].autoFront = viz.autoFront;
         bldgCache[key].streetDist = viz.streetDist;
+        bldgCache[key].streetVec = viz.streetVec || null;
         bldgCache[key].roadLines = viz.roadLines;
       }).catch(function () {});
       var dsmP = fetchDsm(viz.rect).then(function (d) {
@@ -8845,7 +9040,7 @@ function destroyViz() {
   viz.token++;
   destroyEngines();
   viz.projId = ""; viz.dest = ""; viz.pt = null; viz.loading = false; viz.spinning = false;
-  viz.bag = null; viz.bag3d = null; viz.others = []; viz.rect = null; viz.nbData = null; viz.nbLoading = false; viz.addr = null; viz.autoFront = null; viz.streetDist = null; viz.dsm = null; viz.roadLines = null; viz.aerialData = null; viz.scanGrid = null; viz.modelPick = ""; viz.accuracy = null;
+  viz.bag = null; viz.bag3d = null; viz.others = []; viz.rect = null; viz.nbData = null; viz.nbLoading = false; viz.addr = null; viz.autoFront = null; viz.streetDist = null; viz.dsm = null; viz.roadLines = null; viz.aerialData = null; viz.scanGrid = null; viz.modelPick = ""; viz.accuracy = null; viz.streetVec = null;
 }
 
 var vizRebuildTimer = null;
